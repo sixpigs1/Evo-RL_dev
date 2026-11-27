@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import numpy as np
 import torch
-from transformers import AutoTokenizer
 
 from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.policies.pi05.configuration_pi05 import PI05Config
@@ -13,6 +12,7 @@ from lerobot.policies.pi05.modeling_pi05 import (
     pad_vector,
     resize_with_pad_torch,
 )
+from evo_rlt.adapters.lerobot.policies.processor_rlt_common import load_pi05_tokenizer
 from evo_rlt.core.interfaces import Observation, VLAOutput
 from evo_rlt.core.utils import postprocess_prefix_tokens
 from evo_rlt.core.vla_adapter import VLAAdapter
@@ -98,7 +98,7 @@ class Pi05VLAAdapter(VLAAdapter):
         self.pi05: PI05Pytorch = policy.model
 
         tokenizer_id = tokenizer_path or "google/paligemma-3b-pt-224"
-        self.tokenizer = AutoTokenizer.from_pretrained(
+        self.tokenizer = load_pi05_tokenizer(
             tokenizer_id, cache_dir=cache_dir,
         )
         self.tokenizer.padding_side = "right"

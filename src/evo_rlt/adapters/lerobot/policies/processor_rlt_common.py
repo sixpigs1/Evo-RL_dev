@@ -18,6 +18,13 @@ from lerobot.utils.constants import (
 )
 
 
+def load_pi05_tokenizer(tokenizer_path: str, **kwargs):
+    path = Path(tokenizer_path).expanduser()
+    if (path / "tokenizer.model").is_file() and not (path / "tokenizer.json").is_file():
+        return AutoTokenizer.from_pretrained(str(path), use_fast=False, **kwargs)
+    return AutoTokenizer.from_pretrained(tokenizer_path, **kwargs)
+
+
 def _read_tokenizer_path(vla_pretrained_path: str) -> str:
     processor_path = Path(vla_pretrained_path) / f"{POLICY_PREPROCESSOR_DEFAULT_NAME}.json"
     processor_config = json.loads(processor_path.read_text())
@@ -46,7 +53,7 @@ def load_sft_pi05_processors(
         )
 
     tokenizer_path = tokenizer_path or _read_tokenizer_path(vla_pretrained_path)
-    tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
+    tokenizer = load_pi05_tokenizer(tokenizer_path)
     overrides = {
         "tokenizer_processor": {
             "tokenizer_name": tokenizer_path,
