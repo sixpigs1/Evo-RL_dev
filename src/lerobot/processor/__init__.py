@@ -129,3 +129,5 @@ __all__ = [
     "UnnormalizerProcessorStep",
     "VanillaObservationProcessorStep",
 ]
+
+from .relative_action_processor import AbsoluteActionsProcessorStep, RelativeActionsProcessorStep

@@ -23,6 +23,9 @@ from typing import Any, TypedDict
 import torch
 from typing_extensions import Unpack
 
+from evo_rlt.adapters.lerobot.policies.configuration_rlt import RLTPretrainedConfig
+from evo_rlt.adapters.lerobot.policies.configuration_rlt_ac import ChunkACPolicyConfig
+from evo_rlt.adapters.lerobot.policies.configuration_rlt_token import RLTokenPolicyConfig
 from lerobot.configs.policies import PreTrainedConfig
 from lerobot.configs.types import FeatureType
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
@@ -76,6 +79,18 @@ def get_policy_class(name: str) -> type[PreTrainedPolicy]:
     Raises:
         NotImplementedError: If the policy name is not recognized.
     """
+    if name == "rlt":
+        from evo_rlt.adapters.lerobot.policies.modeling_rlt import RLTPretrainedPolicy
+
+        return RLTPretrainedPolicy
+    if name == "rlt_ac":
+        from evo_rlt.adapters.lerobot.policies.modeling_rlt_ac import ChunkACPolicy
+
+        return ChunkACPolicy
+    if name == "rlt_token":
+        from evo_rlt.adapters.lerobot.policies.modeling_rlt_token import RLTokenPolicy
+
+        return RLTokenPolicy
     if name == "tdmpc":
         from lerobot.policies.tdmpc.modeling_tdmpc import TDMPCPolicy
 
@@ -248,6 +263,21 @@ def make_pre_post_processors(
         NotImplementedError: If a processor factory is not implemented for the given
             policy configuration type.
     """
+    if isinstance(policy_cfg, (RLTPretrainedConfig, ChunkACPolicyConfig, RLTokenPolicyConfig)):
+        from evo_rlt.adapters.lerobot.policies.processor_rlt_ac import make_rlt_ac_pre_post_processors
+        from evo_rlt.adapters.lerobot.policies.processor_rlt_common import load_sft_pi05_processors
+        from evo_rlt.adapters.lerobot.policies.processor_rlt_token import make_rlt_token_pre_post_processors
+        from lerobot.processor.relative_action_processor import reconnect_action_processors
+
+        if isinstance(policy_cfg, ChunkACPolicyConfig):
+            pre, post = make_rlt_ac_pre_post_processors(policy_cfg)
+        elif isinstance(policy_cfg, RLTokenPolicyConfig):
+            pre, post = make_rlt_token_pre_post_processors(policy_cfg)
+        else:
+            pre, post = load_sft_pi05_processors(policy_cfg.vla_pretrained_path, getattr(policy_cfg, "tokenizer_path", None))
+        reconnect_action_processors(pre, post)
+        return pre, post
+
     if pretrained_path:
         # TODO(Steven): Temporary patch, implement correctly the processors for Gr00t
         if isinstance(policy_cfg, GrootConfig):

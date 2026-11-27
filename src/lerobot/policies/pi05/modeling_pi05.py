@@ -1218,6 +1218,9 @@ class PI05Policy(PreTrainedPolicy):
         # Action queue logic for n_action_steps > 1
         if len(self._action_queue) == 0:
             actions = self.predict_action_chunk(batch)[:, : self.config.n_action_steps]
+            postprocess = getattr(self, "_rlt_postprocess_chunk", None)
+            if postprocess is not None:
+                actions = postprocess(actions, batch)
             # Transpose to get shape (n_action_steps, batch_size, action_dim)
             self._action_queue.extend(actions.transpose(0, 1))
 

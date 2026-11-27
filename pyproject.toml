@@ -195,6 +195,17 @@ all = [
 ]
 
 [project.scripts]
+lerobot-rlt-deploy = "evo_rlt.adapters.lerobot.deploy:main"
+lerobot-rlt-build-transition-cache = "evo_rlt.cli.build_transition_cache:main"
+lerobot-rlt-build-bucket-cache = "evo_rlt.cli.build_bucket_cache:main"
+lerobot-rlt-compute-token-variance = "evo_rlt.cli.compute_token_variance:main"
+lerobot-rlt-prepare-mix-buckets = "evo_rlt.cli.prepare_mix_buckets:main"
+lerobot-rlt-rescale-cache-reward = "evo_rlt.cli.rescale_cache_reward:main"
+lerobot-rlt-train-rl-token = "evo_rlt.cli.train_rl_token:main"
+lerobot-rlt-train-actor-critic = "evo_rlt.cli.train_chunk_actor_critic:main"
+lerobot-rlt-collect-default = "evo_rlt.adapters.lerobot.record.cli:collect_default_main"
+lerobot-rlt-record = "evo_rlt.adapters.lerobot.record.cli:main"
+lerobot-rlt-convert-checkpoint = "evo_rlt.adapters.lerobot.convert_checkpoint:main"
 lerobot-calibrate="lerobot.scripts.lerobot_calibrate:main"
 lerobot-find-cameras="lerobot.scripts.lerobot_find_cameras:main"
 lerobot-find-port="lerobot.scripts.lerobot_find_port:main"
@@ -218,6 +229,9 @@ lerobot-dataset-report="lerobot.scripts.lerobot_dataset_report:main"
 lerobot-export-boundary-frames="lerobot.scripts.lerobot_export_boundary_frames:main"
 
 # ---------------- Tool Configurations ----------------
+[tool.setuptools.package-data]
+evo_rlt = ["core/configs/*.yaml"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
