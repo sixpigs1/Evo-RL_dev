@@ -6,6 +6,7 @@ from typing import Any
 
 from transformers import AutoTokenizer
 
+from lerobot.policies.pi05 import processor_pi05  # noqa: F401 - register serialized processor steps
 from lerobot.processor import PolicyAction, PolicyProcessorPipeline
 from lerobot.processor.relative_action_processor import reconnect_action_processors
 from lerobot.processor.converters import (

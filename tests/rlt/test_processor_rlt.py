@@ -49,9 +49,10 @@ def test_load_sft_pi05_processors_returns_pi05_steps():
 
 @requires_sft
 def test_load_sft_pi05_processors_overrides_tokenizer():
-    pre, _ = load_sft_pi05_processors(str(_SFT_PI05_DIR))
+    tokenizer_path = os.environ.get("EVO_RLT_TEST_TOKENIZER_PATH", "google/paligemma-3b-pt-224")
+    pre, _ = load_sft_pi05_processors(str(_SFT_PI05_DIR), tokenizer_path=tokenizer_path)
     tok = next(s for s in pre.steps if type(s).__name__ == "TokenizerProcessorStep")
-    assert getattr(tok, "tokenizer_name", None) == "google/paligemma-3b-pt-224"
+    assert tok.tokenizer_name == tokenizer_path
 
 
 @requires_sft

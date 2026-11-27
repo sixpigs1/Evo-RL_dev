@@ -79,7 +79,7 @@ class RLTokenPolicyConfig(PreTrainedConfig):
     max_action_dim: int = 32
     image_resolution: tuple[int, int] = (224, 224)
     tokenizer_max_length: int = 200
-    tokenizer_path: str = "google/paligemma-3b-pt-224"
+    tokenizer_path: str | None = None
 
     @classmethod
     def ensure_registered(cls) -> None:
