@@ -598,6 +598,8 @@ Apache-2.0. See [LICENSE](./LICENSE).
 
 ## Pi0.5 RL Token on dual SO-101
 
+The RLT code was ported from [MINT-SJTU/Evo-RLT at ab8a6dd](https://github.com/MINT-SJTU/Evo-RLT/tree/ab8a6dd).
+
 This workflow uses a CUDA workstation and two SO-101 leader/follower pairs. Run the hardware steps with the operator next to the robot and a clear work area. Use the same task text, camera layout, joint order, units, and FPS used for the SFT checkpoint and dataset.
 
 ### 1. Install and identify hardware
@@ -605,7 +607,7 @@ This workflow uses a CUDA workstation and two SO-101 leader/follower pairs. Run 
 From this checkout, activate a CUDA-enabled Python environment and install the local package.
 
 ```bash
-pip install -e '.[pi,feetech,test]' evdev
+pip install -e '.[pi,feetech,test]' evdev sentencepiece
 lerobot-info
 lerobot-find-port
 lerobot-find-cameras
@@ -614,14 +616,13 @@ lerobot-find-cameras
 Set the four stable serial paths and the three camera paths before proceeding.
 
 ```bash
-LEFT_FOLLOWER=/dev/serial/by-id/<LEFT_FOLLOWER>
-RIGHT_FOLLOWER=/dev/serial/by-id/<RIGHT_FOLLOWER>
-LEFT_LEADER=/dev/serial/by-id/<LEFT_LEADER>
-RIGHT_LEADER=/dev/serial/by-id/<RIGHT_LEADER>
-LEFT_WRIST=/dev/v4l/by-path/<LEFT_WRIST>
-RIGHT_WRIST=/dev/v4l/by-path/<RIGHT_WRIST>
-FRONT=/dev/v4l/by-path/<FRONT>
-CAL="$HOME/.cache/huggingface/lerobot/calibration"
+LEFT_FOLLOWER="/dev/serial/by-id/<LEFT_FOLLOWER>"
+RIGHT_FOLLOWER="/dev/serial/by-id/<RIGHT_FOLLOWER>"
+LEFT_LEADER="/dev/serial/by-id/<LEFT_LEADER>"
+RIGHT_LEADER="/dev/serial/by-id/<RIGHT_LEADER>"
+LEFT_WRIST="/dev/v4l/by-path/<LEFT_WRIST>"
+RIGHT_WRIST="/dev/v4l/by-path/<RIGHT_WRIST>"
+FRONT="/dev/v4l/by-path/<FRONT>"
 ```
 
 Replace the angle-bracket placeholders before running the assignment block. For existing calibration, keep the same identifiers and verify the calibration files. To create or redo calibrations, repeat these commands for both sides with the corresponding serial path and ID.

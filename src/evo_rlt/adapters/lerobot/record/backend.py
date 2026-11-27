@@ -181,10 +181,6 @@ class DatasetRecordConfig:
     # Video codec for encoding videos. Options: 'h264', 'hevc', 'libsvtav1'.
     # Use 'h264' for faster encoding on systems where AV1 encoding is CPU-heavy.
     vcodec: str = "libsvtav1"
-    # Encode videos in real time during capture instead of writing PNGs first.
-    # This keeps save_episode() from blocking the foreground recording loop.
-    # Maximum number of frames to buffer per camera when using streaming encoding.
-    # Number of threads per encoder instance. None uses the codec default.
     # Rename map for the observation to override the image and state keys
     rename_map: dict[str, str] = field(default_factory=dict)
 
