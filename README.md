@@ -93,6 +93,14 @@ For setup details and platform-specific dependencies, follow the official [LeRob
 
 #### SO Series (SO100/SO101)
 
+For SO-series calibration and teleoperation, install the hardware extra in the `evo-rl` environment:
+
+```bash
+python -m pip install -e '.[so-series]'
+```
+
+This includes the Feetech SDK (imported as `scservo_sdk`) and Transformers, which the current CLI imports during startup. For Pi0/Pi0.5, use the existing `.[pi,feetech]` combination so the policy can install its own Transformers variant.
+
 For SO-series setup, please follow the [official tutorial](https://wiki.seeedstudio.com/cn/lerobot_so100m/) in detail and complete all installation and configuration steps there before continuing.
 The examples below use **SO101** as the reference configuration.
 
