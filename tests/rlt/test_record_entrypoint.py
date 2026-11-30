@@ -161,44 +161,6 @@ def test_skip_policyless_reset_loop_keeps_recording_loop(monkeypatch):
     assert len(calls) == 1
 
 
-def test_save_episode_patch_preserves_official_background_video_encoding(monkeypatch):
-    calls = []
-
-    class FakeMeta:
-        total_episodes = 0
-        video_keys = ["observation.images.wrist"]
-
-        def save_episode(self, episode_index, episode_length, episode_tasks, episode_stats, episode_metadata):
-            calls.append(("meta", dict(episode_metadata)))
-            self.total_episodes += 1
-
-    class FakeWriter:
-        def __init__(self):
-            self._batch_encoding_size = 6
-
-    class FakeLeRobotDataset:
-        def __init__(self):
-            self.meta = FakeMeta()
-            self.writer = FakeWriter()
-
-        def save_episode(self, *args, **kwargs):
-            calls.append(("save", self.writer._batch_encoding_size, kwargs))
-            self.meta.save_episode(0, 1, ["task"], {}, {"base": "metadata"})
-            return "saved"
-
-    fake_lerobot_dataset = type(sys)("lerobot.datasets.lerobot_dataset")
-    fake_lerobot_dataset.LeRobotDataset = FakeLeRobotDataset
-    monkeypatch.setitem(sys.modules, "lerobot.datasets.lerobot_dataset", fake_lerobot_dataset)
-
-    runner._patch_save_episode_extra_metadata()
-
-    dataset = FakeLeRobotDataset()
-    assert dataset.save_episode(extra_episode_metadata={"episode_success": "success"}) == "saved"
-    assert ("save", 6, {}) in calls
-    assert ("meta", {"base": "metadata", "episode_success": "success"}) in calls
-    assert dataset.writer._batch_encoding_size == 6
-
-
 def test_default_collect_parser_requires_user_policy_path():
     parser = build_parser()
     with pytest.raises(SystemExit):

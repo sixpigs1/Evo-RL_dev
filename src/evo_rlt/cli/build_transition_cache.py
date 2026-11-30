@@ -40,8 +40,8 @@ from evo_rlt.core.interfaces import ChunkTransition
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
-    p.add_argument("--demo-dataset-repo-id", required=True)
-    p.add_argument("--demo-dataset-root", required=True)
+    p.add_argument("--dataset.repo_id", "--demo-dataset-repo-id", dest="demo_dataset_repo_id", required=True)
+    p.add_argument("--dataset.root", "--demo-dataset-root", dest="demo_dataset_root", required=True)
     p.add_argument("--rl-token-policy-path", required=True)
     p.add_argument(
         "--norm-stats-path",

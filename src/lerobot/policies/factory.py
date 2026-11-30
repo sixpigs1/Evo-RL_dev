@@ -275,6 +275,18 @@ def make_pre_post_processors(
             pre, post = make_rlt_token_pre_post_processors(policy_cfg)
         else:
             pre, post = load_sft_pi05_processors(policy_cfg.vla_pretrained_path, getattr(policy_cfg, "tokenizer_path", None))
+        from dataclasses import replace
+
+        from lerobot.processor import DeviceProcessorStep, RenameObservationsProcessorStep
+
+        overrides = kwargs.get("preprocessor_overrides") or {}
+        device = overrides.get("device_processor", {}).get("device", policy_cfg.device)
+        rename_map = overrides.get("rename_observations_processor", {}).get("rename_map") or {}
+        for index, step in enumerate(pre.steps):
+            if isinstance(step, DeviceProcessorStep) and device is not None:
+                pre.steps[index] = replace(step, device=device)
+            elif isinstance(step, RenameObservationsProcessorStep) and rename_map:
+                pre.steps[index] = replace(step, rename_map={**step.rename_map, **rename_map})
         reconnect_action_processors(pre, post)
         return pre, post
 

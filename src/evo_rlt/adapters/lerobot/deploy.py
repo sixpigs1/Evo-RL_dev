@@ -1,7 +1,7 @@
 """Run a Pi0.5 or RLT checkpoint without recording a dataset."""
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -30,6 +30,7 @@ class DeployConfig:
     fps: int = 30
     duration: float = 10
     dry_run: bool = False
+    rename_map: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self):
         path = parser.get_path_arg("policy")
@@ -56,18 +57,33 @@ def main(cfg: DeployConfig):
     if expected is not None and expected.shape != (len(features[ACTION]["names"]),):
         raise ValueError("Robot action dimension differs from the policy checkpoint")
     cameras = {key for key in features if key.startswith("observation.images.")}
-    if not cfg.policy.visual_features.keys() <= cameras:
-        raise ValueError(f"Checkpoint cameras are unavailable: {sorted(cfg.policy.visual_features.keys() - cameras)}")
+    mapped_cameras = {cfg.rename_map.get(key, key) for key in cameras}
+    if len(mapped_cameras) != len(cameras):
+        raise ValueError("Multiple robot cameras map to the same policy camera")
+    if not cfg.policy.image_features.keys() <= mapped_cameras:
+        raise ValueError(f"Checkpoint cameras are unavailable: {sorted(cfg.policy.image_features.keys() - mapped_cameras)}")
     declared_names = getattr(cfg.policy, "action_feature_names", None)
     if declared_names and list(declared_names) != features[ACTION]["names"]:
         raise ValueError("Checkpoint action order differs from robot action order")
     print("Robot cameras:", sorted(cameras))
+    print("Mapped policy cameras:", sorted(mapped_cameras))
+    if isinstance(robot, bi_so_follower.BiSOFollower):
+        print("Use degrees (left, right):", cfg.robot.left_arm_config.use_degrees, cfg.robot.right_arm_config.use_degrees)
+    elif hasattr(cfg.robot, "use_degrees"):
+        print("Use degrees:", cfg.robot.use_degrees)
     print("Robot action order:", features[ACTION]["names"])
     if cfg.dry_run:
         return
 
-    policy = make_policy(cfg.policy, ds_meta=SimpleNamespace(features=features))
-    pre, post = make_pre_post_processors(cfg.policy, pretrained_path=cfg.policy.pretrained_path)
+    policy = make_policy(cfg.policy, ds_meta=SimpleNamespace(features=features), rename_map=cfg.rename_map)
+    pre, post = make_pre_post_processors(
+        cfg.policy,
+        pretrained_path=cfg.policy.pretrained_path,
+        preprocessor_overrides={
+            "device_processor": {"device": cfg.policy.device},
+            "rename_observations_processor": {"rename_map": cfg.rename_map},
+        },
+    )
     pre, post = bind_chunk_postprocessor(policy, pre, post)
     if cfg.rtc is not None and cfg.rtc.enabled:
         if not hasattr(policy, "configure_rtc"):

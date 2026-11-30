@@ -2,11 +2,10 @@ from types import SimpleNamespace
 
 import torch
 
-import evo_rlt.adapters.lerobot.registry as registry
 from evo_rlt.adapters.lerobot.policies.dataset_rlt_ac import ChunkTransitionDataset
 
 
-def test_register_loads_chunk_transition_dataset_from_cache_dir(tmp_path):
+def test_native_factory_loads_chunk_transition_dataset_from_cache_dir(tmp_path):
     cache_dir = tmp_path / "cache"
     cache_dir.mkdir()
     torch.save(
@@ -21,10 +20,7 @@ def test_register_loads_chunk_transition_dataset_from_cache_dir(tmp_path):
 
     import lerobot.datasets.factory as dataset_factory
 
-    registry._REGISTERED = False
-    registry.register()
-
-    cfg = SimpleNamespace(dataset=SimpleNamespace(repo_id=str(cache_dir)))
+    cfg = SimpleNamespace(policy=SimpleNamespace(type="rlt_ac"), dataset=SimpleNamespace(root=cache_dir, repo_id="local/cache"))
     dataset = dataset_factory.make_dataset(cfg)
 
     assert isinstance(dataset, ChunkTransitionDataset)

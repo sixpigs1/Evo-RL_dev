@@ -258,6 +258,7 @@ class RecordConfig:
     # Whether to control the robot with a policy
     policy: PreTrainedConfig | None = None
     # Display all cameras on screen
+    dry_run: bool = False
     display_data: bool = False
     # Display data on a remote Rerun server
     display_ip: str | None = None
@@ -535,7 +536,7 @@ def _configure_rlt_record_policy(policy, cfg: RecordConfig) -> None:
 
 
 @parser.wrap()
-def record(cfg: RecordConfig) -> LeRobotDataset:
+def record(cfg: RecordConfig) -> LeRobotDataset | None:
     init_logging()
     if cfg.require_episode_success_label and not cfg.enable_episode_outcome_labeling:
         raise ValueError(
@@ -549,6 +550,8 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
         if cfg.acp_inference.enable:
             raise ValueError("Online replay does not support ACP inference")
     logging.info(pformat(asdict(cfg)))
+    if cfg.dry_run:
+        return None
     if cfg.display_data:
         init_rerun(session_name="recording", ip=cfg.display_ip, port=cfg.display_port)
     display_compressed_images = (
@@ -625,7 +628,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
         )
 
         # Load pretrained policy
-        policy = None if cfg.policy is None else make_policy(cfg.policy, ds_meta=dataset.meta)
+        policy = None if cfg.policy is None else make_policy(cfg.policy, ds_meta=dataset.meta, rename_map=cfg.dataset.rename_map)
         _configure_rlt_record_policy(policy, cfg)
         preprocessor = None
         postprocessor = None

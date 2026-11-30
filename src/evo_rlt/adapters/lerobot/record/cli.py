@@ -158,16 +158,29 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> None:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # The normal path uses the same dotted options and policy loader as LeRobot.
+    # Keep the source project's manifest presets for existing recording scripts.
+    legacy_modes = {"collect", "full", "segment", "live"}
+    legacy = argv and argv[0] in legacy_modes
+    if not legacy:
+        from evo_rlt.adapters.lerobot.record.backend import main as record_main
+
+        original_argv = sys.argv
+        try:
+            sys.argv = [original_argv[0], *argv]
+            record_main()
+        finally:
+            sys.argv = original_argv
+        return
+
+    if any(arg.startswith(("--robot.", "--teleop.", "--dataset.")) for arg in argv[1:]):
+        raise SystemExit("Use native dotted arguments without a legacy recording subcommand.")
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command in {"segment", "full"} and args.dataset_tag is None:
         args.dataset_tag = f"{args.initial_source}_{args.command}"
     args.func(args)
-
-
-def collect_default_main(argv: list[str] | None = None) -> None:
-    args = sys.argv[1:] if argv is None else argv
-    main(["collect", *args])
 
 
 if __name__ == "__main__":

@@ -10,7 +10,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from evo_rlt.adapters.lerobot import register
 from evo_rlt.adapters.lerobot.record.common import (
     build_dataset_argv,
     build_policy_overrides,
@@ -36,7 +35,6 @@ def prepare_lerobot_runtime(
     double_tap_episode_outcome_window_s: float | None = None,
     intervention_toggle_key: str | None = None,
     skip_policyless_reset_loop: bool = False,
-    background_episode_video_encoding: bool = False,
 ) -> None:
     if double_tap_episode_outcome_key is not None:
         if double_tap_episode_outcome_window_s is None:
@@ -49,9 +47,6 @@ def prepare_lerobot_runtime(
         _patch_record_intervention_toggle_key(intervention_toggle_key)
     if skip_policyless_reset_loop:
         _patch_skip_policyless_reset_loop()
-    if background_episode_video_encoding:
-        _patch_append_safe_episode_metadata_flush()
-        _patch_save_episode_extra_metadata()
 
 
 class _CompositeListener:
@@ -325,95 +320,6 @@ def _patch_skip_policyless_reset_loop() -> None:
     backend.record_loop = record_loop
 
 
-def _metadata_buffer_to_pydict(metadata_buffer: list[dict], numpy_module: Any) -> dict:
-    combined_dict = {}
-    for episode_dict in metadata_buffer:
-        for key, value in episode_dict.items():
-            if key not in combined_dict:
-                combined_dict[key] = []
-            val = value[0] if isinstance(value, list) else value
-            combined_dict[key].append(val.tolist() if isinstance(val, numpy_module.ndarray) else val)
-    return combined_dict
-
-
-def _patch_append_safe_episode_metadata_flush() -> None:
-    import lerobot.datasets.dataset_metadata as dataset_metadata
-
-    metadata_cls = dataset_metadata.LeRobotDatasetMetadata
-    if getattr(metadata_cls._flush_metadata_buffer, "_evo_rlt_append_safe", False):
-        return
-
-    original_flush_metadata_buffer = metadata_cls._flush_metadata_buffer
-
-    def _flush_metadata_buffer(self) -> None:
-        metadata_buffer = getattr(self, "_metadata_buffer", None)
-        if not metadata_buffer:
-            return
-        if getattr(self, "_pq_writer", None) is not None:
-            return original_flush_metadata_buffer(self)
-
-        first_ep = metadata_buffer[0]
-        chunk_idx = first_ep["meta/episodes/chunk_index"][0]
-        file_idx = first_ep["meta/episodes/file_index"][0]
-        path = self.root / dataset_metadata.DEFAULT_EPISODES_PATH.format(
-            chunk_index=chunk_idx,
-            file_index=file_idx,
-        )
-        if not Path(path).exists():
-            return original_flush_metadata_buffer(self)
-
-        incoming_dict = _metadata_buffer_to_pydict(metadata_buffer, dataset_metadata.np)
-        incoming_table = dataset_metadata.pa.Table.from_pydict(incoming_dict)
-        existing_df = dataset_metadata.pd.read_parquet(path)
-        incoming_df = incoming_table.to_pandas()
-        combined_df = dataset_metadata.pd.concat([existing_df, incoming_df], ignore_index=True)
-        combined_df.to_parquet(path)
-        self.latest_episode = metadata_buffer[-1]
-        metadata_buffer.clear()
-
-    _flush_metadata_buffer._evo_rlt_append_safe = True
-    metadata_cls._flush_metadata_buffer = _flush_metadata_buffer
-
-
-def _patch_save_episode_extra_metadata() -> None:
-    from lerobot.datasets.lerobot_dataset import LeRobotDataset
-
-    if getattr(LeRobotDataset.save_episode, "_evo_rlt_save_episode_patch", False):
-        return
-
-    original_save_episode = LeRobotDataset.save_episode
-
-    def save_episode_with_extra_metadata(dataset, args, kwargs, extra_episode_metadata):
-        if extra_episode_metadata is None:
-            return original_save_episode(dataset, *args, **kwargs)
-
-        original_meta_save_episode = dataset.meta.save_episode
-
-        def meta_save_episode(episode_index, episode_length, episode_tasks, episode_stats, episode_metadata):
-            merged_episode_metadata = dict(episode_metadata)
-            merged_episode_metadata.update(extra_episode_metadata)
-            return original_meta_save_episode(
-                episode_index,
-                episode_length,
-                episode_tasks,
-                episode_stats,
-                merged_episode_metadata,
-            )
-
-        dataset.meta.save_episode = meta_save_episode
-        try:
-            return original_save_episode(dataset, *args, **kwargs)
-        finally:
-            dataset.meta.save_episode = original_meta_save_episode
-
-    def save_episode(self, *args, **kwargs):
-        extra_episode_metadata = kwargs.pop("extra_episode_metadata", None)
-        return save_episode_with_extra_metadata(self, args, kwargs, extra_episode_metadata)
-
-    save_episode._evo_rlt_save_episode_patch = True
-    LeRobotDataset.save_episode = save_episode
-
-
 def _validate_distinct_keys(**keys: str | None) -> None:
     seen: dict[str, str] = {}
     for label, key in keys.items():
@@ -501,7 +407,6 @@ def run_collect(args: argparse.Namespace) -> None:
             ),
             intervention_toggle_key=args.teleop_toggle_key,
             skip_policyless_reset_loop=args.only_critical and not args.start_with_teleop,
-            background_episode_video_encoding=False,
         )
         from evo_rlt.adapters.lerobot.record.backend import record
 
@@ -633,7 +538,7 @@ def run_segment(args: argparse.Namespace) -> None:
             print(" ".join(sys.argv))
             return
 
-        prepare_lerobot_runtime(background_episode_video_encoding=False)
+        prepare_lerobot_runtime()
         from evo_rlt.adapters.lerobot.record.backend import record
 
         record()
@@ -791,7 +696,6 @@ def run_full(args: argparse.Namespace) -> None:
             double_tap_episode_outcome_window_s=(
                 args.double_tap_window_s if args.pedal_outcome else None
             ),
-            background_episode_video_encoding=False,
         )
         from evo_rlt.adapters.lerobot.record.backend import record
 
