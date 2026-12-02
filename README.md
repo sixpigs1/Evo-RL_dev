@@ -99,7 +99,7 @@ For SO-series calibration and teleoperation, install the hardware extra in the `
 python -m pip install -e '.[so-series]'
 ```
 
-This includes the Feetech SDK (imported as `scservo_sdk`) and Transformers, which the current CLI imports during startup. For Pi0/Pi0.5, use the existing `.[pi,feetech]` combination so the policy can install its own Transformers variant.
+This includes the Feetech SDK (imported as `scservo_sdk`) and Transformers, which the current CLI imports during startup. For Pi0/Pi0.5 and RL Token, install `requirements-openpi.txt` as shown in the RLT setup below. It uses the project's pinned OpenPI Transformers build.
 
 For SO-series setup, please follow the [official tutorial](https://wiki.seeedstudio.com/cn/lerobot_so100m/) in detail and complete all installation and configuration steps there before continuing.
 The examples below use **SO101** as the reference configuration.
@@ -356,13 +356,13 @@ lerobot-value-train \
 Multi-GPU template:
 
 ```bash
-CUDA_VISIBLE_DEVICES=<GPU_ID_LIST> accelerate launch \
+accelerate launch --gpu_ids="<GPU_ID_LIST>" \
   --multi_gpu \
-  --num_processes=<NUM_GPUS> \
+  --num_processes="<NUM_GPUS>" \
   --mixed_precision=bf16 \
-  $(which lerobot-value-train) \
-  --batch_size=32/<NUM_GPUS> \
-  <VALUE_TRAIN_ARGS>
+  --module lerobot.scripts.lerobot_value_train \
+  --batch_size="<PER_GPU_BATCH_SIZE>" \
+  "<VALUE_TRAIN_ARGS>"
 ```
 
 To plug in a different value function, minimal path in this repo:
@@ -403,12 +403,12 @@ lerobot-value-infer \
 Multi-GPU template:
 
 ```bash
-CUDA_VISIBLE_DEVICES=<GPU_ID_LIST> accelerate launch \
+accelerate launch --gpu_ids="<GPU_ID_LIST>" \
   --multi_gpu \
-  --num_processes=<NUM_GPUS> \
+  --num_processes="<NUM_GPUS>" \
   --mixed_precision=bf16 \
-  $(which lerobot-value-infer) \
-  <VALUE_INFER_ARGS>
+  --module lerobot.scripts.lerobot_value_infer \
+  "<VALUE_INFER_ARGS>"
 ```
 
 Parameter notes:
@@ -465,13 +465,13 @@ Important checks:
 Multi-GPU template:
 
 ```bash
-CUDA_VISIBLE_DEVICES=<GPU_ID_LIST> accelerate launch \
+accelerate launch --gpu_ids="<GPU_ID_LIST>" \
   --multi_gpu \
-  --num_processes=<NUM_GPUS> \
+  --num_processes="<NUM_GPUS>" \
   --mixed_precision=bf16 \
-  $(which lerobot-train) \
-  --batch_size=32/<NUM_GPUS> \
-  <POLICY_TRAIN_ARGS>
+  --module lerobot.scripts.lerobot_train \
+  --batch_size="<PER_GPU_BATCH_SIZE>" \
+  "<POLICY_TRAIN_ARGS>"
 ```
 
 <a id="closed-loop-rollout-and-next-round"></a>
@@ -612,203 +612,297 @@ This workflow uses a CUDA workstation and two SO-101 leader/follower pairs. Run 
 
 ### 1. Install and identify hardware
 
-From this checkout, activate a CUDA-enabled Python environment and install the local package.
+In the CUDA-enabled Pi0.5 environment, install the OpenPI requirements from the repository root.
 
 ```bash
-pip install -e '.[pi,feetech,test]' evdev sentencepiece
+python -m pip install -r requirements-openpi.txt
 lerobot-info
 lerobot-find-port
 lerobot-find-cameras
 ```
 
-Set the four stable serial paths and the three camera paths before proceeding.
+`requirements-openpi.txt` installs the Pi0/Pi0.5 dependency profile, including
+the OpenPI Transformers revision, the Feetech SDK and SentencePiece. Use this
+profile in a dedicated environment. The Ubuntu and macOS general requirements,
+`.[all]` and `.[so-series]` use regular Transformers and should be installed in
+a separate environment from the OpenPI profile.
+
+Verify that the active Python sees the replacement modules before loading a policy.
 
 ```bash
-LEFT_FOLLOWER="/dev/serial/by-id/<LEFT_FOLLOWER>"
-RIGHT_FOLLOWER="/dev/serial/by-id/<RIGHT_FOLLOWER>"
-LEFT_LEADER="/dev/serial/by-id/<LEFT_LEADER>"
-RIGHT_LEADER="/dev/serial/by-id/<RIGHT_LEADER>"
-LEFT_WRIST="/dev/v4l/by-path/<LEFT_WRIST>"
-RIGHT_WRIST="/dev/v4l/by-path/<RIGHT_WRIST>"
-FRONT="/dev/v4l/by-path/<FRONT>"
+python -c 'import transformers; from transformers.models.siglip import check; assert check.check_whether_transformers_replace_is_installed_correctly(); print(transformers.__version__, transformers.__file__)'
 ```
 
-Replace the angle-bracket placeholders before running the assignment block. For existing calibration, keep the same identifiers and verify the calibration files. To create or redo calibrations, repeat these commands for both sides with the corresponding serial path and ID.
-
-```bash
-lerobot-calibrate --robot.type=so101_follower --robot.port="$LEFT_FOLLOWER" --robot.id=rlt_left_follower
-lerobot-calibrate --robot.type=so101_follower --robot.port="$RIGHT_FOLLOWER" --robot.id=rlt_right_follower
-lerobot-calibrate --teleop.type=so101_leader --teleop.port="$LEFT_LEADER" --teleop.id=rlt_left_leader
-lerobot-calibrate --teleop.type=so101_leader --teleop.port="$RIGHT_LEADER" --teleop.id=rlt_right_leader
-```
-
-Use the same bimanual IDs for teleoperation, recording and deployment. Follow the
-dual-arm calibration layout above. For the IDs below, the follower files are
+Replace the quoted angle-bracket placeholders in each command with your device
+paths or model values. Use the same bimanual IDs for teleoperation, recording
+and deployment. For the example IDs, the follower calibration files are
 `rlt_follower_left.json` and `rlt_follower_right.json` under `robots/so_follower`.
 The leader files are `rlt_leader_left.json` and `rlt_leader_right.json` under
-`teleoperators/so_leader`. If you calibrated each arm separately with the commands
-above, copy each saved calibration to its matching side and filename once.
-Existing pairs can keep their calibrated IDs.
+`teleoperators/so_leader`. Follow the SO-series calibration layout
+above or use the IDs of your existing calibrated pair. Use `use_degrees=false`
+on all arms if the checkpoint and dataset use normalized joint units.
 
 ```bash
-# Set this to false for checkpoints and datasets collected in normalized units.
-USE_DEGREES=true
-ROBOT_ARGS=(
-  --robot.type=bi_so_follower
-  --robot.id=rlt_follower
-  --robot.left_arm_config.port="$LEFT_FOLLOWER"
-  --robot.right_arm_config.port="$RIGHT_FOLLOWER"
-  --robot.left_arm_config.use_degrees="$USE_DEGREES"
-  --robot.right_arm_config.use_degrees="$USE_DEGREES"
-  "--robot.left_arm_config.cameras={wrist: {type: opencv, index_or_path: '$LEFT_WRIST', width: 640, height: 480, fps: 30, fourcc: MJPG}}"
-  "--robot.right_arm_config.cameras={wrist: {type: opencv, index_or_path: '$RIGHT_WRIST', width: 640, height: 480, fps: 30, fourcc: MJPG}, front: {type: opencv, index_or_path: '$FRONT', width: 640, height: 480, fps: 30, fourcc: MJPG}}"
-)
-TELEOP_ARGS=(
-  --teleop.type=bi_so_leader
-  --teleop.id=rlt_leader
-  --teleop.left_arm_config.port="$LEFT_LEADER"
-  --teleop.right_arm_config.port="$RIGHT_LEADER"
-  --teleop.left_arm_config.use_degrees="$USE_DEGREES"
-  --teleop.right_arm_config.use_degrees="$USE_DEGREES"
-)
-
-lerobot-teleoperate "${ROBOT_ARGS[@]}" "${TELEOP_ARGS[@]}" --display_data=true
+lerobot-teleoperate \
+  --robot.type=bi_so_follower \
+  --robot.id=rlt_follower \
+  --robot.left_arm_config.port="/dev/serial/by-id/<LEFT_FOLLOWER>" \
+  --robot.right_arm_config.port="/dev/serial/by-id/<RIGHT_FOLLOWER>" \
+  --robot.left_arm_config.use_degrees=true \
+  --robot.right_arm_config.use_degrees=true \
+  --robot.left_arm_config.cameras='{wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<LEFT_WRIST>", width: 640, height: 480, fps: 30, fourcc: MJPG}}' \
+  --robot.right_arm_config.cameras='{wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<RIGHT_WRIST>", width: 640, height: 480, fps: 30, fourcc: MJPG}, front: {type: opencv, index_or_path: "/dev/v4l/by-path/<FRONT>", width: 640, height: 480, fps: 30, fourcc: MJPG}}' \
+  --teleop.type=bi_so_leader \
+  --teleop.id=rlt_leader \
+  --teleop.left_arm_config.port="/dev/serial/by-id/<LEFT_LEADER>" \
+  --teleop.right_arm_config.port="/dev/serial/by-id/<RIGHT_LEADER>" \
+  --teleop.left_arm_config.use_degrees=true \
+  --teleop.right_arm_config.use_degrees=true \
+  --display_data=true
 ```
 
-Check both wrist feeds, the front feed, joint direction and gripper response.
-Stop teleoperation before recording or deployment. The three cameras above
-produce `observation.images.left_wrist`, `observation.images.right_wrist` and
-`observation.images.right_front`. Use the layout from your training data. If live
-camera keys differ from the checkpoint, set `--dataset.rename_map` for recording
-and `--rename_map` for deployment to the same live-to-checkpoint mapping.
+Check both wrists and the front camera, joint directions and grippers. Stop
+teleoperation before starting a recording or deployment. The example uses
+`observation.images.left_wrist`, `observation.images.right_wrist` and
+`observation.images.right_front`. If your dataset uses a top camera, use the
+`top` key under the right arm and `right_top` in the training camera list.
+Use the same camera names across training, recording and deployment. For camera
+keys that must be remapped, pass `--dataset.rename_map` during recording or
+`--rename_map` during deployment when the policy feature names require it.
 
 ### 2. Collect demonstrations and train Pi0.5
 
 ```bash
-TASK='Describe the exact task from training'
-DATASET_ID=local/rlt_demos
-DATASET_ROOT="$PWD/data/rlt_demos"
-LABEL_ARGS=(--enable_episode_outcome_labeling=true --require_episode_success_label=true)
-
-lerobot-rlt-record "${ROBOT_ARGS[@]}" "${TELEOP_ARGS[@]}" "${LABEL_ARGS[@]}" \
-  --dataset.repo_id="$DATASET_ID" --dataset.root="$DATASET_ROOT" \
-  --dataset.single_task="$TASK" --dataset.num_episodes=5 --dataset.episode_time_s=60 \
-  --dataset.reset_time_s=10 --dataset.fps=30 --dataset.vcodec=h264 \
-  --dataset.push_to_hub=false
+lerobot-rlt-record \
+  --robot.type=bi_so_follower \
+  --robot.id=rlt_follower \
+  --robot.left_arm_config.port="/dev/serial/by-id/<LEFT_FOLLOWER>" \
+  --robot.right_arm_config.port="/dev/serial/by-id/<RIGHT_FOLLOWER>" \
+  --robot.left_arm_config.use_degrees=true \
+  --robot.right_arm_config.use_degrees=true \
+  --robot.left_arm_config.cameras='{wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<LEFT_WRIST>", width: 640, height: 480, fps: 30, fourcc: MJPG}}' \
+  --robot.right_arm_config.cameras='{wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<RIGHT_WRIST>", width: 640, height: 480, fps: 30, fourcc: MJPG}, front: {type: opencv, index_or_path: "/dev/v4l/by-path/<FRONT>", width: 640, height: 480, fps: 30, fourcc: MJPG}}' \
+  --teleop.type=bi_so_leader \
+  --teleop.id=rlt_leader \
+  --teleop.left_arm_config.port="/dev/serial/by-id/<LEFT_LEADER>" \
+  --teleop.right_arm_config.port="/dev/serial/by-id/<RIGHT_LEADER>" \
+  --teleop.left_arm_config.use_degrees=true \
+  --teleop.right_arm_config.use_degrees=true \
+  --dataset.repo_id=local/rlt_demos \
+  --dataset.root=data/rlt_demos \
+  --dataset.single_task="<TASK_DESCRIPTION>" \
+  --dataset.episode_time_s=60 \
+  --dataset.reset_time_s=10 \
+  --dataset.fps=30 \
+  --dataset.vcodec=h264 \
+  --dataset.push_to_hub=false \
+  --dataset.num_episodes=5 \
+  --enable_episode_outcome_labeling=true \
+  --require_episode_success_label=true
 ```
 
-Record episodes with both outcomes. Press S to save as success or F to save as
-failure. Add `--dry_run=true` to inspect the configuration before connecting.
-Start a new recording in a fresh directory. Use an existing Pi0.5 SFT checkpoint
-by setting `SFT` and skipping the first training command.
+Press S to save a successful episode or F to save a failed episode. Add
+`--dry_run=true` to review the recording configuration before connecting.
+Use a fresh dataset directory for a new session.
+
+Fine-tune Pi0.5 using the collected dataset. If you already have a matching
+SFT checkpoint, use its `pretrained_model` directory in the following steps.
 
 ```bash
-lerobot-train --dataset.repo_id="$DATASET_ID" --dataset.root="$DATASET_ROOT" \
-  --policy.path="$PI05_BASE" --policy.device=cuda --policy.dtype=bfloat16 \
-  --policy.push_to_hub=false --eval_freq=0 --batch_size=2 --steps=10000 \
-  --save_freq=1000 --output_dir=outputs/rlt_sft --job_name=rlt_sft
-
-SFT="$PWD/outputs/rlt_sft/checkpoints/last/pretrained_model"
-lerobot-train --dataset.repo_id="$DATASET_ID" --dataset.root="$DATASET_ROOT" \
-  --policy.type=rlt_token --policy.vla_pretrained_path="$SFT" \
-  --policy.tokenizer_path="$TOKENIZER" --policy.device=cuda --policy.vla_dtype=bfloat16 \
-  --policy.push_to_hub=false --eval_freq=0 --batch_size=2 --steps=10000 \
-  --save_freq=1000 --output_dir=outputs/rlt_token --job_name=rlt_token
+lerobot-train \
+  --dataset.repo_id=local/rlt_demos \
+  --dataset.root=data/rlt_demos \
+  --policy.path="/path/to/pi05_base" \
+  --policy.device=cuda \
+  --policy.dtype=bfloat16 \
+  --policy.push_to_hub=false \
+  --batch_size=2 \
+  --steps=10000 \
+  --save_freq=1000 \
+  --eval_freq=0 \
+  --output_dir=outputs/rlt_sft \
+  --job_name=rlt_sft
 ```
 
-Set `PI05_BASE` and `TOKENIZER` to the local base checkpoint and matching tokenizer snapshot. For 4090 memory pressure, start with batch size 1. If the checkpoint directory has no `last` symlink, use the latest numbered checkpoint.
+Train the RL Token encoder and reconstruction decoder with the Pi0.5 SFT
+backbone frozen. The example follows the Evo-RLT README settings. Use the
+tokenizer saved with the SFT processor or supply its current local snapshot
+with `--policy.tokenizer_path`.
+
+```bash
+lerobot-train \
+  --dataset.repo_id=local/rlt_demos \
+  --dataset.root=data/rlt_demos \
+  --dataset.video_backend=pyav \
+  --policy.type=rlt_token \
+  --policy.vla_pretrained_path=outputs/rlt_sft/checkpoints/last/pretrained_model \
+  --policy.device=cuda \
+  --policy.vla_dtype=bfloat16 \
+  --policy.vla_ft_weight=0.0 \
+  --policy.rl_token_num_rl_tokens=1 \
+  --policy.token_pool_size=0 \
+  --policy.camera_keys='["left_wrist","right_wrist","right_front"]' \
+  --policy.push_to_hub=false \
+  --batch_size=8 \
+  --steps=10000 \
+  --save_freq=2000 \
+  --eval_freq=0 \
+  --tolerance_s=0.04 \
+  --output_dir=outputs/rlt_token \
+  --job_name=rlt_token
+```
+
+The token checkpoint is stored under `outputs/rlt_token/checkpoints/last/pretrained_model`.
+If the run has no `last` symlink, use the desired numbered checkpoint.
 
 ### 3. Build transitions and train the actor-critic
 
+Build the cache with the same SFT checkpoint and the selected RL Token checkpoint.
+
 ```bash
-TOKEN="$PWD/outputs/rlt_token/checkpoints/last/pretrained_model"
-CACHE="$PWD/outputs/rlt_cache"
-
-lerobot-rlt-build-transition-cache --dataset.repo_id="$DATASET_ID" \
-  --dataset.root="$DATASET_ROOT" --rl-token-policy-path "$TOKEN" \
-  --vla-pretrained-path "$SFT" --tokenizer-path "$TOKENIZER" \
-  --task-instruction "$TASK" --output-dir "$CACHE" --chunk-length 10 \
-  --frame-stride 2 --batch-size 2 --train-ratio 0.8 --device cuda
-
-lerobot-train --dataset.repo_id="$CACHE" --policy.type=rlt_ac \
-  --policy.vla_pretrained_path="$SFT" --policy.rl_token_pretrained_path="$TOKEN" \
-  --policy.tokenizer_path="$TOKENIZER" --policy.device=cuda --policy.vla_dtype=bfloat16 \
-  --policy.chunk_length=10 --policy.chunk_exec_steps=10 --policy.phase_mode=always_rl \
-  --policy.push_to_hub=false --eval_freq=0 --batch_size=128 --steps=10000 \
-  --save_freq=1000 --output_dir=outputs/rlt_ac --job_name=rlt_ac
-
-AC="$PWD/outputs/rlt_ac/checkpoints/last/pretrained_model"
+lerobot-rlt-build-transition-cache \
+  --dataset.repo_id=local/rlt_demos \
+  --dataset.root=data/rlt_demos \
+  --vla-pretrained-path=outputs/rlt_sft/checkpoints/last/pretrained_model \
+  --rl-token-policy-path=outputs/rlt_token/checkpoints/last/pretrained_model \
+  --task-instruction="<TASK_DESCRIPTION>" \
+  --output-dir=outputs/rlt_cache \
+  --chunk-length=10 \
+  --frame-stride=2 \
+  --batch-size=2 \
+  --train-ratio=0.8 \
+  --device=cuda
 ```
 
-Check that the builder wrote train and validation caches. Only the last valid step of a successful episode should carry reward 1. Load the `rlt_ac` training directory directly for RTC. The same training directory is used for recording and deployment.
+The builder writes `chunk_transitions_train.pt` and `chunk_transitions_val.pt`.
+Only the last valid action in the terminal chunk of a successful episode
+receives reward 1. Wait for the builder to finish before training on the cache.
+
+```bash
+lerobot-train \
+  --dataset.repo_id=outputs/rlt_cache \
+  --policy.type=rlt_ac \
+  --policy.vla_pretrained_path=outputs/rlt_sft/checkpoints/last/pretrained_model \
+  --policy.rl_token_pretrained_path=outputs/rlt_token/checkpoints/last/pretrained_model \
+  --policy.device=cuda \
+  --policy.vla_dtype=bfloat16 \
+  --policy.camera_keys='["left_wrist","right_wrist","right_front"]' \
+  --policy.chunk_length=10 \
+  --policy.chunk_exec_steps=10 \
+  --policy.phase_mode=always_rl \
+  --policy.push_to_hub=false \
+  --batch_size=128 \
+  --steps=10000 \
+  --save_freq=1000 \
+  --eval_freq=0 \
+  --output_dir=outputs/rlt_ac \
+  --job_name=rlt_ac
+```
+
+The actor-critic checkpoint can be used directly for deployment and recording.
 
 ### 4. Test rollout without recording
 
 ```bash
-DEPLOY_ARGS=(--policy.path="$AC" --policy.device=cuda --task="$TASK" --fps=30 --duration=5)
-
-lerobot-rlt-deploy "${ROBOT_ARGS[@]}" "${DEPLOY_ARGS[@]}" \
-  --policy.phase_mode=always_vla --dry_run=true
-lerobot-rlt-deploy "${ROBOT_ARGS[@]}" "${DEPLOY_ARGS[@]}" \
-  --policy.phase_mode=always_vla
-lerobot-rlt-deploy "${ROBOT_ARGS[@]}" "${DEPLOY_ARGS[@]}" \
-  --policy.phase_mode=always_rl
-lerobot-rlt-deploy "${ROBOT_ARGS[@]}" "${DEPLOY_ARGS[@]}" \
-  --policy.phase_mode=always_rl --rtc.enabled=true --rtc.execution_horizon=10
+lerobot-rlt-deploy \
+  --robot.type=bi_so_follower \
+  --robot.id=rlt_follower \
+  --robot.left_arm_config.port="/dev/serial/by-id/<LEFT_FOLLOWER>" \
+  --robot.right_arm_config.port="/dev/serial/by-id/<RIGHT_FOLLOWER>" \
+  --robot.left_arm_config.use_degrees=true \
+  --robot.right_arm_config.use_degrees=true \
+  --robot.left_arm_config.cameras='{wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<LEFT_WRIST>", width: 640, height: 480, fps: 30, fourcc: MJPG}}' \
+  --robot.right_arm_config.cameras='{wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<RIGHT_WRIST>", width: 640, height: 480, fps: 30, fourcc: MJPG}, front: {type: opencv, index_or_path: "/dev/v4l/by-path/<FRONT>", width: 640, height: 480, fps: 30, fourcc: MJPG}}' \
+  --policy.path=outputs/rlt_ac/checkpoints/last/pretrained_model \
+  --policy.device=cuda \
+  --policy.phase_mode=always_vla \
+  --task="<TASK_DESCRIPTION>" \
+  --fps=30 \
+  --duration=5 \
+  --dry_run=true
 ```
 
-Compare the printed camera keys, joint order and units against the SFT data
-before connecting. Start with Pi0.5 pass-through, then enable the RLT actor.
-Use the RTC command after synchronous execution works. Verify control latency
-and queue refill warnings. Press Ctrl+C to stop.
+Verify camera names, joint order and units. Remove `--dry_run=true` to test
+Pi0.5 pass-through. Repeat with `--policy.phase_mode=always_rl` to test the
+actor. After synchronous rollout works, add `--rtc.enabled=true` and
+`--rtc.execution_horizon=10` for the RTC test. Watch control latency and
+queue refill warnings. Omitting `--duration` gives 10 seconds after connection.
+Set `--duration=0` to continue until Ctrl+C.
 
 ### 5. Collect replay and train the next round
 
 ```bash
-ROUND_ROOT="$PWD/data/rlt_round1"
-REPLAY_ARGS=(
-  --policy.path="$AC" --policy.device=cuda --policy.phase_mode=manual
-  --rlt.enable=true --rlt.online_replay=true
-  --dataset.single_task="$TASK" --dataset.num_episodes=2
-  --dataset.episode_time_s=60 --dataset.fps=30 --dataset.vcodec=h264
-  --dataset.push_to_hub=false
-)
-
-lerobot-rlt-record "${ROBOT_ARGS[@]}" "${TELEOP_ARGS[@]}" "${LABEL_ARGS[@]}" "${REPLAY_ARGS[@]}" \
-  --dataset.repo_id=local/rlt_round1 --dataset.root="$ROUND_ROOT" \
+lerobot-rlt-record \
+  --robot.type=bi_so_follower \
+  --robot.id=rlt_follower \
+  --robot.left_arm_config.port="/dev/serial/by-id/<LEFT_FOLLOWER>" \
+  --robot.right_arm_config.port="/dev/serial/by-id/<RIGHT_FOLLOWER>" \
+  --robot.left_arm_config.use_degrees=true \
+  --robot.right_arm_config.use_degrees=true \
+  --robot.left_arm_config.cameras='{wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<LEFT_WRIST>", width: 640, height: 480, fps: 30, fourcc: MJPG}}' \
+  --robot.right_arm_config.cameras='{wrist: {type: opencv, index_or_path: "/dev/v4l/by-path/<RIGHT_WRIST>", width: 640, height: 480, fps: 30, fourcc: MJPG}, front: {type: opencv, index_or_path: "/dev/v4l/by-path/<FRONT>", width: 640, height: 480, fps: 30, fourcc: MJPG}}' \
+  --teleop.type=bi_so_leader \
+  --teleop.id=rlt_leader \
+  --teleop.left_arm_config.port="/dev/serial/by-id/<LEFT_LEADER>" \
+  --teleop.right_arm_config.port="/dev/serial/by-id/<RIGHT_LEADER>" \
+  --teleop.left_arm_config.use_degrees=true \
+  --teleop.right_arm_config.use_degrees=true \
+  --policy.path=outputs/rlt_ac/checkpoints/last/pretrained_model \
+  --policy.device=cuda \
+  --policy.phase_mode=manual \
+  --dataset.repo_id=local/rlt_round1 \
+  --dataset.root=data/rlt_round1 \
+  --dataset.single_task="<TASK_DESCRIPTION>" \
+  --dataset.episode_time_s=60 \
+  --dataset.reset_time_s=10 \
+  --dataset.fps=30 \
+  --dataset.vcodec=h264 \
+  --dataset.push_to_hub=false \
+  --dataset.num_episodes=2 \
+  --enable_episode_outcome_labeling=true \
+  --require_episode_success_label=true \
+  --rlt.enable=true \
+  --rlt.online_replay=true \
   --rlt.rl_phase_key_toggles_critical_phase=true
-
-lerobot-rlt-record "${ROBOT_ARGS[@]}" "${TELEOP_ARGS[@]}" "${LABEL_ARGS[@]}" "${REPLAY_ARGS[@]}" \
-  --dataset.repo_id=local/rlt_critical_round1 --dataset.root="$PWD/data/rlt_critical_round1" \
-  --rlt.skip_prefix_recording=true --rlt.rl_phase_key_toggles_episode=true \
-  --rlt.rtc_enabled=true
 ```
 
 In full-trajectory mode, R enters the RL phase and a second R returns to VLA.
-Use S/F to finish the episode with its outcome. In critical-only mode, the first
-R starts the segment, and the next single or double R saves it as success or
-failure. Space toggles manual takeover in policy recording. Use Left Arrow to
-rerecord and Escape to stop. To start the episode under manual control, add
-`--rlt.start_in_teleop=true`. Resume the same dataset with `--resume=true` and
-the original hardware, task and compatible policy. H.264 batch encoding can
-continue while the recording is being finalized.
+Use S/F to finish the episode with its outcome. Space toggles manual takeover,
+Left Arrow rerecords, and Escape stops recording. Add
+`--rlt.start_in_teleop=true` to begin under human control.
 
-Set `REPLAY="$ROUND_ROOT/online_replay"` for the first rollout above. Check `chunk_transitions_train.pt` and the encoder fingerprint before starting the next round.
+For critical-only collection, use a new dataset name and root, replace
+`--rlt.rl_phase_key_toggles_critical_phase=true` with
+`--rlt.rl_phase_key_toggles_episode=true`, and add
+`--rlt.skip_prefix_recording=true`. The first R starts the segment. The next
+single or double R saves success or failure. Add `--rlt.rtc_enabled=true`
+to enable RTC during collection. Continue a compatible recording with the
+original dataset root and `--resume=true`.
+
+Check that `data/rlt_round1/online_replay` contains
+`chunk_transitions_train.pt` and the encoder fingerprint before fine-tuning.
 
 ```bash
-lerobot-train --dataset.repo_id="$REPLAY" --policy.path="$AC" \
-  --policy.device=cuda --policy.push_to_hub=false --eval_freq=0 \
-  --steps=1000 --save_freq=250 --batch_size=32 \
-  --output_dir=outputs/rlt_ac_round2 --job_name=rlt_ac_round2
+lerobot-train \
+  --dataset.repo_id=data/rlt_round1/online_replay \
+  --policy.path=outputs/rlt_ac/checkpoints/last/pretrained_model \
+  --policy.device=cuda \
+  --policy.push_to_hub=false \
+  --eval_freq=0 \
+  --steps=1000 \
+  --save_freq=250 \
+  --batch_size=32 \
+  --output_dir=outputs/rlt_ac_round2 \
+  --job_name=rlt_ac_round2
 ```
 
-This starts a new optimization run from the previous weights. For optimizer state resume, use the saved training configuration and `--resume=true`. Test the new checkpoint first with the pass-through and synchronous commands in Step 4.
+This starts a new optimization run from the previous weights. To resume the
+same run with its optimizer state, pass `--resume=true` with its saved
+training configuration. Compare the new checkpoint with the baseline using
+the rollout commands in Step 4.
 
-For a single SO-101 arm, use `--robot.type=so101_follower` and its direct port, camera and ID options with `lerobot-rlt-deploy`. Use a single-arm Pi0.5 checkpoint and matching action and camera features. For single-arm recording, also switch to `--teleop.type=so101_leader` and
-its direct port and ID options.
-
-Existing automation can still use the `lerobot-rlt-record full`, `collect`,
-`segment` and `live` manifest presets. The native commands above use
-`--robot.*`, `--teleop.*` and `--dataset.*` directly. Previously exported
-`rlt` policy directories can still be loaded with `lerobot-rlt-deploy`.
-Use an `rlt_ac` policy directory for RTC.
+For single-arm hardware, use `so101_follower` and `so101_leader`, with the
+corresponding direct port, ID and camera flags and a single-arm checkpoint.
+Existing automation can still use the `lerobot-rlt-record` manifest presets
+(`full`, `collect`, `segment` and `live`). Previously exported `rlt` policy
+directories remain loadable. RTC requires an `rlt_ac` policy directory.
