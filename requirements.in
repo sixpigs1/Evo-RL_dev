@@ -6,4 +6,5 @@
 # requirements-ubuntu.txt was generated on Linux and is platform-specific (Ubuntu 24.04.3 LTS x86_64).
 # Linux mlerobot-linux 6.14.0-33-generic #33~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep 19 17:02:30 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
 
+# General policy profile. Use requirements-openpi.txt for Pi0/Pi0.5 and RLT.
 -e .[all]

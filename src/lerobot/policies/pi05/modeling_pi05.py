@@ -573,7 +573,10 @@ class PI05Pytorch(nn.Module):  # see openpi `PI0Pytorch`
             # Also compile the main forward pass used during training
             self.forward = torch.compile(self.forward, mode=config.compile_mode)
 
-        msg = """An incorrect transformer version is used, please create an issue on https://github.com/huggingface/lerobot/issues"""
+        msg = (
+            "This Pi policy requires the OpenPI build of Transformers. From the Evo-RL repository root, "
+            "run `python -m pip install -r requirements-openpi.txt` in the active environment."
+        )
 
         try:
             from transformers.models.siglip import check
