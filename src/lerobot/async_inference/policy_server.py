@@ -178,6 +178,7 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
                 overrides = [
                     f"--device={self.device}",
                     f"--use_flash_attn={str(self.config.evo1_use_flash_attn).lower()}",
+                    f"--action_smoothing_indices={self.config.evo1_action_smoothing_indices}",
                 ]
                 if self.config.evo1_vlm_model_name is not None:
                     overrides.append(f"--vlm_model_name={self.config.evo1_vlm_model_name}")

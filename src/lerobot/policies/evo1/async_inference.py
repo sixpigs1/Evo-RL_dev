@@ -26,7 +26,8 @@ class AsyncEvo1Inference(AsyncActionBuffer):
         device = torch.device(self.policy.config.device)
         with (
             torch.inference_mode(),
-            torch.autocast(device_type="cuda") if device.type == "cuda" and self.policy.config.use_amp
+            torch.autocast(device_type="cuda", dtype=getattr(torch, self.policy.config.inference_autocast_dtype))
+            if device.type == "cuda" and self.policy.config.use_amp
             else nullcontext(),
         ):
             batch = prepare_observation_for_inference(observation, device, self.task, self.robot_type)

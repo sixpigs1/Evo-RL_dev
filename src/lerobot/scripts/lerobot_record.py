@@ -522,6 +522,9 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
                         "policy_id": collector_policy_id_policy,
                         "flash_attention_requested": cfg.policy.use_flash_attn if cfg.policy else None,
                         "n_action_steps": cfg.policy.n_action_steps if cfg.policy else cfg.actions_per_chunk,
+                        "action_smoothing_indices": (
+                            cfg.policy.action_smoothing_indices if cfg.policy else None
+                        ),
                         "async_inference": asdict(cfg.async_inference),
                         "max_relative_target": {
                             side: getattr(cfg.robot, f"{side}_arm_config").max_relative_target
