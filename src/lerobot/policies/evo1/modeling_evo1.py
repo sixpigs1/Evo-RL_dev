@@ -407,7 +407,18 @@ class EVO1Policy(PreTrainedPolicy):
                 embodiment_ids=embodiment_ids,
             )
         actions = actions.view(states.shape[0], self.config.chunk_size, self.config.max_action_dim)
-        return actions[:, :, : self._env_action_dim]
+        actions = actions[:, :, : self._env_action_dim]
+        indices = self.config.action_smoothing_indices
+        if indices and actions.shape[1] > 1:
+            if min(indices) < 0 or max(indices) >= self._env_action_dim:
+                raise ValueError("action_smoothing_indices must refer to real action dimensions.")
+            selected = actions[:, :, indices].float()
+            previous = torch.cat((selected[:, :1], selected[:, :-1]), dim=1)
+            following = torch.cat((selected[:, 1:], selected[:, -1:]), dim=1)
+            actions = actions.clone()
+            smoothed = 0.25 * previous + 0.5 * selected + 0.25 * following
+            actions[:, :, indices] = smoothed.to(actions.dtype)
+        return actions
 
     @torch.no_grad()
     def select_action(self, batch: dict[str, Tensor], **kwargs) -> Tensor:

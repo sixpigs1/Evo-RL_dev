@@ -66,6 +66,7 @@ class PolicyServerConfig:
 
     evo1_vlm_model_name: str | None = None
     evo1_use_flash_attn: bool = True
+    evo1_action_smoothing_indices: list[int] = field(default_factory=list)
 
     def __post_init__(self):
         """Validate configuration after initialization."""
