@@ -1,5 +1,6 @@
 """Run a Pi0.5 or RLT checkpoint without recording a dataset."""
 
+import math
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,7 +29,7 @@ class DeployConfig:
     policy: PreTrainedConfig | None = None
     rtc: RTCConfig | None = None
     fps: int = 30
-    duration: float = 10
+    duration: float = 10  # Seconds after connection. Use 0 to run until Ctrl+C.
     dry_run: bool = False
     rename_map: dict[str, str] = field(default_factory=dict)
 
@@ -46,8 +47,10 @@ class DeployConfig:
 
 @parser.wrap()
 def main(cfg: DeployConfig):
-    if cfg.fps <= 0 or not 0 < cfg.duration < float("inf"):
-        raise ValueError("FPS and duration must be positive")
+    if cfg.fps <= 0:
+        raise ValueError("FPS must be positive")
+    if not math.isfinite(cfg.duration) or cfg.duration < 0:
+        raise ValueError("Duration must be a nonnegative number of seconds (0 runs until Ctrl+C)")
     robot = make_robot_from_config(cfg.robot)
     features = {
         **hw_to_dataset_features(robot.observation_features, OBS_STR, use_video=False),
@@ -93,8 +96,8 @@ def main(cfg: DeployConfig):
     policy.eval()
     try:
         robot.connect()
-        deadline = time.monotonic() + cfg.duration
-        while time.monotonic() < deadline:
+        deadline = time.monotonic() + cfg.duration if cfg.duration else None
+        while deadline is None or time.monotonic() < deadline:
             tick = time.monotonic()
             obs = build_dataset_frame(features, robot.get_observation(), prefix=OBS_STR)
             action = predict_action(obs, policy, device, pre, post, cfg.policy.use_amp, cfg.task, robot.name)
