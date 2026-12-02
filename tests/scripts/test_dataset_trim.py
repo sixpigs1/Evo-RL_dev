@@ -1,0 +1,56 @@
+from types import SimpleNamespace
+
+from lerobot.scripts.lerobot_trim_dataset import build_trim_plan
+
+
+def test_trim_plan_preserves_episode_without_sustained_motion():
+    data = SimpleNamespace(
+        hf_dataset={"episode_index": [0] * 8 + [1] * 8 + [2] * 5,
+                    "action": [[x] for x in [0, 0, 0, 0, 2, 2, 2, 2] + [0] * 8 + [0, 2, 2, 2, 2]]},
+        meta=SimpleNamespace(total_episodes=3),
+        fps=2,
+    )
+    plan = build_trim_plan(data, motion_threshold=1, min_moving_frames=3, keep_static_seconds=1)
+    assert plan["motion_detected"].tolist() == [True, False, True]
+    assert plan["trim_frames"].tolist() == [2, 0, 0]
+    assert plan["output_frames"].tolist() == [6, 8, 5]
+
+
+def test_trim_video_and_metadata(tmp_path):
+    import numpy as np
+
+    from lerobot.datasets.lerobot_dataset import LeRobotDataset
+    from lerobot.scripts.lerobot_trim_dataset import rewrite_dataset
+
+    features = {
+        "action": {"dtype": "float32", "shape": (1,), "names": ["joint"]},
+        "observation.images.cam": {
+            "dtype": "video", "shape": (32, 32, 3), "names": ["height", "width", "channels"],
+        },
+    }
+    root = tmp_path / "source"
+    dataset = LeRobotDataset.create("local/source", fps=5, root=root, features=features, vcodec="h264")
+    for episode in range(2):
+        for frame in range(12):
+            dataset.add_frame({
+                "action": np.array([episode == 0 and frame >= 8], dtype=np.float32),
+                "observation.images.cam": np.full((32, 32, 3), frame * 16, dtype=np.uint8),
+                "task": "pick",
+            })
+        dataset.save_episode(extra_episode_metadata={"episode_success": "success" if episode == 0 else "failure"})
+    dataset.finalize()
+    dataset = LeRobotDataset("local/source", root=root, video_backend="pyav")
+    plan = build_trim_plan(dataset, motion_threshold=0.5, min_moving_frames=2, keep_static_seconds=0.4)
+    assert plan.trim_frames.tolist() == [6, 0]
+    target = tmp_path / "trimmed"
+    rewrite_dataset(dataset, plan=plan, destination=target, output_repo_id="local/trimmed", vcodec="h264",
+                    image_writer_threads=1)
+    result = LeRobotDataset("local/trimmed", root=target, video_backend="pyav")
+    assert len(dataset) == 24 and len(result) == 18
+    assert [ep["episode_success"] for ep in result.meta.episodes] == ["success", "failure"]
+    np.testing.assert_allclose(
+        result[0]["observation.images.cam"], dataset[6]["observation.images.cam"], atol=0.02,
+    )
+    np.testing.assert_allclose(
+        result[6]["observation.images.cam"], dataset[12]["observation.images.cam"], atol=0.02,
+    )
