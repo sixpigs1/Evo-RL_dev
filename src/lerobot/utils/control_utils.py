@@ -25,6 +25,7 @@ import termios
 import threading
 import time
 import tty
+from collections.abc import Callable
 from contextlib import nullcontext
 from copy import copy
 from functools import cache
@@ -70,22 +71,12 @@ def is_headless():
 class TTYKeyboardListener:
     """Read control keys directly from the current TTY for SSH/headless sessions."""
 
-    def __init__(
-        self,
-        events: dict[str, Any],
-        intervention_toggle_key: str,
-        episode_success_key: str | None,
-        episode_failure_key: str | None,
-    ):
-        self.events = events
-        self.intervention_toggle_key = intervention_toggle_key.lower()
-        self.episode_success_key = episode_success_key.lower() if episode_success_key else None
-        self.episode_failure_key = episode_failure_key.lower() if episode_failure_key else None
+    def __init__(self, on_key: Callable[[str], None]):
+        self._on_key = on_key
         self._fd = sys.stdin.fileno()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._old_attrs = None
-        self._last_intervention_time: float = 0.0
 
     def start(self):
         self._old_attrs = termios.tcgetattr(self._fd)
@@ -113,7 +104,7 @@ class TTYKeyboardListener:
             try:
                 key = self._read_key()
                 if key is not None:
-                    self._handle_key(key)
+                    self._on_key(key)
             except Exception as e:
                 logging.warning("TTY keyboard listener stopped after read error: %s", e)
                 self._stop_event.set()
@@ -147,35 +138,6 @@ class TTYKeyboardListener:
             return chunk.decode("utf-8", errors="ignore")
         except Exception:
             return None
-
-    def _handle_key(self, key: str):
-        normalized = key.lower() if len(key) == 1 else key
-        if normalized == "RIGHT":
-            print("Right arrow key pressed. Exiting loop...")
-            self.events["exit_early"] = True
-        elif normalized == "LEFT":
-            print("Left arrow key pressed. Exiting loop and rerecord the last episode...")
-            self.events["rerecord_episode"] = True
-            self.events["exit_early"] = True
-        elif normalized == "ESC":
-            print("Escape key pressed. Stopping data recording...")
-            self.events["stop_recording"] = True
-            self.events["exit_early"] = True
-        elif normalized == self.intervention_toggle_key:
-            now = time.monotonic()
-            if now - self._last_intervention_time < INTERVENTION_TOGGLE_COOLDOWN_S:
-                return
-            self._last_intervention_time = now
-            print(f"'{self.intervention_toggle_key}' key pressed. Toggling intervention mode...")
-            self.events["toggle_intervention"] = True
-        elif self.episode_success_key and normalized == self.episode_success_key:
-            print(f"'{self.episode_success_key}' key pressed. Marking episode as success and exiting loop...")
-            self.events["episode_outcome"] = EPISODE_SUCCESS
-            self.events["exit_early"] = True
-        elif self.episode_failure_key and normalized == self.episode_failure_key:
-            print(f"'{self.episode_failure_key}' key pressed. Marking episode as failure and exiting loop...")
-            self.events["episode_outcome"] = EPISODE_FAILURE
-            self.events["exit_early"] = True
 
 
 def predict_action(
@@ -233,100 +195,98 @@ def init_keyboard_listener(
     intervention_toggle_key: str = "i",
     episode_success_key: str | None = None,
     episode_failure_key: str | None = None,
+    *,
+    critical_phase_toggle_key: str | None = None,
+    cp_success_key: str | None = None,
+    cp_failure_key: str | None = None,
+    rl_phase_key: str | None = None,
+    end_success_key: str | None = None,
+    end_failure_key: str | None = None,
 ):
-    """
-    Initializes a non-blocking keyboard listener for real-time user interaction.
+    """Use the same recording controls for a desktop keyboard and an SSH terminal."""
+    events = {
+        "exit_early": False,
+        "rerecord_episode": False,
+        "stop_recording": False,
+        "toggle_intervention": False,
+        "episode_outcome": None,
+        "toggle_critical_phase": False,
+        "cp_mark_success": False,
+        "cp_mark_failure": False,
+        "start_rl_phase": False,
+        "end_phase_success": False,
+        "end_phase_failure": False,
+    }
+    phase_bindings = {
+        key.lower(): event
+        for key, event in (
+            (critical_phase_toggle_key, "toggle_critical_phase"),
+            (cp_success_key, "cp_mark_success"),
+            (cp_failure_key, "cp_mark_failure"),
+            (rl_phase_key, "start_rl_phase"),
+            (end_success_key, "end_phase_success"),
+            (end_failure_key, "end_phase_failure"),
+        )
+        if key
+    }
+    episode_labels = {
+        key.lower(): label
+        for key, label in ((episode_success_key, EPISODE_SUCCESS), (episode_failure_key, EPISODE_FAILURE))
+        if key
+    }
+    intervention_key = intervention_toggle_key.lower()
+    last_intervention_time = -float("inf")
 
-    This function sets up a listener for specific keys (right arrow, left arrow, escape, intervention
-    toggle key, and optional episode success/failure keys) to control
-    the program flow during execution, such as stopping recording or exiting loops. It gracefully
-    handles headless environments where keyboard listening is not possible.
+    def handle_key(key: str) -> None:
+        nonlocal last_intervention_time
+        key = key.lower() if len(key) == 1 else key
+        if key == "RIGHT":
+            events["exit_early"] = True
+        elif key == "LEFT":
+            events["rerecord_episode"] = True
+            events["exit_early"] = True
+        elif key == "ESC":
+            events["stop_recording"] = True
+            events["exit_early"] = True
+        elif key == intervention_key:
+            now = time.monotonic()
+            if now - last_intervention_time >= INTERVENTION_TOGGLE_COOLDOWN_S:
+                last_intervention_time = now
+                events["toggle_intervention"] = True
+        elif key in episode_labels:
+            # S/F may also be configured as phase keys. The episode result wins.
+            events["episode_outcome"] = episode_labels[key]
+            events["exit_early"] = True
+        elif key in phase_bindings:
+            events[phase_bindings[key]] = True
 
-    Returns:
-        A tuple containing:
-        - The `pynput.keyboard.Listener` instance, or `None` if in a headless environment.
-        - A dictionary of event flags (e.g., `exit_early`) that are set by key presses.
-    """
-    # Allow to exit early while recording an episode or resetting the environment,
-    # by tapping the right arrow key '->'. This might require a sudo permission
-    # to allow your terminal to monitor keyboard events.
-    events = {}
-    events["exit_early"] = False
-    events["rerecord_episode"] = False
-    events["stop_recording"] = False
-    events["toggle_intervention"] = False
-    events["episode_outcome"] = None
-
-    listener = None
     if not is_headless():
-        # Only import pynput if not in a headless environment
         from pynput import keyboard
 
-        last_intervention_time = [0.0]
+        special_keys = {
+            keyboard.Key.right: "RIGHT",
+            keyboard.Key.left: "LEFT",
+            keyboard.Key.esc: "ESC",
+            keyboard.Key.space: " ",
+        }
 
         def on_press(key):
-            try:
-                if key == keyboard.Key.right:
-                    print("Right arrow key pressed. Exiting loop...")
-                    events["exit_early"] = True
-                elif key == keyboard.Key.left:
-                    print("Left arrow key pressed. Exiting loop and rerecord the last episode...")
-                    events["rerecord_episode"] = True
-                    events["exit_early"] = True
-                elif key == keyboard.Key.esc:
-                    print("Escape key pressed. Stopping data recording...")
-                    events["stop_recording"] = True
-                    events["exit_early"] = True
-                elif hasattr(key, "char") and key.char and key.char.lower() == intervention_toggle_key.lower():
-                    now = time.monotonic()
-                    if now - last_intervention_time[0] < INTERVENTION_TOGGLE_COOLDOWN_S:
-                        return
-                    last_intervention_time[0] = now
-                    print(f"'{intervention_toggle_key}' key pressed. Toggling intervention mode...")
-                    events["toggle_intervention"] = True
-                elif (
-                    episode_success_key
-                    and hasattr(key, "char")
-                    and key.char
-                    and key.char.lower() == episode_success_key.lower()
-                ):
-                    print(f"'{episode_success_key}' key pressed. Marking episode as success and exiting loop...")
-                    events["episode_outcome"] = EPISODE_SUCCESS
-                    events["exit_early"] = True
-                elif (
-                    episode_failure_key
-                    and hasattr(key, "char")
-                    and key.char
-                    and key.char.lower() == episode_failure_key.lower()
-                ):
-                    print(f"'{episode_failure_key}' key pressed. Marking episode as failure and exiting loop...")
-                    events["episode_outcome"] = EPISODE_FAILURE
-                    events["exit_early"] = True
-            except Exception as e:
-                print(f"Error handling key press: {e}")
+            key_name = special_keys.get(key) or getattr(key, "char", None)
+            if key_name:
+                handle_key(key_name)
 
         listener = keyboard.Listener(on_press=on_press)
         listener.start()
         return listener, events
 
     if sys.stdin.isatty():
-        listener = TTYKeyboardListener(
-            events=events,
-            intervention_toggle_key=intervention_toggle_key,
-            episode_success_key=episode_success_key,
-            episode_failure_key=episode_failure_key,
-        )
+        listener = TTYKeyboardListener(handle_key)
         listener.start()
-        logging.warning(
-            "Headless environment detected. Using terminal keyboard controls over the current TTY; on-screen camera display remains unavailable."
-        )
+        logging.info("Using recording keys over the current terminal.")
         return listener, events
 
-    logging.warning(
-        "Headless environment detected without an interactive TTY. On-screen cameras display and keyboard inputs will not be available."
-    )
-
-    return listener, events
+    logging.warning("Keyboard controls require a graphical session or an interactive terminal.")
+    return None, events
 
 
 def sanity_check_dataset_name(repo_id, policy_cfg):

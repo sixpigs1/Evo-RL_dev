@@ -219,6 +219,7 @@ def record_loop(
     rl_phase_double_tap_window_s: float = 1.0,
     start_in_teleop: bool = False,
     intervention_action_blend_time_s: float = 0.0,
+    play_sounds: bool = True,
 ):
     if intervention_action_blend_time_s < 0:
         raise ValueError("intervention_action_blend_time_s must be >= 0")
@@ -409,7 +410,7 @@ def record_loop(
             intervention_blend_start_action = None
         if rlt is not None:
             rlt.interrupt_chunk()
-            log_say("intervene", play_sounds=True)
+            log_say("intervene", play_sounds=play_sounds)
         pending_end_press_time = None
         logging.info("Intervention enabled (S1): teleop actions now override policy execution.")
 
@@ -439,7 +440,7 @@ def record_loop(
                 rlt.set_rl_mode()
             else:
                 rlt.interrupt_chunk()
-            log_say("resume", play_sounds=True)
+            log_say("resume", play_sounds=play_sounds)
             logging.info("RLT chunk interrupted on release: next action recomputed.")
         logging.info("Intervention release requested (S2): returning control to policy.")
 
@@ -482,7 +483,7 @@ def record_loop(
         nonlocal final_outcome, pending_end_press_time, rl_phase_started
         if pending_end_press_time is None:
             pending_end_press_time = time.perf_counter()
-            log_say("RL end", play_sounds=True)
+            log_say("RL end", play_sounds=play_sounds)
             logging.info("RL end pending - tap r again within %.1fs to mark failure", rl_phase_double_tap_window_s)
             return
         if toggles_episode:
@@ -495,7 +496,7 @@ def record_loop(
                 critical_phase_tracker.mark_failure(dataset.episode_buffer["size"])
             rl_phase_started = False
         pending_end_press_time = None
-        log_say("failure", play_sounds=True)
+        log_say("failure", play_sounds=play_sounds)
         logging.info("RL phase ended via double-tap (failure)")
 
     def _start_rl_phase_from_key() -> None:
@@ -512,7 +513,7 @@ def record_loop(
             critical_phase_tracker.toggle(dataset.episode_buffer["size"])
         rl_phase_started = True
         pending_end_press_time = None
-        log_say("RL start", play_sounds=True)
+        log_say("RL start", play_sounds=play_sounds)
         logging.info("RL phase started (r key)")
 
     def _handle_rl_phase_start_event() -> None:
@@ -550,7 +551,7 @@ def record_loop(
                 critical_phase_tracker.mark_success(dataset.episode_buffer["size"])
             rl_phase_started = False
         pending_end_press_time = None
-        log_say("success", play_sounds=True)
+        log_say("success", play_sounds=play_sounds)
         logging.info("RL phase ended via single press (success)")
 
     def _release_active_intervention_after_phase_end() -> None:
@@ -575,7 +576,7 @@ def record_loop(
             marker = critical_phase_tracker.mark_success if outcome == EPISODE_SUCCESS else critical_phase_tracker.mark_failure
             marker(dataset.episode_buffer["size"])
         _release_active_intervention_after_phase_end()
-        log_say(outcome, play_sounds=True)
+        log_say(outcome, play_sounds=play_sounds)
         logging.info("RL phase ended (%s)", outcome)
 
     def _select_action_values(

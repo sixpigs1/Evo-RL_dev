@@ -858,7 +858,7 @@ lerobot-rlt-record \
   --policy.path=outputs/rlt_ac/checkpoints/last/pretrained_model \
   --policy.device=cuda \
   --policy.phase_mode=manual \
-  --dataset.repo_id=local/rlt_round1 \
+  --dataset.repo_id=local/eval_rlt_round1 \
   --dataset.root=data/rlt_round1 \
   --dataset.single_task="<TASK_DESCRIPTION>" \
   --dataset.episode_time_s=60 \
@@ -874,10 +874,14 @@ lerobot-rlt-record \
   --rlt.rl_phase_key_toggles_critical_phase=true
 ```
 
-In full-trajectory mode, R enters the RL phase and a second R returns to VLA.
-Use S/F to finish the episode with its outcome. Space toggles manual takeover,
-Left Arrow rerecords, and Escape stops recording. Add
-`--rlt.start_in_teleop=true` to begin under human control.
+Run in an interactive terminal for keyboard controls. Over SSH, allocate a
+terminal with `ssh -t`. In full-trajectory mode, press R to enter the RL phase.
+Press R again and wait 0.6 seconds for control to return to the VLA. A second
+press within that window marks the phase as failed and returns control to the
+VLA. S/F finishes and labels the whole episode. Space toggles manual takeover.
+Use Left Arrow to discard and rerecord the current episode. Escape stops
+recording and discards any unfinished episode without an outcome.
+Add `--rlt.start_in_teleop=true` to begin under human control.
 
 For critical-only collection, use a new dataset name and root, replace
 `--rlt.rl_phase_key_toggles_critical_phase=true` with

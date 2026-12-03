@@ -63,6 +63,7 @@ lerobot-record \
 """
 
 import logging
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from pprint import pformat
@@ -552,6 +553,8 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
     logging.info(pformat(asdict(cfg)))
     if cfg.dry_run:
         return None
+    if cfg.rlt.online_replay and is_headless() and not sys.stdin.isatty():
+        raise ValueError("Online replay requires an interactive keyboard (use ssh -t over SSH)")
     if cfg.display_data:
         init_rerun(session_name="recording", ip=cfg.display_ip, port=cfg.display_port)
     display_compressed_images = (
@@ -797,6 +800,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
                 rl_phase_double_tap_window_s=cfg.rlt.rl_phase_double_tap_window_s,
                 start_in_teleop=cfg.rlt.start_in_teleop,
                 intervention_action_blend_time_s=cfg.rlt.intervention_action_blend_time_s,
+                play_sounds=cfg.play_sounds,
             )
 
         def _current_episode_frame_count() -> int:
@@ -920,6 +924,11 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
                 _reset_policy_for_episode()
                 _record_episode()
                 _finish_episode_trackers()
+                if online_replay is not None and events["stop_recording"] and events["episode_outcome"] is None:
+                    dataset.clear_episode_buffer()
+                    online_replay.discard_episode()
+                    logging.info("Discarded the unfinished replay episode.")
+                    break
                 episode_success = _resolve_current_episode_success()
                 _notify_episode_outcome(episode_success)
                 _run_reset_loop_if_needed(recorded_episodes)
