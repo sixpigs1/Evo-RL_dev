@@ -283,6 +283,8 @@ def record_loop(
         intervention_state = INTERVENTION_STATE_ACTIVE
     else:
         intervention_state = INTERVENTION_STATE_POLICY
+    follow_follower_pose = policy_sync_executor is not None and policy_sync_executor.follow_follower_pose
+    takeover_origin: tuple[RobotAction, RobotAction] | None = None
     last_teleop_action: RobotAction | None = None
     last_policy_action_for_blend: RobotAction | None = None
     intervention_blend_start_t: float | None = None
@@ -296,7 +298,8 @@ def record_loop(
         teleop_arm_for_mode_switch = teleop_arm
 
     def set_teleop_manual_control(enabled: bool) -> None:
-        if teleop_arm_for_mode_switch is not None:
+        # For SO feedback, write the new joint goal before engaging leader torque.
+        if teleop_arm_for_mode_switch is not None and (enabled or not follow_follower_pose):
             apply_teleop_manual_control(teleop_arm_for_mode_switch, enabled)
 
     if policy is None:
@@ -396,7 +399,8 @@ def record_loop(
 
     def _start_intervention() -> None:
         nonlocal intervention_state, intervention_blend_start_t, intervention_blend_start_action
-        nonlocal pending_end_press_time
+        nonlocal pending_end_press_time, takeover_origin
+        takeover_origin = None
         intervention_state = INTERVENTION_STATE_ACTIVE
         set_teleop_manual_control(True)
         if rlt_intervention_tracker is not None:
@@ -739,6 +743,23 @@ def record_loop(
         )
 
         is_intervention, action_values = _select_action_values(act_processed_policy, act_processed_teleop)
+        if is_intervention and follow_follower_pose:
+            if act_processed_teleop is None:
+                raise RuntimeError("SO intervention requires a fresh leader position")
+            leader_pose = {joint: float(act_processed_teleop[joint]) for joint in action_feature_names}
+            if not np.isfinite(list(leader_pose.values())).all():
+                raise ValueError("Leader joint positions must be finite")
+            if takeover_origin is None:
+                follower_origin = policy_sync_executor.follower_pose(obs)
+                leader_origin = leader_pose
+                takeover_origin = follower_origin, leader_origin
+                if intervention_blend_start_action is not None:
+                    intervention_blend_start_action = follower_origin
+            follower_origin, leader_origin = takeover_origin
+            action_values = {
+                joint: follower_origin[joint] + (leader_pose[joint] - leader_origin[joint])
+                for joint in follower_origin
+            }
         action_values = _apply_intervention_blend(is_intervention, action_values)
 
         # Applies a pipeline to the action, default is IdentityProcessor
@@ -756,7 +777,7 @@ def record_loop(
             _sent_action = run_with_connection_retry(
                 "policy_sync_executor.send_action",
                 lambda robot_action_to_send=robot_action_to_send: policy_sync_executor.send_action(
-                    robot_action_to_send
+                    robot_action_to_send, obs
                 ),
             )
         else:

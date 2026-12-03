@@ -879,6 +879,12 @@ terminal with `ssh -t`. In full-trajectory mode, press R to enter the RL phase.
 Press R again and wait 0.6 seconds for control to return to the VLA. A second
 press within that window marks the phase as failed and returns control to the
 VLA. S/F finishes and labels the whole episode. Space toggles manual takeover.
+With a matched SO follower and SO leader, policy rollouts mirror the measured
+follower joint positions to the leader by default. On takeover, the current
+follower pose is held for the first frame, then leader motion is applied
+relative to the two poses at handoff. Each SO leader and follower must use
+the same joint units. To disable synchronization, pass
+`--policy_sync_to_teleop=false`.
 Use Left Arrow to discard and rerecord the current episode. Escape stops
 recording and discards any unfinished episode without an outcome.
 Add `--rlt.start_in_teleop=true` to begin under human control.

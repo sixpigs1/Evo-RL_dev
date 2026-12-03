@@ -271,8 +271,8 @@ class RecordConfig:
     play_sounds: bool = True
     # Resume recording on an existing dataset.
     resume: bool = False
-    # In policy mode, broadcast the same robot action to the teleop arm via `teleop.send_feedback`.
-    policy_sync_to_teleop: bool = False
+    # Default to measured follower-position feedback for matched SO arms with a policy.
+    policy_sync_to_teleop: bool | None = None
     # Use parallel dispatch to reduce action broadcast latency when syncing policy to teleop.
     policy_sync_parallel: bool = True
     # Enable S0/S1/S2 intervention state machine when policy + teleop are both available.
@@ -664,6 +664,27 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
 
             online_replay = RecordingOnlineReplay(policy, preprocessor, dataset.root / "online_replay")
 
+        bimanual_so_pair = isinstance(robot, bi_so_follower.BiSOFollower) and isinstance(
+            teleop, bi_so_leader.BiSOLeader
+        )
+        single_so_pair = isinstance(robot, so_follower.SO101Follower) and isinstance(
+            teleop, so_leader.SO101Leader
+        )
+        matched_so_pair = bimanual_so_pair or single_so_pair
+        sync_to_teleop = cfg.policy_sync_to_teleop
+        if sync_to_teleop is None:
+            sync_to_teleop = policy is not None and matched_so_pair
+        if sync_to_teleop:
+            if policy is None or teleop is None or isinstance(teleop, list):
+                raise ValueError("Policy synchronization requires a policy and one teleoperator")
+            if matched_so_pair:
+                pairs = (
+                    ((robot.left_arm, teleop.left_arm), (robot.right_arm, teleop.right_arm))
+                    if bimanual_so_pair
+                    else ((robot, teleop),)
+                )
+                if any(follower.config.use_degrees != leader.config.use_degrees for follower, leader in pairs):
+                    raise ValueError("Each SO leader and follower must use the same joint units for synchronization")
         robot.connect()
         if teleop is not None:
             teleop.connect()
@@ -671,18 +692,15 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
         if callable(on_record_connected):
             on_record_connected(robot, teleop)
 
-        if cfg.policy_sync_to_teleop:
-            if cfg.policy is None:
-                raise ValueError("`policy_sync_to_teleop=true` requires `policy` to be set.")
-            if teleop is None or isinstance(teleop, list):
-                raise ValueError(
-                    "`policy_sync_to_teleop=true` requires exactly one teleoperator with send_feedback support."
-                )
+        if sync_to_teleop:
             policy_sync_executor = PolicySyncDualArmExecutor(
                 robot=robot,
                 teleop=teleop,
                 parallel_dispatch=cfg.policy_sync_parallel,
+                follow_follower_pose=matched_so_pair,
             )
+            if matched_so_pair:
+                logging.info("SO leader follows measured follower joint positions during policy control.")
 
         critical_phase_tracker = None
         teleop_r_key_mode = cfg.teleop_r_key_episodes and policy is None

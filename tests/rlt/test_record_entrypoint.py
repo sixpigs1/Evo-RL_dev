@@ -484,8 +484,8 @@ def test_official_so_leader_feedback_is_sent_through_bus():
     set_teleop_manual_control(leader, True)
 
     assert leader.bus.calls == [
-        ("enable_torque",),
         ("sync_write", "Goal_Position", {"shoulder_pan": 1.0}),
+        ("enable_torque",),
         ("sync_write", "Goal_Position", {"shoulder_lift": 3.0}),
         ("disable_torque",),
     ]
@@ -506,12 +506,12 @@ def test_official_bi_so_leader_feedback_splits_prefixed_actions():
     )
 
     assert teleop.left_arm.bus.calls == [
-        ("enable_torque",),
         ("sync_write", "Goal_Position", {"shoulder_pan": 1.0}),
+        ("enable_torque",),
     ]
     assert teleop.right_arm.bus.calls == [
-        ("enable_torque",),
         ("sync_write", "Goal_Position", {"elbow_flex": 2.0}),
+        ("enable_torque",),
     ]
 
 

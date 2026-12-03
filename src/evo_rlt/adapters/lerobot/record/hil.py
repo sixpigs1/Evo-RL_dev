@@ -18,13 +18,14 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from dataclasses import dataclass
+from math import isfinite
 from typing import Any
 
 import numpy as np
 import torch
 
 from lerobot.policies.pretrained import PreTrainedPolicy
-from lerobot.processor import PolicyAction, PolicyProcessorPipeline, RobotAction
+from lerobot.processor import PolicyAction, PolicyProcessorPipeline, RobotAction, RobotObservation
 from evo_rlt.adapters.lerobot.record.acp_tags import build_acp_tagged_task
 from lerobot.robots import Robot
 from lerobot.teleoperators import Teleoperator
@@ -242,7 +243,6 @@ def set_teleop_manual_control(teleop: Teleoperator, enabled: bool) -> None:
 
 
 def _send_so_leader_feedback(teleop: Teleoperator, feedback: dict[str, float]) -> None:
-    set_teleop_manual_control(teleop, False)
     goal_pos = {key.removesuffix(".pos"): val for key, val in feedback.items() if key.endswith(".pos")}
     if not goal_pos:
         return
@@ -251,6 +251,7 @@ def _send_so_leader_feedback(teleop: Teleoperator, feedback: dict[str, float]) -
         teleop.bus.sync_write("Goal_Position", goal_pos)
     except ConnectionError as error:
         _raise_so_leader_connection_error(teleop, "sending leader feedback goal position", error)
+    set_teleop_manual_control(teleop, False)
 
 
 def send_teleop_feedback(teleop: Teleoperator, feedback: RobotAction) -> None:
@@ -273,22 +274,36 @@ def send_teleop_feedback(teleop: Teleoperator, feedback: RobotAction) -> None:
 
 
 class PolicySyncDualArmExecutor:
-    """Broadcast one policy-derived robot action to follower + teleop arm."""
+    """Send the follower's command and update the teleoperator's feedback."""
 
-    def __init__(self, robot: Robot, teleop: Teleoperator, parallel_dispatch: bool = True):
+    def __init__(
+        self,
+        robot: Robot,
+        teleop: Teleoperator,
+        parallel_dispatch: bool = True,
+        *,
+        follow_follower_pose: bool = False,
+    ):
         self.robot = robot
         self.teleop = teleop
-        self.parallel_dispatch = parallel_dispatch
+        self.follow_follower_pose = follow_follower_pose
         self._pool = ThreadPoolExecutor(max_workers=2) if parallel_dispatch else None
 
-    def send_action(self, action: RobotAction) -> RobotAction:
+    def follower_pose(self, observation: RobotObservation) -> RobotAction:
+        pose = {joint: float(observation[joint]) for joint in self.robot.action_features}
+        if not all(isfinite(value) for value in pose.values()):
+            raise ValueError("Follower joint positions must be finite")
+        return pose
+
+    def send_action(self, action: RobotAction, observation: RobotObservation) -> RobotAction:
+        feedback = self.follower_pose(observation) if self.follow_follower_pose else action
         if self._pool is None:
             sent_action = self.robot.send_action(action)
-            send_teleop_feedback(self.teleop, action)
+            send_teleop_feedback(self.teleop, feedback)
             return sent_action
 
         robot_future = self._pool.submit(self.robot.send_action, action)
-        teleop_future = self._pool.submit(send_teleop_feedback, self.teleop, action)
+        teleop_future = self._pool.submit(send_teleop_feedback, self.teleop, feedback)
         sent_action = robot_future.result()
         teleop_future.result()
         return sent_action
