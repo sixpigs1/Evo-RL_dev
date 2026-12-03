@@ -824,7 +824,15 @@ lerobot-rlt-deploy \
 
 Verify camera names, joint order and units. Remove `--dry_run=true` to test
 Pi0.5 pass-through. Repeat with `--policy.phase_mode=always_rl` to test the
-actor. After synchronous rollout works, add `--rtc.enabled=true` and
+actor throughout the rollout.
+
+For a comparison within the same rollout, set `--policy.phase_mode=manual`
+and run in an interactive terminal. Manual mode starts with Pi0.5. Press
+`R` to switch to the RLT actor and press it again to return to Pi0.5. Each
+switch clears the current action chunk. The next action is computed from
+the current observation. Over SSH, allocate a terminal with `ssh -t`.
+
+After synchronous rollout works, add `--rtc.enabled=true` and
 `--rtc.execution_horizon=10` for the RTC test. Watch control latency and
 queue refill warnings. Omitting `--duration` gives 10 seconds after connection.
 Set `--duration=0` to continue until Ctrl+C.

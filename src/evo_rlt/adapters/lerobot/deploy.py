@@ -1,7 +1,13 @@
 """Run a Pi0.5 or RLT checkpoint without recording a dataset."""
 
 import math
+import os
+import select
+import sys
+import termios
 import time
+import tty
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
@@ -45,6 +51,17 @@ class DeployConfig:
         return ["policy"]
 
 
+@contextmanager
+def _manual_phase_keyboard():
+    fd = sys.stdin.fileno()
+    original_settings = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        yield fd
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, original_settings)
+
+
 @parser.wrap()
 def main(cfg: DeployConfig):
     if cfg.fps <= 0:
@@ -78,6 +95,10 @@ def main(cfg: DeployConfig):
     if cfg.dry_run:
         return
 
+    manual_phase = getattr(cfg.policy, "phase_mode", None) == "manual"
+    if manual_phase and not sys.stdin.isatty():
+        raise ValueError("Manual phase switching requires an interactive terminal (use ssh -t over SSH)")
+
     policy = make_policy(cfg.policy, ds_meta=SimpleNamespace(features=features), rename_map=cfg.rename_map)
     pre, post = make_pre_post_processors(
         cfg.policy,
@@ -94,17 +115,32 @@ def main(cfg: DeployConfig):
         policy.configure_rtc(cfg.rtc, fps=cfg.fps)
     device = torch.device(cfg.policy.device)
     policy.eval()
+    if manual_phase:
+        policy.set_vla_mode()
+    rl_active = False
     try:
         robot.connect()
-        deadline = time.monotonic() + cfg.duration if cfg.duration else None
-        while deadline is None or time.monotonic() < deadline:
-            tick = time.monotonic()
-            obs = build_dataset_frame(features, robot.get_observation(), prefix=OBS_STR)
-            action = predict_action(obs, policy, device, pre, post, cfg.policy.use_amp, cfg.task, robot.name)
-            if action.numel() != len(features[ACTION]["names"]) or not torch.isfinite(action).all():
-                raise ValueError("Invalid policy action")
-            robot.send_action(make_robot_action(action, features))
-            time.sleep(max(0, 1 / cfg.fps - (time.monotonic() - tick)))
+        with (_manual_phase_keyboard() if manual_phase else nullcontext()) as keyboard:
+            if manual_phase:
+                print("Manual phase: VLA. Press R to switch between VLA and RLT Actor. Ctrl+C stops.", flush=True)
+            deadline = time.monotonic() + cfg.duration if cfg.duration else None
+            while deadline is None or time.monotonic() < deadline:
+                tick = time.monotonic()
+                if keyboard is not None and select.select([keyboard], [], [], 0)[0]:
+                    keys = os.read(keyboard, 32).lower()
+                    if keys.count(b"r") % 2:
+                        rl_active = not rl_active
+                        if rl_active:
+                            policy.set_rl_mode()
+                        else:
+                            policy.set_vla_mode()
+                        print(f"Manual phase: {'RLT Actor' if rl_active else 'VLA'}", flush=True)
+                obs = build_dataset_frame(features, robot.get_observation(), prefix=OBS_STR)
+                action = predict_action(obs, policy, device, pre, post, cfg.policy.use_amp, cfg.task, robot.name)
+                if action.numel() != len(features[ACTION]["names"]) or not torch.isfinite(action).all():
+                    raise ValueError("Invalid policy action")
+                robot.send_action(make_robot_action(action, features))
+                time.sleep(max(0, 1 / cfg.fps - (time.monotonic() - tick)))
     except KeyboardInterrupt:
         pass
     finally:
