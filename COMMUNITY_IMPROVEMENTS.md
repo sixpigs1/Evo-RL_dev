@@ -7,7 +7,8 @@
 | 1 | 增加远程 HIL 纯推理和录制入口。客户端读观测、执行动作并处理接管，服务端加载策略。服务端已注册 Evo-1 | 已检查入口和语法。Evo-1 checkpoint 的本地/远程输出一致性及真机录制待测 |
 | 2 | 按队列余量在后台请求下一块；对齐控制步后融合重叠动作；策略重置后丢弃旧请求响应 | 已做队列融合、过期动作和重置的隔离验证。网络延迟下的实际控制频率待测 |
 | 6 | 新增 LeRobot v3 数据集起始静止段分析与裁剪，支持指定检测字段和维度 | 已检查合成数据上的裁剪位置和 CLI。实际数据集的视频重写及时间对齐待测 |
-| 4 | ACP 训练提示词和逐步速度 CFG | 待开发 |
+| 4.1 | ACP 训练提示词按逐帧优势标签分配 | 已接入公共训练入口；完整训练待验证 |
+| 4.2 | 逐步速度 CFG | 待开发 |
 
 ## 1、2 · 远程 HIL 推理和录制
 
@@ -75,6 +76,21 @@ python -m lerobot.scripts.lerobot_human_inloop_remote_record \
 | `actions_per_chunk` | 每次最多返回的动作步数；实际长度还受策略内部队列限制 |
 | `chunk_size_threshold` | 剩余步数除以配置的块长，小于等于该比例时启动异步请求。设为 0.5、块长 50 时，对应剩余 25 步 |
 | `aggregate_fn_name` | 同一控制步的旧/新动作权重分别为：`conservative` 70/30，`average` 50/50，`weighted_average` 30/70，`latest_only` 0/100 |
+
+## 4.1 · 优势条件策略训练
+
+数据集须包含逐帧整数 0/1 优势标签。沿用对应策略的 `lerobot-train` 命令，追加以下 Bash 参数：
+
+```bash
+--acp.enable=true \
+--acp.indicator_field=complementary_info.acp_indicator \
+--acp.indicator_dropout_prob=0.1 \
+--acp.tag_negative_prompts=false
+```
+
+将 indicator_field 换为数据集中的实际列名。正样本以 90% 概率追加 `Advantage: positive`，其余使用原任务；负样本使用原任务。全部样本参与原动作损失。普通 SFT 使用 `--acp.enable=false`（默认）。旧配置如需复现实验，请显式设置 `tag_negative_prompts=true` 并指定原 dropout 概率，此时正负标签都参与 dropout。
+
+提示词在策略预处理前生成。π0.5 将任务与状态合成 tokenizer 输入；Evo-1 使用策略配置的 `task_field`，缺失时回退到 `task`。后续接入语言条件策略时，预处理器须保留选定文本字段，且策略训练时须实际消费它。此处的 dropout 独立于推理阶段的 CFG。
 
 ## 6 · 分析和裁剪起始静止段
 

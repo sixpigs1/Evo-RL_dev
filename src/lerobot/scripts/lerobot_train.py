@@ -171,7 +171,9 @@ def train(
         accelerator: Optional Accelerator instance. If None, one will be created automatically.
     """
     cfg.validate()
-    acp_raw_batch_hook = build_acp_raw_batch_hook(cfg.acp, cfg.seed)
+    acp_raw_batch_hook = build_acp_raw_batch_hook(
+        cfg.acp, cfg.seed, task_field=getattr(cfg.policy, "task_field", "task")
+    )
 
     # Create Accelerator if not provided
     # It will automatically detect if running in distributed mode or single-process mode
