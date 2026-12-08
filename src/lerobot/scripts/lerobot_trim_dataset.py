@@ -12,28 +12,10 @@ import argparse
 import json
 import logging
 from pathlib import Path
-from typing import Any
 
-import cv2
-import numpy as np
 import pandas as pd
-import torch
 
-from lerobot.datasets.lerobot_dataset import LeRobotDataset
-from lerobot.datasets.utils import DEFAULT_FEATURES
-
-INTERNAL_EPISODE_COLUMNS = {
-    "episode_index",
-    "tasks",
-    "length",
-    "data/chunk_index",
-    "data/file_index",
-    "dataset_from_index",
-    "dataset_to_index",
-    "meta/episodes/chunk_index",
-    "meta/episodes/file_index",
-}
-
+from lerobot.datasets.trim import build_trim_plan, rewrite_dataset
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -61,77 +43,13 @@ def parse_args() -> argparse.Namespace:
         default=1.0,
         help="Static context retained immediately before the first sustained movement.",
     )
+    parser.add_argument("--motion-feature", default="action", help="Numeric frame feature used to detect movement.")
+    parser.add_argument("--dimensions", type=int, nargs="+", help="Zero-based feature indices; defaults to all.")
     parser.add_argument("--output-repo-id", default=None)
     parser.add_argument("--vcodec", default="h264")
     parser.add_argument("--image-writer-threads", type=int, default=4)
     parser.add_argument("--analysis-only", action="store_true")
     return parser.parse_args()
-
-
-def find_first_sustained_motion(
-    actions: np.ndarray,
-    *,
-    threshold: float,
-    min_moving_frames: int,
-) -> int:
-    """Return the first frame of sustained displacement from the initial action."""
-    if actions.ndim != 2 or len(actions) == 0:
-        raise ValueError(f"Expected non-empty [T,D] actions, got {actions.shape}.")
-    if threshold < 0:
-        raise ValueError("motion_threshold must be non-negative.")
-    if min_moving_frames <= 0:
-        raise ValueError("min_moving_frames must be positive.")
-
-    moving = np.max(np.abs(actions - actions[0]), axis=1) > threshold
-    if len(moving) < min_moving_frames:
-        return len(actions)
-    sustained = np.convolve(
-        moving.astype(np.int32),
-        np.ones(min_moving_frames, dtype=np.int32),
-        mode="valid",
-    )
-    starts = np.flatnonzero(sustained == min_moving_frames)
-    return int(starts[0]) if len(starts) else len(actions)
-
-
-def build_trim_plan(
-    dataset: LeRobotDataset,
-    *,
-    motion_threshold: float,
-    min_moving_frames: int,
-    keep_static_seconds: float,
-) -> pd.DataFrame:
-    if keep_static_seconds < 0:
-        raise ValueError("keep_static_seconds must be non-negative.")
-
-    table = dataset.hf_dataset
-    episode_ids = np.asarray(table["episode_index"], dtype=np.int64)
-    actions = np.asarray(table["action"], dtype=np.float32).reshape(len(episode_ids), -1)
-    keep_frames = int(round(keep_static_seconds * dataset.fps))
-    rows: list[dict[str, Any]] = []
-
-    for episode_index in range(dataset.meta.total_episodes):
-        positions = np.flatnonzero(episode_ids == episode_index)
-        episode_actions = actions[positions]
-        first_motion = find_first_sustained_motion(
-            episode_actions,
-            threshold=motion_threshold,
-            min_moving_frames=min_moving_frames,
-        )
-        trim_frames = max(first_motion - keep_frames, 0) if first_motion < len(episode_actions) else 0
-        rows.append(
-            {
-                "episode_index": episode_index,
-                "original_frames": len(positions),
-                "first_sustained_motion_frame": first_motion,
-                "motion_detected": first_motion < len(episode_actions),
-                "initial_static_seconds": first_motion / dataset.fps,
-                "trim_frames": trim_frames,
-                "trim_seconds": trim_frames / dataset.fps,
-                "output_frames": len(positions) - trim_frames,
-            }
-        )
-    return pd.DataFrame(rows)
 
 
 def write_analysis(
@@ -144,10 +62,14 @@ def write_analysis(
     min_moving_frames: int,
     keep_static_seconds: float,
     destination: Path | None,
+    motion_feature: str,
+    dimensions: list[int] | None,
 ) -> None:
     report_dir.mkdir(parents=True, exist_ok=True)
     plan.to_csv(report_dir / "episode_trim_plan.csv", index=False)
     summary = {
+        "motion_feature": motion_feature,
+        "dimensions": dimensions,
         "source": str(source.resolve()),
         "fps": fps,
         "episodes": int(len(plan)),
@@ -170,136 +92,19 @@ def write_analysis(
     logging.info("Trim analysis: %s", json.dumps(summary, ensure_ascii=False))
 
 
-def _task_lookup(dataset: LeRobotDataset) -> dict[int, str]:
-    return {int(row.task_index): str(task) for task, row in dataset.meta.tasks.iterrows()}
-
-
-def _extra_episode_metadata(episode: dict[str, Any], video_keys: list[str]) -> dict[str, Any]:
-    video_prefixes = tuple(f"videos/{key}/" for key in video_keys)
-    result = {}
-    for key, value in episode.items():
-        if key in INTERNAL_EPISODE_COLUMNS or key.startswith(video_prefixes):
-            continue
-        if hasattr(value, "item"):
-            value = value.item()
-        result[key] = value
-    return result
-
-
-def _restore_feature_shape(value: Any, feature: dict[str, Any]) -> Any:
-    """Undo scalar squeezing performed by Hugging Face parquet decoding."""
-    if feature["dtype"] == "string":
-        return value
-    expected_shape = tuple(feature["shape"])
-    array = value.detach().cpu().numpy() if isinstance(value, torch.Tensor) else np.asarray(value)
-    return array.reshape(expected_shape)
-
-
-class EpisodeVideoReader:
-    def __init__(self, dataset: LeRobotDataset, episode_index: int, trim_frames: int):
-        self.captures: dict[str, cv2.VideoCapture] = {}
-        episode = dataset.meta.episodes[episode_index]
-        for key in dataset.meta.video_keys:
-            path = dataset.root / dataset.meta.get_video_file_path(episode_index, key)
-            capture = cv2.VideoCapture(str(path))
-            start = int(round(float(episode[f"videos/{key}/from_timestamp"]) * dataset.fps))
-            capture.set(cv2.CAP_PROP_POS_FRAMES, start + trim_frames)
-            if not capture.isOpened():
-                raise RuntimeError(f"Could not open video: {path}")
-            self.captures[key] = capture
-
-    def read(self) -> dict[str, np.ndarray]:
-        frames = {}
-        for key, capture in self.captures.items():
-            ok, bgr = capture.read()
-            if not ok:
-                raise RuntimeError(f"Video ended early while reading '{key}'.")
-            frames[key] = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-        return frames
-
-    def close(self) -> None:
-        for capture in self.captures.values():
-            capture.release()
-
-
-def rewrite_dataset(
-    source: LeRobotDataset,
-    *,
-    destination: Path,
-    output_repo_id: str,
-    plan: pd.DataFrame,
-    vcodec: str,
-    image_writer_threads: int,
-) -> None:
-    if destination.exists():
-        raise FileExistsError(f"Destination already exists: {destination}")
-    temporary = destination.with_name(f"{destination.name}.incomplete")
-    if temporary.exists():
-        raise FileExistsError(f"Incomplete destination already exists: {temporary}")
-
-    features = {key: value for key, value in source.meta.features.items() if key not in DEFAULT_FEATURES}
-    target = LeRobotDataset.create(
-        repo_id=output_repo_id,
-        root=temporary,
-        fps=source.fps,
-        robot_type=source.meta.robot_type,
-        features=features,
-        use_videos=bool(source.meta.video_keys),
-        image_writer_threads=image_writer_threads,
-        vcodec=vcodec,
-    )
-    tasks = _task_lookup(source)
-    episode_ids = np.asarray(source.hf_dataset["episode_index"], dtype=np.int64)
-
-    try:
-        for plan_row in plan.itertuples(index=False):
-            episode_index = int(plan_row.episode_index)
-            trim_frames = int(plan_row.trim_frames)
-            positions = np.flatnonzero(episode_ids == episode_index)[trim_frames:]
-            reader = EpisodeVideoReader(source, episode_index, trim_frames)
-            try:
-                for source_position in positions:
-                    record = source.hf_dataset[int(source_position)]
-                    frame = {
-                        key: _restore_feature_shape(value, source.meta.features[key])
-                        for key, value in record.items()
-                        if key not in DEFAULT_FEATURES and key not in source.meta.video_keys
-                    }
-                    frame["task"] = tasks[int(record["task_index"])]
-                    for key, rgb in reader.read().items():
-                        frame[key] = rgb
-                    target.add_frame(frame)
-            finally:
-                reader.close()
-
-            episode = source.meta.episodes[episode_index]
-            target.save_episode(
-                parallel_encoding=False,
-                extra_episode_metadata=_extra_episode_metadata(episode, source.meta.video_keys),
-            )
-            logging.info(
-                "Saved episode %d/%d: trimmed=%d output=%d",
-                episode_index + 1,
-                source.meta.total_episodes,
-                trim_frames,
-                len(positions),
-            )
-        target.finalize()
-        temporary.rename(destination)
-    except Exception:
-        target.stop_image_writer()
-        logging.exception("Rewrite failed; partial output retained at %s", temporary)
-        raise
-
-
 def main() -> None:
     args = parse_args()
+    from lerobot.datasets.lerobot_dataset import LeRobotDataset
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     source_root = args.source.expanduser().resolve()
+    if not (source_root / "meta/info.json").is_file():
+        raise ValueError(f"Missing local dataset metadata under {source_root}")
     repo_id = args.repo_id or f"local/{source_root.name}"
     dataset = LeRobotDataset(repo_id, root=source_root, download_videos=False)
     plan = build_trim_plan(
         dataset,
+        motion_feature=args.motion_feature,
+        dimensions=args.dimensions,
         motion_threshold=args.motion_threshold,
         min_moving_frames=args.min_moving_frames,
         keep_static_seconds=args.keep_static_seconds,
@@ -312,15 +117,19 @@ def main() -> None:
             if args.output_dir is not None
             else Path("outputs/dataset_trim") / source_root.name
         )
+    if report_dir.resolve().is_relative_to(source_root):
+        raise ValueError("Report directory must be outside the source dataset.")
     write_analysis(
-        plan,
+        motion_feature=args.motion_feature,
+        dimensions=args.dimensions,
+        plan=plan,
         report_dir=report_dir,
         source=source_root,
         fps=dataset.fps,
         motion_threshold=args.motion_threshold,
         min_moving_frames=args.min_moving_frames,
         keep_static_seconds=args.keep_static_seconds,
-        destination=args.output_dir,
+        destination=None if args.analysis_only else args.output_dir,
     )
 
     if args.analysis_only or args.output_dir is None:
