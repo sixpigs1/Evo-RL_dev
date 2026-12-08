@@ -31,6 +31,8 @@ def _extract_indicators(values: Any, batch_size: int) -> list[bool]:
     if values.dtype == torch.bool or values.dtype.is_floating_point:
         raise TypeError("ACP indicator must be integer 0/1, got non-integer tensor type.")
 
+    if values.ndim == 2 and values.shape[1] == 1:
+        values = values.squeeze(1)
     if values.ndim != 1:
         raise TypeError(f"ACP indicator tensor must be 1D, got shape={tuple(values.shape)}.")
 
@@ -45,7 +47,9 @@ def _extract_indicators(values: Any, batch_size: int) -> list[bool]:
 
 
 class ACPPromptHook:
-    def __init__(self, cfg: ACPConfig, seed: int | None):
+    def __init__(self, cfg: ACPConfig, seed: int | None, task_field: str = "task"):
+        self.task_field = task_field
+        self.tag_negative_prompts = cfg.tag_negative_prompts
         self.indicator_field = cfg.indicator_field
         self.dropout = cfg.indicator_dropout_prob
         self.rng = random.Random(seed if seed is not None else 0)
@@ -58,10 +62,11 @@ class ACPPromptHook:
     def __call__(self, batch: Any, _: int) -> Any:
         if not isinstance(batch, dict):
             raise TypeError(f"ACP batch must be dict, got {type(batch).__name__}.")
-        if "task" not in batch:
+        task_field = self.task_field if batch.get(self.task_field) is not None else "task"
+        if task_field not in batch:
             raise KeyError("ACP requires 'task' in batch.")
 
-        tasks = batch["task"]
+        tasks = batch[task_field]
         if not isinstance(tasks, list):
             raise TypeError(f"ACP batch['task'] must be list[str], got {type(tasks).__name__}.")
         if any(not isinstance(task, str) for task in tasks):
@@ -71,15 +76,20 @@ class ACPPromptHook:
 
         conditioned_tasks: list[str] = []
         for task, is_positive in zip(tasks, indicators, strict=True):
+            if not is_positive and not self.tag_negative_prompts:
+                conditioned_tasks.append(task)
+                continue
             if self.dropout > 0.0 and self.rng.random() < self.dropout:
                 conditioned_tasks.append(task)
                 continue
             conditioned_tasks.append(build_acp_tagged_task(task, is_positive=is_positive))
-        batch["task"] = conditioned_tasks
+        batch[task_field] = conditioned_tasks
         return batch
 
 
-def build_acp_raw_batch_hook(cfg: ACPConfig, seed: int | None) -> Callable[[Any, int], Any] | None:
+def build_acp_raw_batch_hook(
+    cfg: ACPConfig, seed: int | None, *, task_field: str = "task"
+) -> Callable[[Any, int], Any] | None:
     if not cfg.enable:
         return None
-    return ACPPromptHook(cfg, seed)
+    return ACPPromptHook(cfg, seed, task_field)

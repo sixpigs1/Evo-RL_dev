@@ -292,13 +292,18 @@ def make_pre_post_processors(
             kwargs["preprocessor_overrides"] = preprocessor_overrides
             kwargs["postprocessor_overrides"] = postprocessor_overrides
 
+        input_converter = batch_to_transition
+        if isinstance(policy_cfg, Evo1Config):
+            from lerobot.policies.evo1.processor_evo1 import evo1_batch_to_transition
+
+            input_converter = evo1_batch_to_transition
         preprocessor = PolicyProcessorPipeline.from_pretrained(
             pretrained_model_name_or_path=pretrained_path,
             config_filename=kwargs.get(
                 "preprocessor_config_filename", f"{POLICY_PREPROCESSOR_DEFAULT_NAME}.json"
             ),
             overrides=kwargs.get("preprocessor_overrides", {}),
-            to_transition=batch_to_transition,
+            to_transition=input_converter,
             to_output=transition_to_batch,
         )
         postprocessor = PolicyProcessorPipeline.from_pretrained(
