@@ -193,7 +193,7 @@ def record_loop(
 
     cond_policy_runtime_state: dict[str, Any] | None = None
     uncond_policy_runtime_state: dict[str, Any] | None = None
-    if policy is not None and acp_inference.enable and acp_inference.use_cfg:
+    if policy is not None and acp_inference.use_cfg and not acp_inference.velocity_cfg:
         cond_policy_runtime_state = _capture_policy_runtime_state(policy)
         uncond_policy_runtime_state = _capture_policy_runtime_state(policy)
 
@@ -290,7 +290,7 @@ def record_loop(
                         policy.reset()
                         preprocessor.reset()
                         postprocessor.reset()
-                        if acp_inference.enable and acp_inference.use_cfg:
+                        if acp_inference.enable and acp_inference.use_cfg and not acp_inference.velocity_cfg:
                             cond_policy_runtime_state = _capture_policy_runtime_state(policy)
                             uncond_policy_runtime_state = _capture_policy_runtime_state(policy)
                     if policy is not None and preprocessor is not None and postprocessor is not None:

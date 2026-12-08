@@ -785,14 +785,28 @@ class PI05Pytorch(nn.Module):  # see openpi `PI0Pytorch`
         masks,
         noise=None,
         num_steps=None,
+        *,
+        cfg_positive_tokens=None,
+        cfg_positive_masks=None,
+        cfg_beta: float = 1.0,
         **kwargs: Unpack[ActionSelectKwargs],
     ) -> Tensor:
-        """Do a full inference forward and compute the action."""
+        """执行 Pi0.5 推理；传入 positive tokens 时在 denoise loop 内做 velocity CFG。"""
         if num_steps is None:
             num_steps = self.config.num_inference_steps
 
         bsize = tokens.shape[0]
         device = tokens.device
+        use_velocity_cfg = cfg_positive_tokens is not None or cfg_positive_masks is not None
+        if use_velocity_cfg:
+            if self._rtc_enabled():
+                raise NotImplementedError("Velocity CFG is not supported together with RTC.")
+            if cfg_positive_tokens is None or cfg_positive_masks is None:
+                raise ValueError("Velocity CFG requires both cfg_positive_tokens and cfg_positive_masks.")
+            if cfg_positive_tokens.shape[0] != bsize:
+                raise ValueError("Base and positive CFG batches must have the same batch size.")
+            if cfg_beta < 0:
+                raise ValueError("cfg_beta must be >= 0.")
 
         if noise is None:
             # Sample noise with padded dimension as expected by action_in_proj
@@ -803,23 +817,35 @@ class PI05Pytorch(nn.Module):  # see openpi `PI0Pytorch`
             )  # Use config max_action_dim for internal processing
             noise = self.sample_noise(actions_shape, device)
 
-        prefix_embs, prefix_pad_masks, prefix_att_masks = self.embed_prefix(images, img_masks, tokens, masks)
-        prefix_att_2d_masks = make_att_2d_masks(prefix_pad_masks, prefix_att_masks)
-        prefix_position_ids = torch.cumsum(prefix_pad_masks, dim=1) - 1
+        def cache_prefix(current_tokens, current_masks):
+            """缓存一条 prompt prefix，denoise loop 里只复用 KV cache。"""
+            prefix_embs, prefix_pad_masks, prefix_att_masks = self.embed_prefix(
+                images, img_masks, current_tokens, current_masks
+            )
+            prefix_att_2d_masks = make_att_2d_masks(prefix_pad_masks, prefix_att_masks)
+            prefix_position_ids = torch.cumsum(prefix_pad_masks, dim=1) - 1
+            prefix_att_2d_masks_4d = self._prepare_attention_masks_4d(prefix_att_2d_masks)
+            self.paligemma_with_expert.paligemma.language_model.config._attn_implementation = "eager"  # noqa: SLF001
+            _, past_key_values = self.paligemma_with_expert.forward(
+                attention_mask=prefix_att_2d_masks_4d,
+                position_ids=prefix_position_ids,
+                past_key_values=None,
+                inputs_embeds=[prefix_embs, None],
+                use_cache=True,
+            )
+            return prefix_pad_masks, past_key_values
 
-        prefix_att_2d_masks_4d = self._prepare_attention_masks_4d(prefix_att_2d_masks)
-        self.paligemma_with_expert.paligemma.language_model.config._attn_implementation = "eager"  # noqa: SLF001
-
-        _, past_key_values = self.paligemma_with_expert.forward(
-            attention_mask=prefix_att_2d_masks_4d,
-            position_ids=prefix_position_ids,
-            past_key_values=None,
-            inputs_embeds=[prefix_embs, None],
-            use_cache=True,
+        # base prefix 是 uncond 分支；positive prefix 只在 velocity CFG 打开时额外缓存。
+        if use_velocity_cfg and cfg_beta in (0.0, 1.0):
+            if cfg_beta == 1.0:
+                tokens, masks = cfg_positive_tokens, cfg_positive_masks
+            use_velocity_cfg = False
+        prefix_pad_masks, past_key_values = cache_prefix(tokens, masks)
+        cfg_positive_cache = (
+            cache_prefix(cfg_positive_tokens, cfg_positive_masks) if use_velocity_cfg else None
         )
 
         dt = -1.0 / num_steps
-
         x_t = noise
         for step in range(num_steps):
             time = 1.0 + step * dt
@@ -833,7 +859,21 @@ class PI05Pytorch(nn.Module):  # see openpi `PI0Pytorch`
                     timestep=current_timestep,
                 )
 
-            if self._rtc_enabled():
+            if use_velocity_cfg:
+                if cfg_positive_cache is None:
+                    raise RuntimeError("Positive CFG cache is unexpectedly missing.")
+                positive_prefix_pad_masks, positive_past_key_values = cfg_positive_cache
+
+                # CFG 在归一化动作空间、postprocessor 之前完成；两路共享同一个 x_t。
+                v_uncond = denoise_step_partial_call(x_t)
+                v_cond = self.denoise_step(
+                    prefix_pad_masks=positive_prefix_pad_masks,
+                    past_key_values=positive_past_key_values,
+                    x_t=x_t,
+                    timestep=time_tensor,
+                )
+                v_t = v_uncond + cfg_beta * (v_cond - v_uncond)
+            elif self._rtc_enabled():
                 inference_delay = kwargs.get("inference_delay")
                 prev_chunk_left_over = kwargs.get("prev_chunk_left_over")
                 execution_horizon = kwargs.get("execution_horizon")
@@ -1223,19 +1263,42 @@ class PI05Policy(PreTrainedPolicy):
 
         return self._action_queue.popleft()
 
+    def predict_action_chunk_with_velocity_cfg(self, base_batch, positive_batch, *, beta):
+        return self.predict_action_chunk(base_batch, cfg_positive_batch=positive_batch, cfg_beta=beta)
+
     @torch.no_grad()
-    def predict_action_chunk(self, batch: dict[str, Tensor], **kwargs: Unpack[ActionSelectKwargs]) -> Tensor:
-        """Predict a chunk of actions given environment observations."""
+    def predict_action_chunk(
+        self,
+        batch: dict[str, Tensor],
+        cfg_positive_batch: dict[str, Tensor] | None = None,
+        cfg_beta: float = 1.0,
+        **kwargs: Unpack[ActionSelectKwargs],
+    ) -> Tensor:
+        """预测 action chunk；positive batch 只用于提供 velocity CFG 语言条件。"""
         self.eval()
 
         # Prepare inputs
         images, img_masks = self._preprocess_images(batch)
         tokens, masks = batch[f"{OBS_LANGUAGE_TOKENS}"], batch[f"{OBS_LANGUAGE_ATTENTION_MASK}"]
+        cfg_positive_tokens = None
+        cfg_positive_masks = None
+        if cfg_positive_batch is not None:
+            # 只从 positive batch 取语言 tokens；图像/状态仍复用 base batch，避免两路观测不一致。
+            cfg_positive_tokens = cfg_positive_batch[f"{OBS_LANGUAGE_TOKENS}"]
+            cfg_positive_masks = cfg_positive_batch[f"{OBS_LANGUAGE_ATTENTION_MASK}"]
 
         # Sample actions using the model (pass through RTC kwargs, no separate state needed for PI05)
-        actions = self.model.sample_actions(images, img_masks, tokens, masks, **kwargs)
+        actions = self.model.sample_actions(
+            images,
+            img_masks,
+            tokens,
+            masks,
+            cfg_positive_tokens=cfg_positive_tokens,
+            cfg_positive_masks=cfg_positive_masks,
+            cfg_beta=cfg_beta,
+            **kwargs,
+        )
 
-        # Unpad actions to actual action dimension
         original_action_dim = self.config.output_features[ACTION].shape[0]
         actions = actions[:, :, :original_action_dim]
 

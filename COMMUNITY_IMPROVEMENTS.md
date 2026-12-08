@@ -8,7 +8,7 @@
 | 2 | 按队列余量在后台请求下一块；对齐控制步后融合重叠动作；策略重置后丢弃旧请求响应 | 已做队列融合、过期动作和重置的隔离验证。网络延迟下的实际控制频率待测 |
 | 6 | 新增 LeRobot v3 数据集起始静止段分析与裁剪，支持指定检测字段和维度 | 已检查合成数据上的裁剪位置和 CLI。实际数据集的视频重写及时间对齐待测 |
 | 4.1 | ACP 训练提示词按逐帧优势标签分配 | 已接入公共训练入口；完整训练待验证 |
-| 4.2 | 逐步速度 CFG | 待开发 |
+| 4.2 | Evo-1 和 π0.5 逐步速度 CFG | 真实 checkpoint 和远程链路待验证 |
 
 ## 1、2 · 远程 HIL 推理和录制
 
@@ -91,6 +91,21 @@ python -m lerobot.scripts.lerobot_human_inloop_remote_record \
 将 indicator_field 换为数据集中的实际列名。正样本以 90% 概率追加 `Advantage: positive`，其余使用原任务；负样本使用原任务。全部样本参与原动作损失。普通 SFT 使用 `--acp.enable=false`（默认）。旧配置如需复现实验，请显式设置 `tag_negative_prompts=true` 并指定原 dropout 概率，此时正负标签都参与 dropout。
 
 提示词在策略预处理前生成。π0.5 将任务与状态合成 tokenizer 输入；Evo-1 使用策略配置的 `task_field`，缺失时回退到 `task`。后续接入语言条件策略时，预处理器须保留选定文本字段，且策略训练时须实际消费它。此处的 dropout 独立于推理阶段的 CFG。
+
+## 4.2 · 推理时使用速度 CFG
+
+本地 HIL 录制、远程 HIL 推理或录制命令均可追加：
+
+```bash
+--acp_inference.enable=true \
+--acp_inference.use_cfg=true \
+--acp_inference.velocity_cfg=true \
+--acp_inference.cfg_beta=1.5
+```
+
+两端使用支持该选项的同版代码。使用学过正优势条件的 checkpoint。每个采样步在相同动作和时间上计算两路速度；系数 0 选择基础任务，1 选择 positive 条件，1.5 为外推示例。两个端点仅执行一路动作专家。关闭 velocity_cfg 会恢复动作级 CFG；只开启 enable 会直接使用 positive 条件。π0.5 内部 RTC 与速度 CFG 不可同时启用，客户端异步预取使用独立的配置。
+
+新增模型须实现 `predict_action_chunk_with_velocity_cfg(base_batch, positive_batch, *, beta)`，返回普通动作块相同形状及归一化空间的张量。HIL 单步执行沿用策略的 `_action_queue` 和 `n_action_steps`。
 
 ## 6 · 分析和裁剪起始静止段
 

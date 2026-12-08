@@ -382,14 +382,26 @@ class EVO1Policy(PreTrainedPolicy):
             "active_action_dims": float(action_mask.sum(dim=(1, 2)).float().mean().item()),
         }
 
+    def predict_action_chunk_with_velocity_cfg(self, base_batch, positive_batch, *, beta):
+        if beta == 0:
+            return self.predict_action_chunk(base_batch)
+        if beta == 1:
+            return self.predict_action_chunk(positive_batch)
+        return self.predict_action_chunk(base_batch, cfg_positive_batch=positive_batch, cfg_beta=beta)
+
     @torch.no_grad()
-    def predict_action_chunk(self, batch: dict[str, Tensor], **kwargs) -> Tensor:
+    def predict_action_chunk(self, batch: dict[str, Tensor], *, cfg_positive_batch=None, cfg_beta=1.0, **kwargs) -> Tensor:
         self.eval()
 
         prompts = self._normalize_task_batch(batch)
         image_batches, image_masks = self._collect_image_batches(batch)
         states, _state_mask = self._prepare_state(batch)
         fused_tokens = self._compute_fused_tokens(prompts, image_batches, image_masks)
+        positive_tokens = None
+        if cfg_positive_batch is not None:
+            positive_tokens = self._compute_fused_tokens(
+                self._normalize_task_batch(cfg_positive_batch), image_batches, image_masks
+            ).to(dtype=self._inference_compute_dtype)
         states = states.to(dtype=self._inference_compute_dtype)
         fused_tokens = fused_tokens.to(dtype=self._inference_compute_dtype)
         embodiment_ids = self._get_embodiment_ids(batch, states.shape[0])
@@ -405,6 +417,7 @@ class EVO1Policy(PreTrainedPolicy):
                 state=states,
                 action_mask=action_mask,
                 embodiment_ids=embodiment_ids,
+                positive_tokens=positive_tokens, cfg_beta=cfg_beta,
             )
         actions = actions.view(states.shape[0], self.config.chunk_size, self.config.max_action_dim)
         actions = actions[:, :, : self._env_action_dim]

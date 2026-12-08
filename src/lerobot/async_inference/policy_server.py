@@ -48,8 +48,11 @@ from lerobot.processor import (
     PolicyProcessorPipeline,
 )
 from lerobot.processor.rename_processor import RenameObservationsProcessorStep
+from lerobot.rl.acp_tags import build_acp_tagged_task
 from lerobot.scripts.recording_hil import (
     ACPInferenceConfig,
+    guided_chunk_method,
+    prepare_guidance_batches,
     _capture_policy_runtime_state,
     _predict_policy_action_with_acp_inference,
 )
@@ -184,7 +187,8 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             f"Policy type: {policy_specs.policy_type} | "
             f"Pretrained name or path: {policy_specs.pretrained_name_or_path} | "
             f"Actions per chunk: {policy_specs.actions_per_chunk} | "
-            f"Device: {policy_specs.device}"
+            f"Device: {policy_specs.device} | "
+            f"ACP velocity CFG: {getattr(policy_specs, 'acp_velocity_cfg', False)}"
         )
 
         key = (
@@ -204,8 +208,10 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             self.acp_inference = ACPInferenceConfig(
                 enable=getattr(policy_specs, "acp_enable", False),
                 use_cfg=getattr(policy_specs, "acp_use_cfg", False),
+                velocity_cfg=getattr(policy_specs, "acp_velocity_cfg", False),
                 cfg_beta=getattr(policy_specs, "acp_cfg_beta", 1.0),
             )
+            self.acp_inference.validate()
 
             if key == self._loaded_policy_key:
                 self._validate_action_horizon()
@@ -231,6 +237,8 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
                 )
                 kwargs["strict"] = True
             self.policy = policy_class.from_pretrained(policy_specs.pretrained_name_or_path, **kwargs)
+            if self.acp_inference.velocity_cfg:
+                guided_chunk_method(self.policy)
             self.policy.to(self.device)
 
             # Load preprocessor and postprocessor, overriding device to match requested device
@@ -275,7 +283,12 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
 
         self.cond_policy_runtime_state = None
         self.uncond_policy_runtime_state = None
-        if self.policy is not None and self.acp_inference.enable and self.acp_inference.use_cfg:
+        if (
+            self.policy is not None
+            and self.acp_inference.enable
+            and self.acp_inference.use_cfg
+            and not self.acp_inference.velocity_cfg
+        ):
             self.cond_policy_runtime_state = _capture_policy_runtime_state(self.policy)
             self.uncond_policy_runtime_state = _capture_policy_runtime_state(self.policy)
 
@@ -511,9 +524,18 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             for i, action in enumerate(action_chunk)
         ]
 
-    def _get_action_chunk(self, observation: dict[str, torch.Tensor]) -> torch.Tensor:
-        """Get an action chunk from the policy. The chunk contains only"""
-        chunk = self.policy.predict_action_chunk(observation)
+    def _get_action_chunk(
+        self,
+        observation: dict[str, torch.Tensor],
+        cfg_positive_observation: dict[str, torch.Tensor] | None = None,
+    ) -> torch.Tensor:
+        """从 policy 取 action chunk；velocity CFG 时额外透传 positive batch。"""
+        if cfg_positive_observation is None:
+            chunk = self.policy.predict_action_chunk(observation)
+        else:
+            chunk = guided_chunk_method(self.policy)(
+                observation, cfg_positive_observation, beta=self.acp_inference.cfg_beta
+            )
         if chunk.ndim != 3:
             chunk = chunk.unsqueeze(0)  # adding batch dimension, now shape is (B, chunk_size, action_dim)
 
@@ -648,7 +670,11 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
 
         # 后续动作直接从本次 select_action 已经生成好的内部队列里取。
         # 这里保留 select_action 的 processor/ACP 语义，同时按客户端 actions_per_chunk 截断。
-        if self.acp_inference.enable and self.acp_inference.use_cfg:
+        if (
+            self.acp_inference.enable
+            and self.acp_inference.use_cfg
+            and not self.acp_inference.velocity_cfg
+        ):
             remaining = min(
                 self._get_available_buffered_select_actions(self.cond_policy_runtime_state),
                 self._get_available_buffered_select_actions(self.uncond_policy_runtime_state),
@@ -721,17 +747,34 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             )
         else:
             observation = raw_observation_to_observation(raw, self.lerobot_features, self.policy_image_features, rename_map=self.rename_map)
+        raw_observation = dict(observation_t.get_observation())
+        positive_raw_observation = None
+        if self.acp_inference.enable and self.acp_inference.use_cfg and self.acp_inference.velocity_cfg:
+            task = raw_observation.get("task", "")
+            positive_raw_observation = dict(raw_observation)
+            positive_raw_observation["task"] = build_acp_tagged_task(task, is_positive=True)
+
         prepare_time = time.perf_counter() - start_prepare
 
         """2. Apply preprocessor"""
         start_preprocess = time.perf_counter()
-        observation = self.preprocessor(observation)
+        cfg_positive_observation = None
+        if positive_raw_observation is None:
+            observation = self.preprocessor(observation)
+        else:
+            observation, cfg_positive_observation = prepare_guidance_batches(
+                observation, self.preprocessor, getattr(self.policy.config, "task_field", "task"),
+                task, positive_raw_observation["task"],
+            )
         self.last_processed_obs: TimedObservation = observation_t
         preprocessing_time = time.perf_counter() - start_preprocess
 
         """3. Get action chunk"""
         start_inference = time.perf_counter()
-        action_tensor = self._get_action_chunk(observation)
+        if cfg_positive_observation is None:
+            action_tensor = self._get_action_chunk(observation)
+        else:
+            action_tensor = self._get_action_chunk(observation, cfg_positive_observation)
         inference_time = time.perf_counter() - start_inference
         self.logger.info(
             f"Preprocessing and inference took {inference_time:.4f}s, action shape: {action_tensor.shape}"
