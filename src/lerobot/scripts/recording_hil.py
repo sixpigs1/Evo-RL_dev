@@ -14,9 +14,11 @@
 
 """Human-in-loop recording helpers used by `lerobot_record.py`."""
 
+import math
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from copy import deepcopy
+from contextlib import nullcontext
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,6 +26,7 @@ import numpy as np
 import torch
 
 from lerobot.policies.pretrained import PreTrainedPolicy
+from lerobot.policies.utils import prepare_observation_for_inference
 from lerobot.processor import PolicyAction, PolicyProcessorPipeline, RobotAction
 from lerobot.rl.acp_tags import build_acp_tagged_task
 from lerobot.robots import Robot
@@ -36,6 +39,18 @@ class ACPInferenceConfig:
     enable: bool = False
     use_cfg: bool = False
     cfg_beta: float = 1.0
+    velocity_cfg: bool = False
+
+    def validate(self) -> None:
+        """校验 ACP 推理配置组合，避免命令看似生效但实际走错路径。"""
+        if self.use_cfg and not self.enable:
+            raise ValueError("`acp_inference.use_cfg=true` requires `acp_inference.enable=true`.")
+        if self.velocity_cfg and not self.use_cfg:
+            raise ValueError(
+                "`acp_inference.velocity_cfg=true` requires `acp_inference.use_cfg=true`."
+            )
+        if not math.isfinite(self.cfg_beta) or self.cfg_beta < 0:
+            raise ValueError("`acp_inference.cfg_beta` must be >= 0.")
 
 
 POLICY_RUNTIME_STATE_KEYS = ("_action_queue", "_queues", "_prev_mean")
@@ -115,6 +130,56 @@ def _predict_policy_action_with_runtime_state(
     return action
 
 
+def guided_chunk_method(policy):
+    method = getattr(policy, "predict_action_chunk_with_velocity_cfg", None)
+    if not callable(method):
+        raise NotImplementedError(f"{type(policy).__name__} does not support velocity CFG.")
+    return method
+
+
+def prepare_guidance_batches(observation, preprocessor, task_field, task, positive_task):
+    """Use the policy's usual text pipeline for both conditions on the same observation."""
+    def prepare(text):
+        return preprocessor({**observation, "task": text, task_field: text})
+
+    return prepare(task), prepare(positive_task)
+
+
+def _predict_policy_action_with_velocity_cfg(
+    *,
+    observation_frame: dict[str, np.ndarray],
+    policy: PreTrainedPolicy,
+    device: torch.device,
+    preprocessor: PolicyProcessorPipeline[dict[str, Any], dict[str, Any]],
+    postprocessor: PolicyProcessorPipeline[PolicyAction, PolicyAction],
+    use_amp: bool,
+    task: str | None,
+    conditional_task: str,
+    robot_type: str | None,
+    cfg_beta: float,
+) -> PolicyAction:
+    """在 policy 内部每个 flow-matching velocity step 做 CFG 引导。"""
+    predict_chunk = guided_chunk_method(policy)
+    with (
+        torch.inference_mode(),
+        torch.autocast(device_type=device.type) if device.type == "cuda" and use_amp else nullcontext(),
+    ):
+        queue = policy._action_queue
+        observation = prepare_observation_for_inference(copy(observation_frame), device, task, robot_type)
+        if not queue:
+            base, positive = prepare_guidance_batches(
+                observation, preprocessor, getattr(policy.config, "task_field", "task"), task, conditional_task
+            )
+            chunk = predict_chunk(base, positive, beta=cfg_beta)
+            queue.extend(chunk[:, :policy.config.n_action_steps].transpose(0, 1))
+        else:
+            # Relative-action postprocessors need the current observed state on cached ticks.
+            task_field = getattr(policy.config, "task_field", "task")
+            preprocessor({**observation, task_field: task or ""})
+        action = queue.popleft()
+        return postprocessor(action)
+
+
 def _predict_policy_action_with_acp_inference(
     *,
     observation_frame: dict[str, np.ndarray],
@@ -129,6 +194,7 @@ def _predict_policy_action_with_acp_inference(
     cond_runtime_state: dict[str, Any] | None = None,
     uncond_runtime_state: dict[str, Any] | None = None,
 ) -> PolicyAction:
+    acp_inference.validate()
     if not acp_inference.enable:
         return predict_action(
             observation=observation_frame,
@@ -142,6 +208,20 @@ def _predict_policy_action_with_acp_inference(
         )
 
     conditional_task = build_acp_tagged_task(task, is_positive=True)
+    if acp_inference.velocity_cfg and acp_inference.use_cfg:
+        return _predict_policy_action_with_velocity_cfg(
+            observation_frame=observation_frame,
+            policy=policy,
+            device=device,
+            preprocessor=preprocessor,
+            postprocessor=postprocessor,
+            use_amp=use_amp,
+            task=task,
+            conditional_task=conditional_task,
+            robot_type=robot_type,
+            cfg_beta=acp_inference.cfg_beta,
+        )
+
     if not acp_inference.use_cfg:
         return predict_action(
             observation=observation_frame,

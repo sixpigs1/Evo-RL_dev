@@ -136,6 +136,7 @@ class HumanInloopRemoteInferConfig:
 
     def __post_init__(self):
         """校验远端推理所需的最小配置，避免真机启动后才报错。"""
+        self.acp_inference.validate()
         if self.teleop is None:
             raise ValueError("`lerobot-human-inloop-remote-infer` requires `teleop` config.")
         if not self.pretrained_name_or_path:
@@ -188,6 +189,7 @@ class RemotePolicyActionClient:
             acp_enable=cfg.acp_inference.enable,
             acp_use_cfg=cfg.acp_inference.use_cfg,
             acp_cfg_beta=cfg.acp_inference.cfg_beta,
+            acp_velocity_cfg=cfg.acp_inference.velocity_cfg,
         )
         self.channel = grpc.insecure_channel(
             cfg.server_address, grpc_channel_options(initial_backoff=f"{cfg.environment_dt:.4f}s")
