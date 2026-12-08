@@ -6,7 +6,7 @@ from pathlib import Path
 
 from lerobot.configs import parser
 from lerobot.scripts.lerobot_human_inloop_record import _HumanInloopFailureResetController
-from lerobot.scripts.lerobot_human_inloop_remote_infer import RemotePolicyActionClient
+from lerobot.async_inference.remote_chunk_backend import RemotePolicyActionClient
 from lerobot.scripts.lerobot_record import RecordConfig, record
 from lerobot.utils.import_utils import register_third_party_plugins
 

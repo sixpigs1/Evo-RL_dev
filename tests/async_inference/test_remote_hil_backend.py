@@ -10,7 +10,7 @@ grpc = pytest.importorskip("grpc")
 
 from lerobot.async_inference.helpers import TimedAction
 from lerobot.policies.action_chunk_buffer import AsyncInferenceConfig
-from lerobot.scripts import lerobot_human_inloop_remote_infer as remote
+from lerobot.async_inference import remote_chunk_backend as remote
 from lerobot.transport import services_pb2
 
 
