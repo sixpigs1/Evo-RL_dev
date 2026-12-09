@@ -5,7 +5,7 @@ import pytest
 import torch
 from datasets import Dataset
 
-from lerobot.policies.action_chunk_buffer import AsyncInferenceConfig, smooth_action_chunk
+from lerobot.policies.action_chunk_buffer import AsyncInferenceConfig
 from lerobot.policies.local_chunk_inference import LocalChunkInference
 from lerobot.policies.pi05.processor_pi05 import relative_training_stats
 from lerobot.processor.relative_action_processor import to_absolute_actions, to_relative_actions
@@ -61,3 +61,21 @@ def test_relative_statistics_and_gripper_use_episode_local_targets():
     relative = to_relative_actions(targets, state, [True, False])
     torch.testing.assert_close(relative, torch.tensor([[[1., 2.], [5., 6.]]]))
     torch.testing.assert_close(to_absolute_actions(relative, state, [True, False]), targets)
+
+def test_relative_checkpoint_reload_pairs_state_and_keeps_gripper_absolute(tmp_path):
+    from lerobot.policies.factory import make_pre_post_processors
+    from lerobot.policies.pi05.configuration_pi05 import PI05Config
+    from lerobot.processor import PolicyProcessorPipeline
+    from lerobot.processor.relative_action_processor import AbsoluteActionsProcessorStep, RelativeActionsProcessorStep
+
+    names = ["left_elbow", "left_gripper", "right_elbow", "right_gripper"]
+    relative = RelativeActionsProcessorStep(True, ["gripper"], names)
+    for name, step in [("policy_preprocessor", relative),
+                       ("policy_postprocessor", AbsoluteActionsProcessorStep(True, relative))]:
+        PolicyProcessorPipeline(name=name, steps=[step]).save_pretrained(tmp_path)
+    pre, post = make_pre_post_processors(PI05Config(use_relative_actions=True), pretrained_path=tmp_path)
+    pre({"observation.state": torch.tensor([[1., 2., 3., 4.]])})
+    torch.testing.assert_close(post(torch.ones(1, 4)), torch.tensor([[2., 1., 4., 1.]]))
+    pre.reset()
+    with pytest.raises(RuntimeError, match="cached"):
+        post(torch.ones(1, 4))

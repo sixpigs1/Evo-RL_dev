@@ -77,6 +77,9 @@ def test_async_inference_e2e(monkeypatch):
         def to(self, *args, **kwargs):
             return self
 
+        def reset(self):
+            pass
+
         def model(self, batch):
             # Return a chunk of 20 dummy actions.
             batch_size = len(batch["robot_type"])
@@ -94,6 +97,8 @@ def test_async_inference_e2e(monkeypatch):
     # NOTE(Steven): Smelly tests as the Server is a state machine being partially mocked. Adding these processors as a quick fix.
     policy_server.preprocessor = lambda obs: obs
     policy_server.postprocessor = lambda tensor: tensor
+    policy_server.preprocessor.reset = lambda: None
+    policy_server.postprocessor.reset = lambda: None
 
     # Set up robot config and features
     robot_config = MockRobotConfig()
@@ -121,7 +126,7 @@ def test_async_inference_e2e(monkeypatch):
     monkeypatch.setattr(PolicyServer, "SendPolicyInstructions", _fake_send_policy_instructions, raising=True)
 
     # Build gRPC server running a PolicyServer
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="policy_server"))
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="policy_server"))
     services_pb2_grpc.add_AsyncInferenceServicer_to_server(policy_server, server)
 
     # Use the host/port specified in the fixture's config
@@ -162,7 +167,7 @@ def test_async_inference_e2e(monkeypatch):
 
     # Start client threads
     action_thread = threading.Thread(target=client.receive_actions, daemon=True)
-    control_thread = threading.Thread(target=client.control_loop, args=({"task": ""}), daemon=True)
+    control_thread = threading.Thread(target=client.control_loop, kwargs={"task": ""}, daemon=True)
     action_thread.start()
     control_thread.start()
 

@@ -32,13 +32,17 @@ def test_trim_video_and_metadata(tmp_path):
             "dtype": "video", "shape": (32, 32, 3), "names": ["height", "width", "channels"],
         },
     }
+    cameras = ["observation.images.cam", "observation.images.left", "observation.images.right"]
+    for camera in cameras[1:]:
+        features[camera] = dict(features[cameras[0]])
     root = tmp_path / "source"
     dataset = LeRobotDataset.create("local/source", fps=5, root=root, features=features, vcodec="h264")
     for episode in range(2):
         for frame in range(12):
             dataset.add_frame({
                 "action": np.array([episode == 0 and frame >= 8], dtype=np.float32),
-                "observation.images.cam": np.full((32, 32, 3), frame * 16, dtype=np.uint8),
+                **{camera: np.full((32, 32, 3), frame * 16 + i * 10, dtype=np.uint8)
+                   for i, camera in enumerate(cameras)},
                 "task": "pick",
             })
         dataset.save_episode(extra_episode_metadata={"episode_success": "success" if episode == 0 else "failure"})
@@ -52,9 +56,8 @@ def test_trim_video_and_metadata(tmp_path):
     result = LeRobotDataset("local/trimmed", root=target, video_backend="pyav")
     assert len(dataset) == 24 and len(result) == 18
     assert [ep["episode_success"] for ep in result.meta.episodes] == ["success", "failure"]
-    np.testing.assert_allclose(
-        result[0]["observation.images.cam"], dataset[6]["observation.images.cam"], atol=0.02,
-    )
-    np.testing.assert_allclose(
-        result[6]["observation.images.cam"], dataset[12]["observation.images.cam"], atol=0.02,
-    )
+    for dest_index, source_index in [(0, 6), (5, 11), (6, 12), (17, 23)]:
+        output, original = result[dest_index], dataset[source_index]
+        np.testing.assert_array_equal(output["action"], original["action"])
+        for camera in cameras:
+            np.testing.assert_allclose(output[camera], original[camera], atol=0.02)
