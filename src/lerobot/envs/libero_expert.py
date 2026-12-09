@@ -10,7 +10,7 @@ UP = np.array([0., 0., 1.])
 BOWL_APPROACH_PROFILES = {
     "pick_up_the_black_bowl_next_to_the_ramekin": (.045, .037, .070, .60),
     "pick_up_the_black_bowl_on_the_cookie_box": (.045, .037, .070, .35),
-    "pick_up_the_black_bowl_next_to_the_cookie_box": (.053, .038, .062, .46),
+    "pick_up_the_black_bowl_next_to_the_cookie_box": (.053, .039, .062, .39),
     "pick_up_the_black_bowl_on_the_wooden_cabinet": (.049, .032, .060, 0.),
     "pick_up_the_black_bowl_on_the_stove": (.045, .037, .070, .35),
     "pick_up_the_black_bowl_in_the_top_drawer": (.040, .024, .065, .785),
@@ -228,7 +228,7 @@ class LiberoExpert:
                 yield from self._move("retreat_blocked_approach", self.tcp + UP * .045, 14)
                 continue
             if self.bowl_by_cookie_box:
-                yield from self._hold("pre_shape_rim_grasp", 1., 3)
+                yield from self._hold("pre_shape_rim_grasp", 1., 2)
                 self.grip = 0.
                 yield from self._move("descend", point, 21, .008)
                 if np.linalg.norm(self.tcp - point) > .028:
@@ -241,7 +241,11 @@ class LiberoExpert:
                 continue
             yield from self._hold("grasp", 1., 10)
             if self._held(name):
-                lift = .055 if self.short_rim_lift and "bowl" in name else .095
+                lift = .095
+                if self.bowl_by_cookie_box:
+                    lift = .065
+                elif self.short_rim_lift and "bowl" in name:
+                    lift = .055
                 yield from self._move("lift", self.tcp + UP * lift)
                 if self._held(name):
                     return
@@ -377,6 +381,13 @@ class LiberoExpert:
         yield from self._move("retreat_from_mouth", self.tcp + .15 * front, 40)
         yield from self._move("clear_shell", self.tcp + UP * .10, 23)
 
+    def _follow_microwave_handle(self, handle_at, height, steps, tolerance):
+        for _ in range(steps):
+            goal = handle_at() + UP * height
+            if np.linalg.norm(self.tcp - goal) < tolerance and np.linalg.norm(self.previous) < .2:
+                return
+            yield self._action(goal)
+
     def _articulate(self, predicate, name):
         state = self.env.object_states_dict[name]
         obj = self.env.get_object(getattr(state, "parent_name", name))
@@ -461,15 +472,28 @@ class LiberoExpert:
             approach = handle + .085 * direction
             yield from self._move("approach_handle", approach + UP * .07, 55)
             yield from self._move("lower_to_handle", approach, 25)
+        closing_microwave = predicate == "close" and name == "microwave_1"
+        if closing_microwave:
+            # Contact on the way to the handle can move the hinge.
+            def current_handle():
+                current_q = float(self.data.qpos[self.model.jnt_qposadr[joint]])
+                return anchor + Rotation.from_rotvec(axis * (current_q - q)).apply(handle - anchor)
+
+            self.stage = "follow_above_handle"
+            yield from self._follow_microwave_handle(current_handle, .065, 60, .009)
+            self.stage = "follow_down_to_handle"
+            yield from self._follow_microwave_handle(current_handle, 0., 30, .008)
         else:
-            yield from self._move("approach_handle", handle + UP * .065, 50)
-        yield from self._move("reach_handle", handle, 25)
+            if not slide:
+                yield from self._move("approach_handle", handle + UP * .065, 50)
+            yield from self._move("reach_handle", handle, 25)
         yield from self._hold("grip_handle", 1., 8)
         if slide:
             yield from self._move("slide", handle + axis * (target - q), 50)
         else:
-            for angle in np.linspace(0, target - q, 9)[1:]:
-                position = anchor + Rotation.from_rotvec(axis * angle).apply(handle - anchor)
+            arc_start = float(self.data.qpos[self.model.jnt_qposadr[joint]]) if closing_microwave else q
+            for q_target in np.linspace(arc_start, target, 9)[1:]:
+                position = anchor + Rotation.from_rotvec(axis * (q_target - q)).apply(handle - anchor)
                 yield from self._move("turn", position, 10)
         yield from self._hold("release_handle", -1., 6)
         if slide:
@@ -515,6 +539,13 @@ class LiberoExpert:
                 if self.env._eval_predicate(goal):
                     continue
                 predicate, name, *args = goal
+                if predicate == "close" and name == "microwave_1":
+                    pending_contents = any(
+                        other[0] == "in" and other[-1] == "microwave_1_heating_region"
+                        and not self.env._eval_predicate(other) for other in goals
+                    )
+                    if pending_contents:
+                        continue
                 if predicate in {"open", "close", "turnon", "turnoff"}:
                     yield from self._articulate(predicate, name)
                     continue

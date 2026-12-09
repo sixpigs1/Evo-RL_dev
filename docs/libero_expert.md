@@ -381,3 +381,34 @@ canonical matrix under `outputs/libero_validation/stage7/final` incorporates
 targeted reruns for the final cookie-box and microwave variants. The extra
 door-closing margin did not improve results and was discarded. The MuJoCo
 and recording regression run passed 73 tests.
+
+## Stage 8 live hinge tracking and short rim lift
+
+Near the cookie box, the expert uses a narrower pre-shape and lifts the rim
+grasp only as high as needed to clear the surrounding objects. The two
+remaining failures end during retreat and transfer.
+
+When closing the microwave, the expert tracks the handle from the measured
+hinge position during approach and starts the closing arc at the hinge
+position measured after grasping. It waits to close until the official
+containment predicate is satisfied. In eight locked episodes the task
+completed in 345–362 steps. Both remaining failures timed out during the
+descent to the moving handle.
+
+The top-drawer placement remains below its gate. Shorter descent, a tilted
+rim approach, and a narrowed approach with wrist-yaw symmetry were explored
+on development states. One trial reached placement after the bowl slipped
+during lift. The bowl then contacted the cabinet before it reached the
+drawer. The exploratory variants are excluded from the expert.
+
+| Suite | Successes out of 10 by task ID 0–9 |
+| --- | --- |
+| libero_spatial | 10 · 8 · 9 · 10 · 8 · 10 · 8 · 10 · 10 · 8 |
+| libero_object | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_goal | 10 · 10 · 10 · 0 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_10 | 10 · 8 · 10 · 8 · 10 · 10 · 10 · 10 · 10 · 8 |
+
+The full rerun yielded 375 successes across the same 400 locked initial
+states. Of the 40 tasks, 39 met their assigned gates. Per-episode results and
+the 73 passing MuJoCo and recording regressions are under
+`outputs/libero_validation/stage8`. Takeover is operator-requested.
