@@ -92,7 +92,8 @@ def create_remote_libero_envs(cfg, n_envs, env_cls):
                     episode_length=cfg.episode_length, obs_type=cfg.obs_type,
                     render_mode=cfg.render_mode, observation_width=cfg.observation_width,
                     observation_height=cfg.observation_height, camera_name_mapping=cfg.camera_name_mapping,
-                    autoreset=cfg.autoreset,
+                    autoreset=cfg.autoreset, plus=cfg.type == "libero_plus",
+                    num_steps_wait=30 if cfg.type == "libero_plus" else 10,
                 )
                 for episode in range(n_envs)
             ])

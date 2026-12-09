@@ -71,9 +71,12 @@ unchanged live state during each action query. The Menagerie and annotation
 regression suite passed 67 tests in the separate MuJoCo 3.4.0 runtime.
 
 The Plus manifest enumerates 10,030 classified variants and selects 141
-nonempty strata. All classified names match the pinned Plus runtime registry.
-Plus physics trials, the four-task automatic takeover
-experiment, and PI05 policy integration have no acceptance results yet.
+nonempty strata. All classified names match the pinned Plus runtime registry,
+and the official loader read the initial state files for all 141 samples.
+The background-texture salad-dressing variant (official Object ID 233)
+completed with both RGB cameras in 136 actions. The full stratified physics
+sweep, automatic takeover experiment, and PI05 integration remain pending
+the original expert gate.
 
 ## Baseline tasks below the gate
 

@@ -14,7 +14,7 @@ def run_case(suite, row):
     # Classification IDs are not the zero-based positions in the runtime registry.
     task_id = next(i for i, task in enumerate(suite.tasks) if task.name == row["name"])
     env = LiberoEnv(
-        suite, task_id, row["suite"], autoreset=False, camera_obs=False,
+        suite, task_id, row["suite"], autoreset=False, plus=True,
         num_steps_wait=30, episode_length=700 if row["suite"] == "libero_10" else 600,
     )
     try:

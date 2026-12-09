@@ -38,6 +38,7 @@ def main():
                 "observation.images.image2": obs["pixels"]["image2"][::-1, ::-1].copy(),
                 "observation.state": state, "action": action,
                 "complementary_info.collector_policy_id": "scripted_expert",
+                "complementary_info.expert_stage": expert.stage,
                 "task": env.task_description,
             })
             obs, _, terminated, truncated, info = env.step(action)
@@ -54,6 +55,7 @@ def main():
             "observation.state": {"dtype": "float32", "shape": (8,), "names": None},
             "action": {"dtype": "float32", "shape": (7,), "names": None},
             "complementary_info.collector_policy_id": {"dtype": "string", "shape": (1,), "names": None},
+            "complementary_info.expert_stage": {"dtype": "string", "shape": (1,), "names": None},
         })
         ds = LeRobotDataset.create(
             "local/libero_expert", 20, features, root=args.output / "dataset",

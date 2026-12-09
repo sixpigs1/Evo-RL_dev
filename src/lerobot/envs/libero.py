@@ -68,6 +68,17 @@ def _select_task_ids(total_tasks: int, task_ids: Iterable[int] | None) -> list[i
     return ids
 
 
+def get_plus_init_states(task_suite: Any, task_id: int) -> np.ndarray:
+    # Plus resolves view and language perturbations to their base state file
+    # and object-layout variants to a separate collection of states.
+    from numpy.core.multiarray import _reconstruct
+
+    dtype_classes = [type(np.dtype(dtype)) for dtype in (np.float32, np.float64)]
+    numpy_array_globals = [(_reconstruct, "numpy.core.multiarray._reconstruct"), np.ndarray, np.dtype]
+    with torch.serialization.safe_globals([*numpy_array_globals, *dtype_classes]):
+        return task_suite.get_task_init_states(task_id)
+
+
 def get_task_init_states(task_suite: Any, i: int) -> np.ndarray:
     init_states_path = (
         Path(get_libero_path("init_states"))
@@ -119,6 +130,7 @@ class LiberoEnv(gym.Env):
         control_mode: str = "relative",
         autoreset: bool = True,
         camera_obs: bool = True,
+        plus: bool = False,
     ):
         super().__init__()
         self.task_id = task_id
@@ -151,7 +163,8 @@ class LiberoEnv(gym.Env):
         self.episode_index = episode_index
         self.episode_length = episode_length
         # Load once and keep
-        self._init_states = get_task_init_states(task_suite, self.task_id) if self.init_states else None
+        load_states = get_plus_init_states if plus else get_task_init_states
+        self._init_states = load_states(task_suite, self.task_id) if self.init_states else None
         self._reset_stride = n_envs  # when performing a reset, append `_reset_stride` to `init_state_id`.
 
         self.init_state_id = self.episode_index  # tie each sub-env to a fixed init state
