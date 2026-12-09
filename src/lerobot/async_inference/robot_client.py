@@ -116,6 +116,10 @@ class RobotClient:
         self.logger.info(f"Initializing client to connect to server at {self.server_address}")
 
         self.shutdown_event = threading.Event()
+        self._observation_ready = threading.Condition()
+        self._pending_observation: TimedObservation | None = None
+        self._observation_sender: threading.Thread | None = None
+        self._last_action_sent_at: float | None = None
 
         # Initialize client side variables
         self.latest_action_lock = threading.Lock()
@@ -175,12 +179,43 @@ class RobotClient:
     def stop(self):
         """Stop the robot client"""
         self.shutdown_event.set()
+        with self._observation_ready:
+            self._pending_observation = None
+            self._observation_ready.notify_all()
+
+        # Closing the channel cancels any RPC blocked in either worker.
+        self.channel.close()
+        if self._observation_sender is not None:
+            self._observation_sender.join()
+            self._observation_sender = None
 
         self.robot.disconnect()
         self.logger.debug("Robot disconnected")
-
-        self.channel.close()
         self.logger.debug("Client stopped, channel closed")
+
+    def _send_pending_observations(self) -> None:
+        while True:
+            with self._observation_ready:
+                self._observation_ready.wait_for(lambda: not self.running or self._pending_observation is not None)
+                if not self.running:
+                    return
+                observation = self._pending_observation
+                self._pending_observation = None
+
+            with self.action_queue_lock:
+                observation.must_go = self.must_go.is_set() and self.action_queue.empty()
+                if observation.must_go:
+                    self.must_go.clear()
+
+            try:
+                sent = self.send_observation(observation)
+            except Exception:
+                if not self.running:
+                    return
+                self.logger.exception("Failed to send queued observation")
+                sent = False
+            if not sent and observation.must_go:
+                self.must_go.set()
 
     def send_observation(
         self,
@@ -206,14 +241,20 @@ class RobotClient:
                 log_prefix="[CLIENT] Observation",
                 silent=True,
             )
-            _ = self.stub.SendObservations(observation_iterator)
+            rpc_start = time.perf_counter()
+            self.stub.SendObservations(observation_iterator)
             obs_timestep = obs.get_timestep()
-            self.logger.debug(f"Sent observation #{obs_timestep} | ")
+            self.logger.debug(
+                "Sent observation #%d | RPC time: %.2f ms",
+                obs_timestep,
+                (time.perf_counter() - rpc_start) * 1000,
+            )
 
             return True
 
         except grpc.RpcError as e:
-            self.logger.error(f"Error sending observation #{obs.get_timestep()}: {e}")
+            if self.running:
+                self.logger.error(f"Error sending observation #{obs.get_timestep()}: {e}")
             return False
 
     def _inspect_action_queue(self):
@@ -358,7 +399,8 @@ class RobotClient:
                     )
 
             except grpc.RpcError as e:
-                self.logger.error(f"Error receiving actions: {e}")
+                if self.running:
+                    self.logger.error(f"Error receiving actions: {e}")
 
     def actions_available(self):
         """Check if there are actions available in the queue"""
@@ -383,6 +425,14 @@ class RobotClient:
         _performed_action = self.robot.send_action(
             self._action_tensor_to_action_dict(timed_action.get_action())
         )
+        sent_at = time.perf_counter()
+        if self._last_action_sent_at is not None:
+            self.logger.debug(
+                "Action #%d | Downlink interval: %.2f ms",
+                timed_action.get_timestep(),
+                (sent_at - self._last_action_sent_at) * 1000,
+            )
+        self._last_action_sent_at = sent_at
         with self.latest_action_lock:
             self.latest_action = timed_action.get_timestep()
 
@@ -426,17 +476,20 @@ class RobotClient:
 
             obs_capture_time = time.perf_counter() - start_time
 
-            # If there are no actions left in the queue, the observation must go through processing!
             with self.action_queue_lock:
-                observation.must_go = self.must_go.is_set() and self.action_queue.empty()
                 current_queue_size = self.action_queue.qsize()
 
-            _ = self.send_observation(observation)
-
-            self.logger.debug(f"QUEUE SIZE: {current_queue_size} (Must go: {observation.must_go})")
-            if observation.must_go:
-                # must-go event will be set again after receiving actions
-                self.must_go.clear()
+            with self._observation_ready:
+                replaced = self._pending_observation is not None
+                self._pending_observation = observation
+                self._observation_ready.notify()
+            self.logger.debug(
+                "Captured observation #%d in %.2f ms | queue: %d | replaced pending: %s",
+                observation.get_timestep(),
+                obs_capture_time * 1000,
+                current_queue_size,
+                replaced,
+            )
 
             if verbose:
                 # Calculate comprehensive FPS metrics
@@ -446,10 +499,6 @@ class RobotClient:
                     f"Obs #{observation.get_timestep()} | "
                     f"Avg FPS: {fps_metrics['avg_fps']:.2f} | "
                     f"Target: {fps_metrics['target_fps']:.2f}"
-                )
-
-                self.logger.debug(
-                    f"Ts={observation.get_timestamp():.6f} | Capturing observation took {obs_capture_time:.6f}s"
                 )
 
             return raw_observation
@@ -462,6 +511,13 @@ class RobotClient:
         # Wait at barrier for synchronized start
         self.start_barrier.wait()
         self.logger.info("Control loop thread starting")
+        self._last_action_sent_at = None
+        with self._observation_ready:
+            if self.running:
+                self._observation_sender = threading.Thread(
+                    target=self._send_pending_observations, name="observation-sender", daemon=True
+                )
+                self._observation_sender.start()
 
         _performed_action = None
         _captured_observation = None

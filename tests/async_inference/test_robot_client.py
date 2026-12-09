@@ -19,6 +19,7 @@ no real hardware is accessed. Only the queue-update mechanism is verified.
 
 from __future__ import annotations
 
+import threading
 import time
 from queue import Queue
 
@@ -82,6 +83,45 @@ def _make_actions(start_ts: float, start_t: int, count: int):
         action_tensor = torch.full((6,), timestep, dtype=torch.float32)
         actions.append(TimedAction(action=action_tensor, timestep=timestep, timestamp=timestamp))
     return actions
+
+
+def test_slow_observation_send_does_not_block_actions(robot_client, monkeypatch):
+    first_send_started = threading.Event()
+    release_first_send = threading.Event()
+    latest_sent = threading.Event()
+    sent_steps = []
+
+    def slow_send(observation):
+        sent_steps.append(observation.get_timestep())
+        if len(sent_steps) == 1:
+            first_send_started.set()
+            assert release_first_send.wait(timeout=5)
+        else:
+            latest_sent.set()
+        return True
+
+    monkeypatch.setattr(robot_client, "send_observation", slow_send)
+    sender = threading.Thread(target=robot_client._send_pending_observations)
+    robot_client._observation_sender = sender
+    sender.start()
+    try:
+        robot_client.control_loop_observation("test")
+        assert first_send_started.wait(timeout=5)
+
+        for step in (1, 2, 3):
+            robot_client.action_queue.put(_make_actions(time.time(), step, 1)[0])
+            robot_client.control_loop_action()
+            robot_client.control_loop_observation("test")
+        assert robot_client.latest_action == 3
+        assert sent_steps == [0]
+
+        release_first_send.set()
+        assert latest_sent.wait(timeout=5)
+        assert sent_steps == [0, 3]
+    finally:
+        release_first_send.set()
+        robot_client.stop()
+    assert not sender.is_alive()
 
 
 # -----------------------------------------------------------------------------
