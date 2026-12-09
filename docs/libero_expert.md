@@ -227,3 +227,39 @@ The plate-push worker smoke test also completed after an explicit request.
 No automatic trigger was involved. The MuJoCo and recording suite passed 73 tests.
 Raw development traces and locked outcomes are in the 4090 worktree under
 `outputs/libero_validation/stage3`.
+
+## Stage 4 grasp approach and cookware placement
+
+Development sweeps varied the bowl rim contact, hover height and wrist yaw on
+six unlocked states per task. The board and stove tasks use a lower hover and
+a rotated wrist during approach. The top-drawer extraction uses an inward rim
+contact, and the bowl on top of the cabinet can try a lower hover on alternating
+grasp attempts. All variants use the same relative OSC controller and rate
+limits. For the two moka-pot tasks, the gripper approaches a centered contact at
+80% of the pot's collision bounds height with a small yaw offset. The two-pot
+task places each pot to one side of the cook region center to leave room for the
+other.
+
+The upper-drawer insertion remains a separate problem from drawer extraction.
+In the original opening trace the gripper contacted the **middle** handle
+(`wooden_cabinet_1_g29`) and the top joint stayed at zero. A development
+candidate with a tilted wrist moved the correct top joint by about 0.15 m.
+Full rollouts still timed out before the bowl met the official containment
+predicate, even with a shorter retreat and a pre-entry waypoint. These opening
+and transfer candidates are recorded for continued development and are not used
+by the expert. Microwave wrist tracking along the hinge arc also failed to
+complete the development task. Raw sweep and verification logs are under
+`outputs/libero_validation/stage4` on the 4090.
+
+### Stage 4 locked verification
+
+| Suite | Successes out of 10 by task ID 0–9 |
+| --- | --- |
+| libero_spatial | 10 · 5 · 9 · 10 · 7 · 10 · 0 · 10 · 10 · 7 |
+| libero_object | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_goal | 10 · 10 · 10 · 0 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_10 | 10 · 0 · 10 · 1 · 4 · 10 · 4 · 10 · 3 · 0 |
+
+The full locked run succeeded on 320/400 episodes. Eleven tasks remain below
+their gates. The previous qualifying tasks still qualify. MuJoCo and
+recording regressions passed 73 tests. Human-requested takeover is unchanged.

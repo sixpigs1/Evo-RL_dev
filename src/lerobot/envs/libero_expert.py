@@ -6,6 +6,14 @@ from scipy.spatial.transform import Rotation
 SUPPORTED_SUITES = ("libero_spatial", "libero_object", "libero_goal", "libero_10")
 UP = np.array([0., 0., 1.])
 
+# Rim radius and height in metres, approach clearance in metres, yaw in radians.
+BOWL_APPROACH_PROFILES = {
+    "pick_up_the_black_bowl_next_to_the_ramekin": (.045, .037, .070, .35),
+    "pick_up_the_black_bowl_on_the_cookie_box": (.045, .037, .070, .35),
+    "pick_up_the_black_bowl_on_the_stove": (.045, .037, .070, .35),
+    "pick_up_the_black_bowl_in_the_top_drawer": (.040, .024, .065, .785),
+}
+
 
 class LiberoExpert:
     def __init__(self, wrapper, *, previous_action=None):
@@ -34,7 +42,17 @@ class LiberoExpert:
             "pick_up_the_black_bowl_on_the_stove",
             "pick_up_the_black_bowl_on_the_wooden_cabinet",
         ))
-        self.moka_lid_grasp = wrapper.task.startswith("KITCHEN_SCENE3_turn_on_the_stove")
+        self.bowl_approach = next(
+            (profile for task, profile in BOWL_APPROACH_PROFILES.items() if wrapper.task.startswith(task)),
+            (.046, .034, .085, 0.) if self.wide_rim_grasp else (.039, .028, .085, 0.),
+        )
+        self.bowl_grasp_retry = (.049, .032, .060, 0.) if wrapper.task.startswith(
+            "pick_up_the_black_bowl_on_the_wooden_cabinet"
+        ) else self.bowl_approach
+        self.two_moka_pots = wrapper.task.startswith("KITCHEN_SCENE8_put_both_moka_pots")
+        self.moka_lid_grasp = self.two_moka_pots or wrapper.task.startswith(
+            "KITCHEN_SCENE3_turn_on_the_stove"
+        )
         self.stage = "plan"
         self.failure = None
         self.grip = -1.
@@ -114,18 +132,20 @@ class LiberoExpert:
                             if abs(neighbor[2] - center[2]) < .06), default=np.inf)
 
             approaches = sorted((*approaches, (-1, -np.pi / 2), (1, np.pi / 2)), key=clearance, reverse=True)
-        for side, heading in approaches:
+        for attempt, (side, heading) in enumerate(approaches):
+            bowl_approach = self.bowl_grasp_retry if attempt % 2 else self.bowl_approach
             point = self.position(name)
             lid_grasp = self.moka_lid_grasp and "moka_pot" in name
             if "bowl" in name or "mug" in name or lid_grasp:
-                self.rotation = Rotation.from_rotvec(UP * heading).as_matrix() @ nominal
+                yaw = bowl_approach[3] if "bowl" in name else (.35 if lid_grasp else 0.)
+                self.rotation = Rotation.from_rotvec(UP * (heading + yaw)).as_matrix() @ nominal
                 fingers = self.rotation[:, 0].copy()
                 fingers[2] = 0.
             else:
                 fingers = np.array([0., 1., 0.])
             low, high = self._bounds(name)
             if "bowl" in name:
-                radius, height = (.046, .034) if self.wide_rim_grasp else (.039, .028)
+                radius, height, _, _ = bowl_approach
                 point += side * radius * fingers
                 point[2] += height
             elif name.startswith("ketchup_"):
@@ -134,7 +154,7 @@ class LiberoExpert:
                 self.rotation = nominal
             elif lid_grasp:
                 point[:2] = (low[:2] + high[:2]) * .5
-                point[2] = high[2] - .012
+                point[2] = low[2] + (high[2] - low[2]) * .80
             elif "mug" in name or "moka_pot" in name:
                 point[2] = low[2] + (high[2] - low[2]) * .76
                 point += side * (high[1] - low[1]) * .20 * fingers
@@ -142,7 +162,7 @@ class LiberoExpert:
                 point[2] = low[2] + (high[2] - low[2]) * (.60 if side else .78)
                 point[0] += side * .004
             self.grip = -1.
-            hover = point + UP * .085
+            hover = point + UP * (bowl_approach[2] if "bowl" in name else .085)
             if not self.direct_approach and self.tcp[2] < hover[2] - .025:
                 yield from self._move("clear_obstacles", np.r_[self.tcp[:2], hover[2]], 24)
             yield from self._move("approach", hover, 35 if self.direct_approach else 55)
@@ -170,6 +190,8 @@ class LiberoExpert:
         goal = self.position(target)
         if target in self.env.objects_dict:
             goal[2] = self._bounds(target)[1][2]
+        if self.two_moka_pots and "cook_region" in target:
+            goal[1] += -.030 if name.endswith("_1") else .030
         if "basket" in target:
             goal[0] += (-.026 if occupied == 0 else .042)
             goal[2] += .045
