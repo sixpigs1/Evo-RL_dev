@@ -65,6 +65,7 @@ lerobot-record \
 import json
 import logging
 import math
+import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -214,6 +215,8 @@ class RecordConfig:
     display_compressed_images: bool = False
     # Use vocal synthesis to read events.
     play_sounds: bool = True
+    use_terminal_keyboard: bool = False
+    episode_advance_key: str | None = None
     # Resume recording on an existing dataset.
     resume: bool = False
     # In policy mode, broadcast the same robot action to the teleop arm via `teleop.send_feedback`.
@@ -285,6 +288,16 @@ class RecordConfig:
                     "`intervention_toggle_key`, `episode_success_key`, and `episode_failure_key` must be distinct."
                 )
 
+        if self.episode_advance_key is not None:
+            key = self.episode_advance_key
+            if not self.use_terminal_keyboard or len(key) != 1 or not key.isascii() or not key.isalnum():
+                raise ValueError("episode_advance_key requires terminal keyboard controls and one ASCII letter or digit.")
+            reserved = [self.intervention_toggle_key]
+            if self.enable_episode_outcome_labeling:
+                reserved.extend((self.episode_success_key, self.episode_failure_key))
+            if key.lower() in {binding.lower() for binding in reserved}:
+                raise ValueError("episode_advance_key must be distinct from other control keys.")
+
         if self.default_episode_success is not None:
             self.default_episode_success = normalize_episode_success_label(self.default_episode_success)
 
@@ -330,6 +343,8 @@ def _ensure_human_inloop_compatible_features(
 
 @parser.wrap()
 def record(cfg: RecordConfig) -> LeRobotDataset:
+    if cfg.use_terminal_keyboard and not sys.stdin.isatty():
+        raise ValueError("use_terminal_keyboard requires an interactive terminal.")
     init_logging()
     if cfg.require_episode_success_label and not cfg.enable_episode_outcome_labeling:
         raise ValueError(
@@ -505,6 +520,8 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
             intervention_toggle_key=cfg.intervention_toggle_key,
             episode_success_key=cfg.episode_success_key if cfg.enable_episode_outcome_labeling else None,
             episode_failure_key=cfg.episode_failure_key if cfg.enable_episode_outcome_labeling else None,
+            use_terminal=cfg.use_terminal_keyboard,
+            episode_advance_key=cfg.episode_advance_key,
         )
 
         with VideoEncodingManager(dataset):
@@ -521,6 +538,9 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
                         "backend": "local" if cfg.policy else "remote",
                         "policy_id": collector_policy_id_policy,
                         "flash_attention_requested": cfg.policy.use_flash_attn if cfg.policy else None,
+                        "num_inference_timesteps": cfg.policy.num_inference_timesteps if cfg.policy else None,
+                        "inference_autocast_dtype": cfg.policy.inference_autocast_dtype if cfg.policy else None,
+                        "vlm_model_name": cfg.policy.vlm_model_name if cfg.policy else None,
                         "n_action_steps": cfg.policy.n_action_steps if cfg.policy else cfg.actions_per_chunk,
                         "action_smoothing_indices": (
                             cfg.policy.action_smoothing_indices if cfg.policy else None

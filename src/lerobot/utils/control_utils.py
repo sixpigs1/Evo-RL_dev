@@ -76,11 +76,14 @@ class TTYKeyboardListener:
         intervention_toggle_key: str,
         episode_success_key: str | None,
         episode_failure_key: str | None,
+        episode_advance_key: str | None = None,
     ):
         self.events = events
         self.intervention_toggle_key = intervention_toggle_key.lower()
         self.episode_success_key = episode_success_key.lower() if episode_success_key else None
         self.episode_failure_key = episode_failure_key.lower() if episode_failure_key else None
+        self.episode_advance_key = episode_advance_key.lower() if episode_advance_key else None
+        self._last_episode_advance_time = -float("inf")
         self._fd = sys.stdin.fileno()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
@@ -153,6 +156,13 @@ class TTYKeyboardListener:
         if normalized == "RIGHT":
             print("Right arrow key pressed. Exiting loop...")
             self.events["exit_early"] = True
+        elif normalized == self.episode_advance_key:
+            now = time.monotonic()
+            elapsed = now - self._last_episode_advance_time
+            self._last_episode_advance_time = now
+            if elapsed >= 0.5:
+                print(f"'{normalized}' pressed. Advancing episode or reset...")
+                self.events["exit_early"] = True
         elif normalized == "LEFT":
             print("Left arrow key pressed. Exiting loop and rerecord the last episode...")
             self.events["rerecord_episode"] = True
@@ -236,6 +246,9 @@ def init_keyboard_listener(
     intervention_toggle_key: str = "i",
     episode_success_key: str | None = None,
     episode_failure_key: str | None = None,
+    *,
+    use_terminal: bool = False,
+    episode_advance_key: str | None = None,
 ):
     """
     Initializes a non-blocking keyboard listener for real-time user interaction.
@@ -260,8 +273,11 @@ def init_keyboard_listener(
     events["toggle_intervention"] = False
     events["episode_outcome"] = None
 
+    if use_terminal and not sys.stdin.isatty():
+        raise ValueError("Terminal keyboard controls require an interactive TTY.")
+
     listener = None
-    if not is_headless():
+    if not use_terminal and not is_headless():
         # Only import pynput if not in a headless environment
         from pynput import keyboard
 
@@ -318,11 +334,10 @@ def init_keyboard_listener(
             intervention_toggle_key=intervention_toggle_key,
             episode_success_key=episode_success_key,
             episode_failure_key=episode_failure_key,
+            episode_advance_key=episode_advance_key,
         )
         listener.start()
-        logging.warning(
-            "Headless environment detected. Using terminal keyboard controls over the current TTY; on-screen camera display remains unavailable."
-        )
+        logging.info("Using terminal keyboard controls. Keep focus on this terminal.")
         return listener, events
 
     logging.warning(
