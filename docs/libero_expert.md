@@ -148,3 +148,27 @@ increased from 2/10 to 6/10. Spatial 2 and the bottom-drawer compound task
 Use `examples/libero/report_takeover.py` to inspect the task-by-task recovery
 results under `outputs/libero_validation/stage2` as they become available.
 The MuJoCo and recording regression run passed 73 tests.
+
+### Stage 2 automatic recovery results
+
+All 23 qualified tasks completed the deterministic fault sweep on their
+locked initial states. There were 650 attempted pairs and 644 generated faults.
+The simulator state at the branch matched exactly for every generated pair.
+
+| Fault | Attempts | Control success | Expert success |
+| --- | ---: | ---: | ---: |
+| Stall | 230 | 177 | 223 |
+| Drop | 210 | 0 | 157 |
+| Out-of-range object displacement | 210 | 0 | 152 |
+
+Six displacement attempts did not produce the required recoverable state.
+Among the 230 clean runs, 90 produced an automatic alarm. Automatic triggering
+therefore needs additional calibration for use across the full suite.
+
+The basket task passed all three fault classes, with 10/10 recovery each and
+zero clean alarms. The middle-drawer task recovered 10/10 stalls, compared with
+0/10 for the control. Its calibrated detector produced zero alarms in 10 clean
+runs. The table-center bowl and bottom-drawer compound tasks did not qualify
+for formal recovery testing. The 4090 review archive contains both representative
+paired videos, the per-task report, all paired result rows and the action traces
+for the 644 generated automatic cases.
