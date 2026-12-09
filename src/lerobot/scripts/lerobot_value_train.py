@@ -302,6 +302,7 @@ def value_train(
                     scheduler=lr_scheduler,
                     preprocessor=preprocessor,
                     postprocessor=postprocessor,
+                    include_training_state=cfg.save_training_state,
                 )
                 update_last_checkpoint(checkpoint_dir)
                 if wandb_logger:
