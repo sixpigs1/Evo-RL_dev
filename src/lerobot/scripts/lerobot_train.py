@@ -284,19 +284,25 @@ def train(
     # Create processors - only provide dataset_stats if not resuming from saved processors
     processor_kwargs = {}
     postprocessor_kwargs = {}
+    training_stats = dataset.meta.stats
+    relative_training = getattr(cfg.policy, "use_relative_actions", False)
+    if relative_training and not cfg.resume:
+        from lerobot.policies.pi05.processor_pi05 import relative_training_stats
+
+        training_stats = relative_training_stats(dataset, cfg.policy)
     if (cfg.policy.pretrained_path and not cfg.resume) or not cfg.policy.pretrained_path:
         # Only provide dataset_stats when not resuming from saved processor state
-        processor_kwargs["dataset_stats"] = dataset.meta.stats
+        processor_kwargs["dataset_stats"] = training_stats
 
     # For SARM, always provide dataset_meta for progress normalization
     if cfg.policy.type == "sarm":
         processor_kwargs["dataset_meta"] = dataset.meta
 
-    if cfg.policy.pretrained_path is not None:
+    if cfg.policy.pretrained_path is not None and not (relative_training and cfg.resume):
         processor_kwargs["preprocessor_overrides"] = {
             "device_processor": {"device": device.type},
             "normalizer_processor": {
-                "stats": dataset.meta.stats,
+                "stats": training_stats,
                 "features": {**policy.config.input_features, **policy.config.output_features},
                 "norm_map": policy.config.normalization_mapping,
             },
@@ -306,7 +312,7 @@ def train(
         }
         postprocessor_kwargs["postprocessor_overrides"] = {
             "unnormalizer_processor": {
-                "stats": dataset.meta.stats,
+                "stats": training_stats,
                 "features": policy.config.output_features,
                 "norm_map": policy.config.normalization_mapping,
             },
@@ -314,10 +320,17 @@ def train(
 
     preprocessor, postprocessor = make_pre_post_processors(
         policy_cfg=cfg.policy,
-        pretrained_path=cfg.policy.pretrained_path,
+        pretrained_path=None if relative_training and not cfg.resume else cfg.policy.pretrained_path,
         **processor_kwargs,
         **postprocessor_kwargs,
     )
+
+    if relative_training and not cfg.resume and cfg.rename_map:
+        from lerobot.processor.rename_processor import RenameObservationsProcessorStep
+
+        for step in preprocessor.steps:
+            if isinstance(step, RenameObservationsProcessorStep):
+                step.rename_map = dict(cfg.rename_map)
 
     if is_main_process:
         logging.info("Creating optimizer and scheduler")

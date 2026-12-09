@@ -88,7 +88,9 @@ class RelativeActionsProcessorStep(ProcessorStep):
 
     def _build_mask(self, action_dim: int) -> list[bool]:
         """根据 exclude_joints 生成 action 维度 mask，True 表示该维度转相对量。"""
-        if not self.exclude_joints or self.action_names is None:
+        if self.exclude_joints and (not self.action_names or len(self.action_names) != action_dim):
+            raise ValueError("Relative actions need ordered action_feature_names to exclude joints.")
+        if not self.exclude_joints:
             return [True] * action_dim
 
         exclude_tokens = [str(name).lower() for name in self.exclude_joints if name]
@@ -114,7 +116,9 @@ class RelativeActionsProcessorStep(ProcessorStep):
         state = observation.get(OBS_STATE) if observation else None
 
         # 后处理恢复绝对 action 时需要复用本次 observation.state。
-        if state is not None:
+        if self.enabled:
+            if state is None:
+                raise ValueError("Relative actions require observation.state.")
             self._last_state = state
 
         if not self.enabled:
@@ -131,6 +135,9 @@ class RelativeActionsProcessorStep(ProcessorStep):
             self._build_mask(action.shape[-1]),
         )
         return new_transition
+
+    def reset(self):
+        self._last_state = None
 
     def get_cached_state(self) -> torch.Tensor | None:
         """返回最近缓存的 observation.state，供 absolute_actions_processor 使用。"""

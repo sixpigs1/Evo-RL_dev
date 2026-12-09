@@ -62,6 +62,7 @@ from lerobot.utils.constants import (
 def _reconnect_relative_absolute_steps(
     preprocessor: PolicyProcessorPipeline,
     postprocessor: PolicyProcessorPipeline,
+    expected_relative: bool = False,
 ) -> None:
     """反序列化 processor 后，恢复相对/绝对 action 处理器的运行时引用。"""
     from lerobot.processor.relative_action_processor import (
@@ -73,12 +74,16 @@ def _reconnect_relative_absolute_steps(
         (step for step in preprocessor.steps if isinstance(step, RelativeActionsProcessorStep)),
         None,
     )
-    if relative_step is None:
-        return
-
-    for step in postprocessor.steps:
-        if isinstance(step, AbsoluteActionsProcessorStep):
-            step.relative_step = relative_step
+    absolute_step = next(
+        (step for step in postprocessor.steps if isinstance(step, AbsoluteActionsProcessorStep)),
+        None,
+    )
+    if bool(relative_step and relative_step.enabled) != expected_relative or bool(
+        absolute_step and absolute_step.enabled
+    ) != expected_relative:
+        raise ValueError("Checkpoint action space and saved relative/absolute processors disagree.")
+    if absolute_step is not None:
+        absolute_step.relative_step = relative_step
 
 
 def get_policy_class(name: str) -> type[PreTrainedPolicy]:
@@ -317,7 +322,7 @@ def make_pre_post_processors(
         )
 
         # relative/absolute 是一对处理器，加载模型配置后需要恢复运行时引用。
-        _reconnect_relative_absolute_steps(preprocessor, postprocessor)
+        _reconnect_relative_absolute_steps(preprocessor, postprocessor, getattr(policy_cfg, "use_relative_actions", False))
         return preprocessor, postprocessor
 
     # Create a new processor based on policy type

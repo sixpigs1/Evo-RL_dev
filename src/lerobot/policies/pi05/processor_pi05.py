@@ -99,6 +99,38 @@ class Pi05PrepareStateTokenizerProcessorStep(ProcessorStep):
         return features
 
 
+def relative_training_stats(dataset, config):
+    """Measure action offsets from each chunk's anchor state, within each episode."""
+    import numpy as np
+
+    from lerobot.datasets.compute_stats import RunningQuantileStats
+
+    features = dataset.meta.features
+    names = features["action"]["names"]
+    if not names or names != features["observation.state"]["names"]:
+        raise ValueError("Relative actions require aligned action and state joint names.")
+    if config.action_feature_names is not None and config.action_feature_names != names:
+        raise ValueError("Configured action names disagree with dataset order.")
+    config.action_feature_names = list(names)
+    step = RelativeActionsProcessorStep(True, config.relative_exclude_joints, list(names))
+    mask = np.asarray(step._build_mask(len(names)))
+    table = dataset.hf_dataset.select_columns(["episode_index", "action", "observation.state"]).with_format("numpy")
+    episodes = np.asarray(table["episode_index"])
+    edges = np.r_[0, np.flatnonzero(np.diff(episodes)) + 1, len(episodes)]
+    stats = RunningQuantileStats()
+    offsets = np.asarray(config.action_delta_indices)
+    for start, end in zip(edges[:-1], edges[1:], strict=True):
+        rows = table[int(start):int(end)]
+        actions = np.asarray(rows["action"], dtype=np.float64)
+        states = np.asarray(rows["observation.state"], dtype=np.float64)
+        for first in range(0, len(actions), 256):
+            anchors = np.arange(first, min(first + 256, len(actions)))
+            indices = anchors[:, None] + offsets
+            chunk = actions[np.minimum(indices, len(actions) - 1)] - states[anchors, None] * mask
+            stats.update(chunk[indices < len(actions)] if config.mask_action_padding_loss else chunk)
+    return {**dataset.meta.stats, "action": stats.get_statistics()}
+
+
 def make_pi05_pre_post_processors(
     config: PI05Config,
     dataset_stats: dict[str, dict[str, torch.Tensor]] | None = None,
