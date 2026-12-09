@@ -65,7 +65,12 @@ def test_hil_discards_inflight_chunk_and_records_sent_actions(remote_backend):
     dataset = SimpleNamespace(fps=100, features=features, add_frame=add_frame, episode_buffer={"size": 0})
     robot = SimpleNamespace(get_observation=observe, send_action=send, robot_type="bi_so_follower")
     teleop = MagicMock(spec=Teleoperator)
-    teleop.get_action.return_value = {"joint.pos": 12.0}
+    def read_leader():
+        if teleop.get_action.call_count == 1:
+            raise ConnectionError("bad packet")
+        return {"joint.pos": 12.0}
+
+    teleop.get_action.side_effect = read_leader
     engine._predict = predict
 
     try:
@@ -81,7 +86,9 @@ def test_hil_discards_inflight_chunk_and_records_sent_actions(remote_backend):
     assert prediction_inputs[0][0] < 4
     assert prediction_inputs[1][0] >= 10 and all(reset for _, reset in prediction_inputs)
     assert set(requested) == {5.0, 12.0}
-    assert any(row["transition"] == "takeover" and row["status"] == "human" for row in trace)
+    assert any(row["transition"] == "takeover" for row in trace)
+    failed = [row for row in trace if row["status"] == "teleop_read_error"]
+    assert len(failed) == 1 and "frame_index" not in failed[0] and "sent_target" not in failed[0]
     assert any(row["transition"] == "release" and row["status"] == "waiting_for_policy" for row in trace)
     assert any(event.get("invalidated") for row in trace for event in row.get("chunk_events", []))
 

@@ -255,6 +255,7 @@ def record_loop(
     start_episode_t = time.perf_counter()
     next_tick = 0
     policy_started = False
+    teleop_read_failed_at = None
     while timestamp < control_time_s:
         start_loop_t = time.perf_counter()
 
@@ -267,6 +268,7 @@ def record_loop(
         invalidated_request = None
         if events.get("toggle_intervention", False):
             events["toggle_intervention"] = False
+            teleop_read_failed_at = None
             if intervention_enabled:
                 transition_started = time.perf_counter()
                 if intervention_state == INTERVENTION_STATE_POLICY or (
@@ -379,7 +381,26 @@ def record_loop(
         ):
             if async_engine is not None:
                 teleop_start = time.perf_counter()
-                act = teleop.get_action()
+                try:
+                    act = teleop.get_action()
+                except ConnectionError as error:
+                    now = time.perf_counter()
+                    if teleop_read_failed_at is None:
+                        teleop_read_failed_at = teleop_start
+                        logging.warning("Leader read failed; holding the last target while retrying: %s", error)
+                    trace.update(
+                        status="teleop_read_error",
+                        teleop_read_ms=(now - teleop_start) * 1000,
+                        error=str(error),
+                    )
+                    if now - teleop_read_failed_at >= communication_retry_timeout_s:
+                        raise
+                    precise_sleep(max(0, start_episode_t + next_tick / fps - now))
+                    timestamp = time.perf_counter() - start_episode_t
+                    continue
+                if teleop_read_failed_at is not None:
+                    logging.info("Leader read recovered; resuming with a fresh action.")
+                    teleop_read_failed_at = None
                 trace["teleop_read_ms"] = (time.perf_counter() - teleop_start) * 1000
             else:
                 act = run_with_connection_retry("teleop.get_action", teleop.get_action)
