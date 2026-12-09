@@ -26,6 +26,7 @@ from lerobot.envs.configs import (
     HubEnvConfig,
     IsaaclabArenaEnv,
     LiberoEnv,
+    LiberoPlusEnv,
     MujocoEnvConfig,
     PushtEnv,
 )
@@ -45,6 +46,8 @@ def make_env_config(env_type: str, **kwargs) -> EnvConfig:
         return PushtEnv(**kwargs)
     elif env_type == "libero":
         return LiberoEnv(**kwargs)
+    elif env_type == "libero_plus":
+        return LiberoPlusEnv(**kwargs)
     else:
         raise ValueError(f"Policy type '{env_type}' is not available.")
 
