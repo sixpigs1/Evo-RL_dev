@@ -20,6 +20,9 @@ class TracedExpert(LiberoExpert):
     def _move(self, stage, goal, steps=35, tolerance=.009):
         yield from self._trace_stage(super()._move(stage, goal, steps, tolerance), stage, goal, tolerance)
 
+    def _rim_move(self, stage, goal, steps, tolerance):
+        yield from self._trace_stage(super()._rim_move(stage, goal, steps, tolerance), stage, goal, tolerance)
+
     def _hold(self, stage, grip, steps):
         yield from self._trace_stage(super()._hold(stage, grip, steps), stage, self.tcp, None)
 

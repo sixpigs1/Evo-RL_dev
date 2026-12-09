@@ -10,7 +10,7 @@ UP = np.array([0., 0., 1.])
 BOWL_APPROACH_PROFILES = {
     "pick_up_the_black_bowl_next_to_the_ramekin": (.045, .037, .070, .60),
     "pick_up_the_black_bowl_on_the_cookie_box": (.045, .037, .070, .35),
-    "pick_up_the_black_bowl_next_to_the_cookie_box": (.056, .038, .058, .55),
+    "pick_up_the_black_bowl_next_to_the_cookie_box": (.053, .038, .062, .46),
     "pick_up_the_black_bowl_on_the_wooden_cabinet": (.049, .032, .060, 0.),
     "pick_up_the_black_bowl_on_the_stove": (.045, .037, .070, .35),
     "pick_up_the_black_bowl_in_the_top_drawer": (.040, .024, .065, .785),
@@ -57,6 +57,7 @@ class LiberoExpert:
         on_cabinet = wrapper.task.startswith("pick_up_the_black_bowl_on_the_wooden_cabinet")
         in_top_drawer = wrapper.task.startswith("pick_up_the_black_bowl_in_the_top_drawer")
         self.track_bowl_placement = on_cabinet or in_top_drawer
+        self.top_drawer_rim = in_top_drawer
         self.bowl_grasp_retry = self.bowl_approach
         self.short_rim_lift = on_cabinet or wrapper.task.startswith("pick_up_the_black_bowl_next_to_the_ramekin")
         self.two_moka_pots = wrapper.task.startswith("KITCHEN_SCENE8_put_both_moka_pots")
@@ -102,6 +103,23 @@ class LiberoExpert:
                 return
             yield self._action(goal)
 
+    def _rim_move(self, stage, goal, steps, tolerance):
+        self.stage = stage
+        best = np.inf
+        idle = 0
+        for _ in range(steps):
+            error = np.linalg.norm(self.tcp - goal)
+            if error < tolerance and np.linalg.norm(self.previous) < .2:
+                return
+            if error < best - .002:
+                best = error
+                idle = 0
+            else:
+                idle += 1
+                if idle >= 7 and error > .018:
+                    return
+            yield self._action(goal)
+
     def _hold(self, stage, grip, steps):
         self.stage = stage
         self.grip = grip
@@ -122,6 +140,8 @@ class LiberoExpert:
         return (centers - half).min(axis=0), (centers + half).max(axis=0)
 
     def _grasp(self, name):
+        guarded_rim = self.top_drawer_rim and "bowl" in name
+        move_to_grasp = self._rim_move if guarded_rim else self._move
         rim_grasp = self.cup_rim_grasps and "mug" in name
         second_pot = self.two_moka_pots and name.endswith("_2")
         use_reset_wrist = self.two_small_boxes or rim_grasp or second_pot
@@ -203,17 +223,22 @@ class LiberoExpert:
             if (not self.direct_approach or box_grasp) and self.tcp[2] < hover[2] - .025:
                 yield from self._move("clear_obstacles", np.r_[self.tcp[:2], hover[2]], 24)
             approach_steps = 32 if self.bowl_by_cookie_box else (35 if self.direct_approach else 55)
-            yield from self._move("approach", hover, approach_steps)
+            yield from move_to_grasp("approach", hover, approach_steps, .009)
             if self.constrained_bowl and np.linalg.norm(self.tcp[:2] - hover[:2]) > .037:
                 yield from self._move("retreat_blocked_approach", self.tcp + UP * .045, 14)
                 continue
             if self.bowl_by_cookie_box:
+                yield from self._hold("pre_shape_rim_grasp", 1., 3)
+                self.grip = 0.
                 yield from self._move("descend", point, 21, .008)
                 if np.linalg.norm(self.tcp - point) > .028:
                     yield from self._move("retreat_blocked_descent", self.tcp + UP * .05, 13)
                     continue
             else:
-                yield from self._move("descend", point, 30 if self.direct_approach else 25, .005)
+                yield from move_to_grasp("descend", point, 30 if self.direct_approach else 25, .005)
+            if guarded_rim and np.linalg.norm(self.tcp - point) > .028:
+                yield from self._move("withdraw_after_contact", self.tcp + UP * .055, 16)
+                continue
             yield from self._hold("grasp", 1., 10)
             if self._held(name):
                 lift = .055 if self.short_rim_lift and "bowl" in name else .095
@@ -226,6 +251,9 @@ class LiberoExpert:
         self.rotation = nominal
 
     def _place(self, name, target, occupied):
+        if target == "microwave_1_heating_region" and not self.recovery:
+            yield from self._place_mug_by_handle(name, target)
+            return
         if self.recovery and self._held(name):
             self.grip = 1.
         else:
@@ -277,6 +305,51 @@ class LiberoExpert:
         yield from self._hold("release", -1., 10 if self.two_moka_pots else 9)
         retreat_height, retreat_steps = (.14, 26) if self.two_small_boxes else (.085, 22)
         yield from self._move("retreat", self.tcp + UP * retreat_height, retreat_steps)
+
+    def _place_mug_by_handle(self, name, target):
+        mug = self.env.objects_dict[name]
+        body = self.model.body(mug.root_body).id
+        frame = self.data.xmat[body].reshape(3, 3)
+        outward = frame[:, 0].copy()
+        outward[2] = 0.
+        outward /= np.linalg.norm(outward)
+        normal = -outward
+        jaw = np.cross(UP, normal)
+        grasp_rotation = np.column_stack((jaw, np.cross(normal, jaw), normal))
+        self.rotation = Rotation.from_rotvec(jaw * np.deg2rad(60)).as_matrix() @ grasp_rotation
+        # The handle collision box of the white-and-yellow mug is on local +X.
+        grasp = self.data.xpos[body] + frame @ np.array([.06406, 0., .05598]) + .010 * UP + .004 * outward
+        pregrasp = grasp + .10 * outward
+        self.grip = -1.
+        yield from self._move("hover_mug_handle", pregrasp + .075 * UP, 38)
+        yield from self._move("lower_to_mug_handle", pregrasp, 25)
+        yield from self._move("reach_mug_handle", grasp, 30)
+        yield from self._hold("grip_mug_handle", 1., 13)
+        if not self._held(name):
+            return
+        yield from self._move("lift_mug_handle", self.tcp + .11 * UP, 25)
+
+        site = self.model.site(target).id
+        oven_frame = self.data.site_xmat[site].reshape(3, 3)
+        front, sideways = -oven_frame[:, 1], oven_frame[:, 0]
+        azimuth = np.arctan2(front[1], front[0]) - np.arctan2(outward[1], outward[0])
+        self.rotation = Rotation.from_rotvec(UP * azimuth).as_matrix() @ self.rotation
+        self.rotation = Rotation.from_rotvec(sideways * np.deg2rad(60)).as_matrix() @ self.rotation
+        center = self.position(target) - .040 * sideways - .025 * front
+        hover = center + .175 * front
+        hover[2] = max(self.tcp[2], center[2] + .12)
+        yield from self._move("carry_handle_to_microwave", hover, 54)
+        if not self._held(name):
+            return
+        offset = self.tcp - self.position(name)
+        center[2] += self.position(name)[2] - self._bounds(name)[0][2] - .064
+        goal = center + offset
+        yield from self._move("lower_handle_outside", goal + .14 * front, 34)
+        yield from self._move("insert_handle_held_mug", goal, 48)
+        yield from self._hold("release_handle_held_mug", -1., 11)
+        yield from self._move("withdraw_from_mug_handle", self.tcp + .13 * front, 30)
+        self.rotation = self.reset_wrist_rotation.copy()
+        yield from self._move("clear_microwave_front", self.tcp + .085 * UP, 16)
 
     def _insert_mug(self, name, target):
         # The cavity is accessible from its front. Lowering directly above the

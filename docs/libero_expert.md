@@ -343,3 +343,41 @@ The canonical matrix under `outputs/libero_validation/stage6/final`
 combines the complete suite with targeted restarts for changed profiles.
 It contains all 400 original locked cases. The 73 MuJoCo and recording
 regressions passed. Takeover remains operator-requested.
+
+## Stage 7 blocked rim approaches and mug-handle insertion
+
+The bowl inside the upper drawer now exits a stalled pre-grasp waypoint
+instead of completing the full motion budget at an unreachable target.
+Near the cookie box, partially closing the gripper above the bowl reduces
+its footprint during descent. The alternate wrist and rim points, geometric
+clearance ranking, and moving the cookie box were also tested on development
+states.
+
+The nominal microwave expert now pinches the mug handle, tilts from the
+handle-held pose, and inserts the cup through the front. The live contact
+trace showed the earlier finger contacting the cup wall even after the jaws
+opened, so retracting pulled the mug outside. The handle grasp avoids putting
+the fingertips inside the bowl of the cup. Operator takeover keeps the
+existing current-state path.
+
+For opening the upper drawer and putting the bowl inside, a preliminary
+push moved the neighboring plate roughly 4–5 cm in two development traces.
+The fingers still contacted the plate on the next descent. Longer pushes,
+parking the bowl, and approaching its far rim did not yield a qualifying
+policy. The result files and contact traces are under
+`outputs/libero_validation/stage7`.
+
+### Stage 7 locked verification
+
+| Suite | Successes out of 10 by task ID 0–9 |
+| --- | --- |
+| libero_spatial | 10 · 8 · 9 · 10 · 8 · 10 · 6 · 10 · 10 · 8 |
+| libero_object | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_goal | 10 · 10 · 10 · 0 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_10 | 10 · 8 · 10 · 8 · 10 · 10 · 10 · 10 · 10 · 7 |
+
+The 400 locked cases yielded 372 successes and 37 qualifying tasks. The
+canonical matrix under `outputs/libero_validation/stage7/final` incorporates
+targeted reruns for the final cookie-box and microwave variants. The extra
+door-closing margin did not improve results and was discarded. The MuJoCo
+and recording regression run passed 73 tests.
