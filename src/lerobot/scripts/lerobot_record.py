@@ -62,10 +62,14 @@ lerobot-record \
 ```
 """
 
+import json
 import logging
+import math
+import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from pprint import pformat
+from uuid import uuid4
 
 from lerobot.cameras import (  # noqa: F401
     CameraConfig,  # noqa: F401
@@ -80,6 +84,9 @@ from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.datasets.pipeline_features import aggregate_pipeline_dataset_features, create_initial_features
 from lerobot.datasets.utils import combine_feature_dicts
 from lerobot.datasets.video_utils import VideoEncodingManager
+from lerobot.policies.action_chunk_buffer import AsyncInferenceConfig
+from lerobot.policies.evo1.async_inference import AsyncEvo1Inference
+from lerobot.policies.evo1.configuration_evo1 import Evo1Config
 from lerobot.policies.factory import make_policy, make_pre_post_processors
 from lerobot.processor import make_default_processors
 from lerobot.processor.rename_processor import rename_stats
@@ -235,6 +242,9 @@ class RecordConfig:
     collector_policy_id_human: str = "human"
     # ACP inference controls for policy-driven recording.
     acp_inference: ACPInferenceConfig = field(default_factory=ACPInferenceConfig)
+    async_policy_inference: bool = False
+    async_max_relative_target: float = 5.0
+    async_inference: AsyncInferenceConfig = field(default_factory=AsyncInferenceConfig)
     # Retry timeout for transient communication errors (seconds). Set to 0 to fail immediately.
     communication_retry_timeout_s: float = 2.0
     # Sleep interval between communication retries (seconds).
@@ -325,6 +335,24 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
         raise ValueError(
             "`require_episode_success_label=true` requires `enable_episode_outcome_labeling=true`."
         )
+    remote_factory = getattr(cfg, "_build_policy_runtime", None)
+    if cfg.async_policy_inference and (
+        not isinstance(cfg.policy, Evo1Config)
+        or not cfg.intervention_state_machine_enabled
+        or cfg.acp_inference.enable
+        or cfg.robot.type != "bi_so_follower"
+        or (cfg.teleop is not None and cfg.teleop.type != "bi_so_leader")
+    ):
+        raise ValueError("Local async recording requires Evo-1, bi_so_follower and ACP disabled.")
+    if cfg.async_policy_inference or remote_factory is not None:
+        limit = cfg.async_max_relative_target
+        if not math.isfinite(limit) or limit <= 0:
+            raise ValueError("async_max_relative_target must be positive and finite.")
+        for side in ("left", "right"):
+            arm = getattr(cfg.robot, f"{side}_arm_config")
+            if cfg.teleop is not None and arm.use_degrees != getattr(cfg.teleop, f"{side}_arm_config").use_degrees:
+                raise ValueError(f"{side} leader and follower must use the same joint units.")
+            arm.max_relative_target = limit
     logging.info(pformat(asdict(cfg)))
     if cfg.display_data:
         init_rerun(session_name="recording", ip=cfg.display_ip, port=cfg.display_port)
@@ -367,6 +395,24 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
     dataset = None
     listener = None
     policy_sync_executor = None
+    async_engine = None
+    attempt = None
+    trace_dir = None
+
+    def finish_attempt(status, outcome=None):
+        nonlocal attempt
+        if attempt is None:
+            return
+        attempt.update(status=status, outcome=outcome)
+        path = trace_dir / f"episode-{attempt['episode_index']:06d}-{attempt['attempt_id']}.jsonl"
+        with path.open("x") as stream:
+            ticks = attempt["ticks"]
+            header = {key: value for key, value in attempt.items() if key != "ticks"}
+            stream.write(json.dumps({"kind": "attempt", **header}, allow_nan=False) + "\n")
+            for tick in ticks:
+                stream.write(json.dumps({"kind": "tick", **tick}, allow_nan=False) + "\n")
+        logging.info("Async HIL telemetry saved to %s", path)
+        attempt = None
 
     try:
         if cfg.resume:
@@ -385,7 +431,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
             sanity_check_dataset_robot_compatibility(dataset, robot, cfg.dataset.fps, dataset_features)
         else:
             # Create empty dataset or load existing saved episodes
-            sanity_check_dataset_name(cfg.dataset.repo_id, cfg.policy)
+            sanity_check_dataset_name(cfg.dataset.repo_id, cfg.policy if remote_factory is None else remote_factory)
             dataset = LeRobotDataset.create(
                 cfg.dataset.repo_id,
                 cfg.dataset.fps,
@@ -423,6 +469,18 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
         )
         collector_policy_id_human = cfg.collector_policy_id_human
 
+        if cfg.async_policy_inference:
+            async_engine = AsyncEvo1Inference(
+                policy, preprocessor, postprocessor, cfg.async_inference,
+                task=cfg.dataset.single_task, robot_type=robot.robot_type,
+                action_dim=len(dataset.features[ACTION]["names"]),
+            )
+        elif remote_factory is not None:
+            async_engine = remote_factory(robot, len(dataset.features[ACTION]["names"]))
+        if async_engine is not None:
+            trace_dir = dataset.root / "diagnostics" / "async_hil"
+            trace_dir.mkdir(parents=True, exist_ok=True)
+
         robot.connect()
         if teleop is not None:
             teleop.connect()
@@ -431,8 +489,8 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
             on_record_connected(robot, teleop)
 
         if cfg.policy_sync_to_teleop:
-            if cfg.policy is None:
-                raise ValueError("`policy_sync_to_teleop=true` requires `policy` to be set.")
+            if cfg.policy is None and async_engine is None:
+                raise ValueError("`policy_sync_to_teleop=true` requires a policy backend.")
             if teleop is None or isinstance(teleop, list):
                 raise ValueError(
                     "`policy_sync_to_teleop=true` requires exactly one teleoperator with send_feedback support."
@@ -440,7 +498,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
             policy_sync_executor = PolicySyncDualArmExecutor(
                 robot=robot,
                 teleop=teleop,
-                parallel_dispatch=cfg.policy_sync_parallel,
+                parallel_dispatch=cfg.policy_sync_parallel and async_engine is None,
             )
 
         listener, events = init_keyboard_listener(
@@ -454,6 +512,23 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
             while recorded_episodes < cfg.dataset.num_episodes and not events["stop_recording"]:
                 events["episode_outcome"] = None
                 log_say(f"Recording episode {dataset.num_episodes}", cfg.play_sounds)
+                if async_engine is not None:
+                    attempt = {
+                        "schema_version": 1, "attempt_id": uuid4().hex,
+                        "episode_index": dataset.num_episodes, "started_unix_s": time.time(),
+                        "fps": cfg.dataset.fps, "dataset_repo_id": dataset.repo_id,
+                        "policy_path": str(cfg.policy.pretrained_path) if cfg.policy else cfg.pretrained_name_or_path,
+                        "backend": "local" if cfg.policy else "remote",
+                        "policy_id": collector_policy_id_policy,
+                        "flash_attention_requested": cfg.policy.use_flash_attn if cfg.policy else None,
+                        "n_action_steps": cfg.policy.n_action_steps if cfg.policy else cfg.actions_per_chunk,
+                        "async_inference": asdict(cfg.async_inference),
+                        "max_relative_target": {
+                            side: getattr(cfg.robot, f"{side}_arm_config").max_relative_target
+                            for side in ("left", "right")
+                        },
+                        "ticks": [],
+                    }
                 record_loop(
                     robot=robot,
                     events=events,
@@ -477,7 +552,18 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
                     acp_inference=cfg.acp_inference,
                     communication_retry_timeout_s=cfg.communication_retry_timeout_s,
                     communication_retry_interval_s=cfg.communication_retry_interval_s,
+                    async_engine=async_engine,
+                    async_trace=attempt["ticks"] if attempt is not None else None,
                 )
+                if async_engine is not None:
+                    async_engine.invalidate()
+
+                if not dataset.episode_buffer or not dataset.episode_buffer["size"]:
+                    finish_attempt("empty")
+                    dataset.clear_episode_buffer()
+                    events["rerecord_episode"] = False
+                    logging.warning("Skipping episode with no recorded frames.")
+                    continue
 
                 episode_success = None
                 if cfg.enable_episode_outcome_labeling:
@@ -494,7 +580,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
                         )
 
                 on_episode_outcome = getattr(cfg, "_on_record_episode_outcome", None)
-                if callable(on_episode_outcome):
+                if callable(on_episode_outcome) and not (attempt and events["stop_recording"]):
                     on_episode_outcome(robot, teleop, episode_success)
 
                 # Execute a few seconds without recording to give time to manually reset the environment
@@ -534,34 +620,46 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
                     events["exit_early"] = False
                     events["episode_outcome"] = None
                     dataset.clear_episode_buffer()
+                    finish_attempt("discarded", episode_success)
                     continue
 
                 extra_episode_metadata = (
                     {"episode_success": episode_success} if cfg.enable_episode_outcome_labeling else None
                 )
                 dataset.save_episode(extra_episode_metadata=extra_episode_metadata)
+                finish_attempt("saved", episode_success)
                 recorded_episodes += 1
     finally:
+        if async_engine is not None:
+            async_engine.close(wait=False)
+        if listener and hasattr(listener, "stop"):
+            try:
+                listener.stop()
+            except Exception:
+                logging.exception("Keyboard listener could not be stopped cleanly.")
+
         log_say("Stop recording", cfg.play_sounds, blocking=True)
 
-        if dataset:
-            dataset.finalize()
-            logging.info(
-                "To inspect the recorded dataset, run:\n"
-                "  lerobot-dataset-report --dataset %s",
-                dataset.repo_id,
-            )
-
-        if policy_sync_executor is not None:
-            policy_sync_executor.shutdown()
-
-        if robot.is_connected:
-            robot.disconnect()
-        if teleop and teleop.is_connected:
-            teleop.disconnect()
-
-        if listener and hasattr(listener, "stop"):
-            listener.stop()
+        try:
+            if policy_sync_executor is not None:
+                policy_sync_executor.shutdown()
+            try:
+                if robot.is_connected:
+                    robot.disconnect()
+            finally:
+                if teleop and teleop.is_connected:
+                    teleop.disconnect()
+        finally:
+            try:
+                finish_attempt("incomplete")
+            finally:
+                if dataset:
+                    dataset.finalize()
+                    logging.info(
+                        "To inspect the recorded dataset, run:\n"
+                        "  lerobot-dataset-report --dataset %s",
+                        dataset.repo_id,
+                    )
 
         if cfg.dataset.push_to_hub:
             if dataset is not None:

@@ -38,7 +38,9 @@ import draccus
 import grpc
 import torch
 
+from lerobot.configs.policies import PreTrainedConfig
 from lerobot.policies.factory import get_policy_class, make_pre_post_processors
+from lerobot.policies.utils import prepare_observation_for_inference
 from lerobot.processor import (
     PolicyAction,
     PolicyProcessorPipeline,
@@ -58,6 +60,7 @@ from .helpers import (
     TimedAction,
     TimedObservation,
     get_logger,
+    make_lerobot_observation,
     observations_similar,
     raw_observation_to_observation,
 )
@@ -87,6 +90,8 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         self.lerobot_features = None
         self.actions_per_chunk = None
         self.policy = None
+        self._loaded_policy_key = None
+        self._policy_lock = threading.Lock()
         self.preprocessor: PolicyProcessorPipeline[dict[str, Any], dict[str, Any]] | None = None
         self.postprocessor: PolicyProcessorPipeline[PolicyAction, PolicyAction] | None = None
 
@@ -110,8 +115,13 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
     def Ready(self, request, context):  # noqa: N802
         client_id = context.peer()
         self.logger.info(f"Client {client_id} connected and ready")
-        self._reset_server()
-        self.shutdown_event.clear()
+        with self._policy_lock:
+            self._reset_server()
+            self.last_processed_obs = None
+            for component in (self.policy, self.preprocessor, self.postprocessor):
+                if component is not None:
+                    component.reset()
+            self.shutdown_event.clear()
 
         return services_pb2.Empty()
 
@@ -143,34 +153,67 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             f"Device: {policy_specs.device}"
         )
 
-        self.device = policy_specs.device
-        self.policy_type = policy_specs.policy_type  # act, pi0, etc.
-        self.lerobot_features = policy_specs.lerobot_features
-        self.actions_per_chunk = policy_specs.actions_per_chunk
-
-        policy_class = get_policy_class(self.policy_type)
-
-        start = time.perf_counter()
-        self.policy = policy_class.from_pretrained(policy_specs.pretrained_name_or_path)
-        self.policy.to(self.device)
-
-        # Load preprocessor and postprocessor, overriding device to match requested device
-        device_override = {"device": self.device}
-        self.preprocessor, self.postprocessor = make_pre_post_processors(
-            self.policy.config,
-            pretrained_path=policy_specs.pretrained_name_or_path,
-            preprocessor_overrides={
-                "device_processor": device_override,
-                "rename_observations_processor": {"rename_map": policy_specs.rename_map},
-            },
-            postprocessor_overrides={"device_processor": device_override},
+        key = (
+            policy_specs.policy_type, policy_specs.pretrained_name_or_path, policy_specs.device,
+            tuple(sorted(policy_specs.rename_map.items())),
         )
+        with self._policy_lock:
+            self.device = policy_specs.device
+            self.policy_type = policy_specs.policy_type
+            self.lerobot_features = policy_specs.lerobot_features
+            self.actions_per_chunk = policy_specs.actions_per_chunk
+            if self.actions_per_chunk <= 0:
+                raise ValueError("actions_per_chunk must be positive.")
+            if key == self._loaded_policy_key:
+                self._validate_action_horizon()
+                self.logger.info("Reusing loaded policy after reconnect")
+                return services_pb2.Empty()
+            self._loaded_policy_key = None
+            self.policy = self.preprocessor = self.postprocessor = None
+            policy_class = get_policy_class(self.policy_type)
+
+            start = time.perf_counter()
+            kwargs = {}
+            if self.policy_type == "evo1":
+                overrides = [
+                    f"--device={self.device}",
+                    f"--use_flash_attn={str(self.config.evo1_use_flash_attn).lower()}",
+                ]
+                if self.config.evo1_vlm_model_name is not None:
+                    overrides.append(f"--vlm_model_name={self.config.evo1_vlm_model_name}")
+                kwargs["config"] = PreTrainedConfig.from_pretrained(
+                    policy_specs.pretrained_name_or_path, cli_overrides=overrides
+                )
+                kwargs["strict"] = True
+            self.policy = policy_class.from_pretrained(policy_specs.pretrained_name_or_path, **kwargs)
+            self.policy.to(self.device)
+
+            # Load preprocessor and postprocessor, overriding device to match requested device
+            device_override = {"device": self.device}
+            self.preprocessor, self.postprocessor = make_pre_post_processors(
+                self.policy.config,
+                pretrained_path=policy_specs.pretrained_name_or_path,
+                preprocessor_overrides={
+                    "device_processor": device_override,
+                    "rename_observations_processor": {"rename_map": policy_specs.rename_map},
+                },
+                postprocessor_overrides=(
+                    {} if self.policy_type == "evo1" else {"device_processor": device_override}
+                ),
+            )
+
+            self._validate_action_horizon()
+            self._loaded_policy_key = key
 
         end = time.perf_counter()
 
         self.logger.info(f"Time taken to put policy on {self.device}: {end - start:.4f} seconds")
 
         return services_pb2.Empty()
+
+    def _validate_action_horizon(self):
+        if self.policy_type == "evo1" and self.actions_per_chunk > self.policy.config.chunk_size:
+            raise ValueError("actions_per_chunk exceeds the Evo-1 checkpoint chunk size.")
 
     def SendObservations(self, request_iterator, context):  # noqa: N802
         """Receive observations from the robot client"""
@@ -222,16 +265,19 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         # Generate action based on the most recent observation and its timestep
         try:
             getactions_starts = time.perf_counter()
-            obs = self.observation_queue.get(timeout=self.config.obs_queue_timeout)
+            session_queue = self.observation_queue
+            obs = session_queue.get(timeout=self.config.obs_queue_timeout)
             self.logger.info(
                 f"Running inference for observation #{obs.get_timestep()} (must_go: {obs.must_go})"
             )
 
-            with self._predicted_timesteps_lock:
-                self._predicted_timesteps.add(obs.get_timestep())
-
-            start_time = time.perf_counter()
-            action_chunk = self._predict_action_chunk(obs)
+            with self._policy_lock:
+                if session_queue is not self.observation_queue:
+                    return services_pb2.Actions()
+                with self._predicted_timesteps_lock:
+                    self._predicted_timesteps.add(obs.get_timestep())
+                start_time = time.perf_counter()
+                action_chunk = self._predict_action_chunk(obs)
             inference_time = time.perf_counter() - start_time
 
             start_time = time.perf_counter()
@@ -341,11 +387,14 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         """
         """1. Prepare observation"""
         start_prepare = time.perf_counter()
-        observation: Observation = raw_observation_to_observation(
-            observation_t.get_observation(),
-            self.lerobot_features,
-            self.policy_image_features,
-        )
+        raw = observation_t.get_observation()
+        if self.policy_type == "evo1":
+            observation = prepare_observation_for_inference(
+                make_lerobot_observation(raw, self.lerobot_features),
+                torch.device(self.device), raw.get("task"),
+            )
+        else:
+            observation = raw_observation_to_observation(raw, self.lerobot_features, self.policy_image_features)
         prepare_time = time.perf_counter() - start_prepare
 
         """2. Apply preprocessor"""
