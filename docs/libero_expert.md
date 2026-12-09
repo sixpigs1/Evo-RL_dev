@@ -104,8 +104,8 @@ Counts show the last active expert stage for unsuccessful episodes.
 
 ## Current-state takeover
 
-Call `RemoteLibero.begin_expert_takeover()` after at least one step in an
-explicit-reset episode. The worker uses the last executed action to initialize
+Call `RemoteLibero.begin_expert_takeover()` when the operator requests
+intervention, after at least one step in an explicit-reset episode. The worker uses the last executed action to initialize
 the Cartesian and angular rate limits, and starts the task planner from live
 object poses, grasp contacts and scene joints. The caller advances physics by
 passing each returned expert action to `step`.
@@ -121,7 +121,6 @@ cannot be generated and includes them in the attempted-case denominator.
 ```sh
 python examples/libero/benchmark_expert.py libero_object --acceptance
 python examples/libero/benchmark_takeover.py libero_object 0 --trace-dir outputs/takeover_traces
-python examples/libero/benchmark_takeover.py libero_object 0 --auto --trace-dir outputs/takeover_traces
 python examples/libero/render_takeover.py outputs/takeover_traces/<episode>.npz outputs/paired.mp4
 ```
 
@@ -412,3 +411,38 @@ The full rerun yielded 375 successes across the same 400 locked initial
 states. Of the 40 tasks, 39 met their assigned gates. Per-episode results and
 the 73 passing MuJoCo and recording regressions are under
 `outputs/libero_validation/stage8`. Takeover is operator-requested.
+
+## Final original LIBERO expert acceptance
+
+For the upper-drawer task, the expert tracks the drawer joint through the
+pull, keeps the wrist in the handle orientation while clearing the drawer,
+then rotates to the bowl grasp pose. It lowers the bowl into the exposed
+front of the drawer using the live site pose. Rotating the wrist too early
+caused the hand to collide with the open drawer and prevented grasping the
+bowl. In a separate eight-state development check, the bowl remained in
+the drawer through gripper release and withdrawal after LIBERO's official
+termination. The 300-step benchmark limit and termination predicate are
+unchanged.
+
+| Suite | Successes out of 10 by task ID 0–9 |
+| --- | --- |
+| libero_spatial | 10 · 8 · 9 · 10 · 8 · 10 · 8 · 10 · 10 · 8 |
+| libero_object | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_goal | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_10 | 10 · 8 · 10 · 8 · 10 · 10 · 10 · 10 · 10 · 8 |
+
+All 40 tasks meet their assigned gates. The 23 baseline qualifiers each
+meet 9/10, and the other 17 tasks each meet 8/10. Of the 400 locked
+episodes, 385 succeeded. Raw results are under
+`outputs/libero_validation/stage8/final` on the 4090. The upper-drawer
+episode in `outputs/libero_validation/stage8/top_drawer_demo` includes both
+RGB streams, actions and a simulation state trace. All 291 actions and
+the success label read back from the dataset. Seeded replay reached
+official success with zero maximum flattened-state error. The replay
+command preserves the solver history when the seeded reset already
+matches the recorded initial state.
+
+All 73 MuJoCo and recording regression tests passed. These results cover
+nominal expert execution. An external operator requests any expert
+takeover, and the 400-episode run measures nominal success from official
+initial states.

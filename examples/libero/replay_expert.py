@@ -31,7 +31,10 @@ def verify_episode(root, tolerance):
     env = LiberoEnv(_get_suite(suite), metadata["task_id"], suite, autoreset=False, camera_obs=False)
     try:
         env.reset(seed=metadata["seed"], options={"init_state_index": metadata["init_state_index"]})
-        env._env.set_init_state(states[0])
+        # A seeded reset also restores the solver history. Reapplying the
+        # flattened state can disturb that history even when qpos and qvel match.
+        if not np.array_equal(env._env.get_sim_state(), states[0]):
+            env._env.set_init_state(states[0])
         max_error = 0.0
         for action, state in zip(actions, states[1:], strict=True):
             _, _, _, _, info = env.step(action)

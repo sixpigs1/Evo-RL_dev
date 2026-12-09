@@ -58,6 +58,7 @@ class LiberoExpert:
         in_top_drawer = wrapper.task.startswith("pick_up_the_black_bowl_in_the_top_drawer")
         self.track_bowl_placement = on_cabinet or in_top_drawer
         self.top_drawer_rim = in_top_drawer
+        self.fill_top_drawer = wrapper.task == "open_the_top_drawer_and_put_the_bowl_inside"
         self.bowl_grasp_retry = self.bowl_approach
         self.short_rim_lift = on_cabinet or wrapper.task.startswith("pick_up_the_black_bowl_next_to_the_ramekin")
         self.two_moka_pots = wrapper.task.startswith("KITCHEN_SCENE8_put_both_moka_pots")
@@ -525,8 +526,76 @@ class LiberoExpert:
         self.rotation = original_rotation
         yield from self._move("retreat", self.tcp + UP * .08, 16)
 
+    def _pull_top_drawer_for_bowl(self, target):
+        site = self.model.site(target).id
+        body = self.model.site_bodyid[site]
+        joint = self.model.body_jntadr[body]
+        address = self.model.jnt_qposadr[joint]
+        outward = -self.data.xaxis[joint].copy()
+        handle = self.position(target) + .112 * outward + np.array([.020, 0., .005])
+        self.rotation = np.column_stack((UP, np.cross(-outward, UP), -outward))
+        self.rotation = self.rotation @ Rotation.from_euler("y", -20, degrees=True).as_matrix()
+        standoff = handle + .077 * outward
+        yield from self._move("top_handle_hover", standoff + .045 * UP, 38)
+        yield from self._move("top_handle_lower", standoff, 17)
+        yield from self._move("top_handle_reach", handle, 30)
+        yield from self._hold("top_handle_close", 1., 12)
+        pull_goal = self.tcp + .20 * outward + .02 * UP
+        self.stage = "top_handle_pull"
+        for _ in range(34):
+            if self.data.qpos[address] <= -.150:
+                break
+            yield self._action(pull_goal)
+        yield from self._hold("top_handle_release", -1., 6)
+        yield from self._move("top_handle_clear", self.tcp + .045 * outward + .08 * UP, 15)
+
+    def _fill_open_top_drawer(self, name, target):
+        yield from self._pull_top_drawer_for_bowl(target)
+        # Translate around the drawer front before turning the wrist down.
+        # Turning earlier brings the palm over the drawer and blocks the descent.
+        clear = np.array([self.tcp[0], 0.18, 1.19])
+        yield from self._move("clear_front_of_top_drawer", clear, 21)
+        clear[0] = -0.17
+        yield from self._move("clear_left_of_top_drawer", clear, 24)
+        self.rotation = self.reset_wrist_rotation
+        self.stage = "restore_bowl_grasp_wrist"
+        for _ in range(24):
+            rotation = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3)
+            angle = Rotation.from_matrix(self.rotation @ rotation.T).magnitude()
+            if angle < .18 and np.linalg.norm(self.tcp - clear) < .014:
+                break
+            yield self._action(clear)
+
+        self.rotation = Rotation.from_rotvec(UP * -0.33).as_matrix() @ self.reset_wrist_rotation
+        direction = self.rotation[:, 0].copy()
+        direction[2] = 0.
+        grasp = self.position(name) + .053 * direction + .039 * UP
+        yield from self._move("bowl_hover", grasp + .10 * UP, 31)
+        yield from self._hold("bowl_preshape", 1., 2)
+        self.grip = 0.
+        yield from self._move("bowl_descend", grasp, 22, .006)
+        yield from self._hold("bowl_grasp", 1., 8)
+        yield from self._move("bowl_lift", self.tcp + .068 * UP, 18)
+        if not self._held(name):
+            return
+
+        # The exposed part of the moving drawer is in front of its region center.
+        destination = self.position(target) + np.array([0., 0.045, -0.01])
+        goal = self.tcp + destination - self.position(name)
+        entry = goal + 0.058 * UP
+        yield from self._move("lift_above_open_drawer", np.r_[self.tcp[:2], entry[2]], 24)
+        yield from self._move("move_above_open_drawer", entry, 34)
+        yield from self._move("place_inside_open_drawer", goal, 25)
+        yield from self._hold("release_inside_open_drawer", -1., 9)
+
     def _plan(self):
         goals = [tuple(goal) for goal in self.env.parsed_problem["goal_state"]]
+        if self.fill_top_drawer and not self.recovery:
+            _, name, target = goals[0]
+            yield from self._fill_open_top_drawer(name, target)
+            if not self.env._check_success():
+                self.failure = self.stage
+            return
         initial = self.env.parsed_problem["initial_state"]
         order = {"turnon": 0, "open": 1, "in": 2, "on": 2, "close": 3, "turnoff": 3}
         def priority(goal):
