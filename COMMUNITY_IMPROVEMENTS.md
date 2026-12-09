@@ -1,6 +1,6 @@
-# community_improve 临时使用说明
+# 社区改进与集成分支使用说明
 
-本页随分支更新，记录功能用法和验证进度，供仓库使用者参考。编号沿用社区文章。社区参考提交为 `ee98918`。
+功能编号沿用社区文章，社区参考提交为 `ee98918`。以下验证表记录 `community_improve` 合并前的状态。
 
 | 编号 | 当前改动 | 已验证 / 待验证 |
 |---|---|---|
@@ -72,10 +72,23 @@ python -m lerobot.scripts.lerobot_human_inloop_remote_record \
 
 | 参数 | 怎样选 |
 |---|---|
-| `inference_mode` | 默认 `select_action_buffered`，队列耗尽时补块；`select_action_buffered_async` 提前补块；`select_action` 每次请求一个动作 |
+| `inference_mode` | 纯推理默认 `select_action_buffered`，队列耗尽时补块。远端录制默认 `action_chunk`，使用共享动作队列。`select_action_buffered_async` 提前补块；`select_action` 每次请求一个动作 |
 | `actions_per_chunk` | 每次最多返回的动作步数；实际长度还受策略内部队列限制 |
 | `chunk_size_threshold` | 剩余步数除以配置的块长，小于等于该比例时启动异步请求。设为 0.5、块长 50 时，对应剩余 25 步 |
 | `aggregate_fn_name` | 同一控制步的旧/新动作权重分别为：`conservative` 70/30，`average` 50/50，`weighted_average` 30/70，`latest_only` 0/100 |
+
+### 集成分支的公共动作队列
+
+本地录制通过 `--async_policy_inference=true` 选择策略动作块控制。远端 HIL 通过远端入口和 `--policy_type` 选择模型。在 `action_chunk` 模式下，两端沿用相同的控制步逻辑。
+
+| 选项 | 行为 |
+|---|---|
+| `async_inference.prefetch` | 默认后台补块。设为 false 时，用完当前块后同步请求。 |
+| `async_inference.refill_steps`、`blend_steps` | 分别控制预取阈值和重叠融合步数。融合默认线性递增，0 步关闭融合。 |
+| `async_inference.smoothing_action_names` | 默认空列表。对指定关节的绝对目标做块内三点滤波。Evo-1 的旧模型内滤波参数也可单独使用。 |
+| `async_inference.record_diagnostics` | 默认开启，远端或本机 HIL 录制均可关闭逐尝试 JSONL。 |
+
+相对动作 π0.5 在预处理器缓存当前观测的关节位置，在反归一化后恢复绝对目标，再由客户端进行滤波或融合。开启相对动作进行新的 SFT 时，训练入口按 episode 内动作块与锚点状态计算归一化统计，按 `relative_exclude_joints` 保留夹爪绝对值。普通 SFT 默认使用绝对动作。
 
 ## 4.1 · 优势条件策略训练
 
