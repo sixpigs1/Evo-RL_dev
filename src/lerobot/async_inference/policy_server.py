@@ -64,7 +64,6 @@ from lerobot.transport.utils import receive_bytes_in_chunks
 from lerobot.utils.constants import ACTION, OBS_STR
 
 from .configs import PolicyServerConfig
-from .constants import SUPPORTED_POLICIES
 from .helpers import (
     BufferedActions,
     FPSTracker,
@@ -159,11 +158,7 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         if not isinstance(policy_specs, RemotePolicyConfig):
             raise TypeError(f"Policy specs must be a RemotePolicyConfig. Got {type(policy_specs)}")
 
-        if policy_specs.policy_type not in SUPPORTED_POLICIES:
-            raise ValueError(
-                f"Policy type {policy_specs.policy_type} not supported. "
-                f"Supported policies: {SUPPORTED_POLICIES}"
-            )
+        policy_class = get_policy_class(policy_specs.policy_type)
         inference_mode = getattr(policy_specs, "inference_mode", "action_chunk")
         action_names = list(getattr(policy_specs, "action_names", []))
         # 兼容原有 chunk/单步模式，以及新增的本地 buffer 补货模式。
@@ -222,7 +217,6 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
                 return services_pb2.Empty()
             self._loaded_policy_key = None
             self.policy = self.preprocessor = self.postprocessor = None
-            policy_class = get_policy_class(self.policy_type)
 
             start = time.perf_counter()
             kwargs = {}
@@ -270,8 +264,12 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         return services_pb2.Empty()
 
     def _validate_action_horizon(self):
-        if self.policy_type == "evo1" and self.actions_per_chunk > self.policy.config.chunk_size:
-            raise ValueError("actions_per_chunk exceeds the Evo-1 checkpoint chunk size.")
+        horizon = getattr(self.policy.config, "chunk_size", None)
+        if horizon is not None and self.inference_mode == "action_chunk" and self.actions_per_chunk > horizon:
+            raise ValueError("actions_per_chunk exceeds the checkpoint chunk size.")
+        names = getattr(self.policy.config, "action_feature_names", None)
+        if names and self.action_names and list(names) != self.action_names:
+            raise ValueError("Client and checkpoint use different action joint orders.")
 
     def _reset_policy_runtime_state(self) -> None:
         """重置 policy 与 processor 的推理缓存，和 human-inloop 释放接管时保持一致。"""
@@ -461,9 +459,8 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             return services_pb2.Empty()
 
         except Exception as e:
-            self.logger.error(f"Error in StreamActions: {e}")
-
-            return services_pb2.Empty()
+            self.logger.exception("Policy inference failed")
+            context.abort(grpc.StatusCode.INTERNAL, str(e))
 
     def _obs_sanity_checks(self, obs: TimedObservation, previous_obs: TimedObservation) -> bool:
         """Check if the observation is valid to be processed by the policy"""

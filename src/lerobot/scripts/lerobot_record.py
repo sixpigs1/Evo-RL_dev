@@ -342,6 +342,10 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
         limit = cfg.async_max_relative_target
         if not math.isfinite(limit) or limit <= 0:
             raise ValueError("async_max_relative_target must be positive and finite.")
+        if hasattr(cfg.robot, "max_relative_target"):
+            if hasattr(cfg.teleop, "use_degrees") and cfg.teleop.use_degrees != cfg.robot.use_degrees:
+                raise ValueError("Leader and follower must use the same joint units.")
+            cfg.robot.max_relative_target = limit
         for side in ("left", "right"):
             arm = getattr(cfg.robot, f"{side}_arm_config", None)
             if arm is None:
