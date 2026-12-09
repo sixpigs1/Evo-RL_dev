@@ -185,7 +185,13 @@ def make_env(
         vector = env_cls([factory] * n_envs, autoreset_mode=gym.vector.AutoresetMode.SAME_STEP, **kwargs)
         return {cfg.type: {0: vector}}
 
-    if "libero" in cfg.type:
+    if cfg.type in {"libero", "libero_plus"}:
+        if cfg.worker_python:
+            from lerobot.envs.libero_worker import create_remote_libero_envs
+
+            return create_remote_libero_envs(cfg, n_envs, env_cls)
+        if cfg.type == "libero_plus":
+            raise ValueError("LIBERO-Plus requires env.worker_python pointing to its isolated runtime")
         from lerobot.envs.libero import create_libero_envs
 
         if cfg.task is None:

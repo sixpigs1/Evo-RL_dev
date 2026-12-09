@@ -1,0 +1,264 @@
+"""State-feedback manipulation primitives for the LIBERO Panda."""
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+SUPPORTED_SUITES = ("libero_spatial", "libero_object", "libero_goal", "libero_10")
+UP = np.array([0., 0., 1.])
+
+
+class LiberoExpert:
+    def __init__(self, wrapper):
+        if wrapper.control_mode != "relative":
+            raise ValueError("LIBERO expert uses relative OSC_POSE actions")
+        self.env = wrapper._env.env
+        self.robot = self.env.robots[0]
+        self.model = self.env.sim.model._model
+        self.data = self.env.sim.data._data
+        self.direct_approach = any(
+            wrapper.task.startswith(prefix) for prefix in (
+                "pick_up_the_black_bowl_on_the_cookie_box",
+                "pick_up_the_black_bowl_on_the_ramekin",
+                "pick_up_the_black_bowl_next_to_the_cookie_box",
+            )
+        ) or any(goal[0] == "in" and "basket" in goal[-1] for goal in self.env.parsed_problem["goal_state"])
+        self.stage = "plan"
+        self.failure = None
+        self.grip = -1.
+        self.previous = np.zeros(3)
+        self.rotation = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3).copy()
+        self.angular = np.zeros(3)
+        self.plan = self._plan()
+
+    @property
+    def tcp(self):
+        return self.data.site_xpos[self.robot.eef_site_id].copy()
+
+    def position(self, name):
+        return self.env.object_states_dict[name].get_geom_state()["pos"].copy()
+
+    def _action(self, target):
+        error = (target - self.tcp) / .05
+        desired = np.clip(error, -.88, .88)
+        self.previous += np.clip(desired - self.previous, -.19, .19)
+        current = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3)
+        error_rotation = Rotation.from_matrix(self.rotation @ current.T).as_rotvec()
+        angular = np.clip(error_rotation / .5, -.45, .45)
+        self.angular += np.clip(angular - self.angular, -.12, .12)
+        return np.r_[self.previous, self.angular, self.grip].astype(np.float32)
+
+    def _move(self, stage, goal, steps=35, tolerance=.009):
+        self.stage = stage
+        for _ in range(steps):
+            if np.linalg.norm(self.tcp - goal) < tolerance and np.linalg.norm(self.previous) < .2:
+                return
+            yield self._action(goal)
+
+    def _hold(self, stage, grip, steps):
+        self.stage = stage
+        self.grip = grip
+        target = self.tcp
+        for _ in range(steps):
+            yield self._action(target)
+
+    def _held(self, name):
+        return self.env._check_grasp(self.robot.gripper, self.env.objects_dict[name].contact_geoms)
+
+    def _bounds(self, name):
+        geoms = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
+        centers = self.data.geom_xpos[geoms]
+        rotations = self.data.geom_xmat[geoms].reshape(-1, 3, 3)
+        aabbs = self.model.geom_aabb[geoms]
+        centers = centers + np.einsum("nij,nj->ni", rotations, aabbs[:, :3])
+        half = np.einsum("nij,nj->ni", abs(rotations), aabbs[:, 3:])
+        return (centers - half).min(axis=0), (centers + half).max(axis=0)
+
+    def _grasp(self, name):
+        nominal = self.rotation.copy()
+        approaches = (
+            ((1, 0.), (-1, 0.), (0, 0.)) if self.direct_approach else
+            ((1, 0.), (-1, np.pi / 2), (1, -np.pi / 2), (-1, np.pi))
+        )
+        for side, heading in approaches:
+            point = self.position(name)
+            if "bowl" in name or "mug" in name:
+                self.rotation = Rotation.from_rotvec(UP * heading).as_matrix() @ nominal
+                fingers = self.rotation[:, 0].copy()
+                fingers[2] = 0.
+            else:
+                fingers = np.array([0., 1., 0.])
+            low, high = self._bounds(name)
+            if "bowl" in name:
+                point += side * .039 * fingers
+                point[2] += .028
+            elif name.startswith("ketchup_"):
+                point[:2] = (low[:2] + high[:2]) * .5
+                point[2] = low[2] + (high[2] - low[2]) * .90
+                self.rotation = nominal
+            elif "mug" in name or "moka_pot" in name:
+                point[2] = low[2] + (high[2] - low[2]) * .76
+                point += side * (high[1] - low[1]) * .20 * fingers
+            else:
+                point[2] = low[2] + (high[2] - low[2]) * (.60 if side else .78)
+                point[0] += side * .004
+            self.grip = -1.
+            hover = point + UP * .085
+            if not self.direct_approach and self.tcp[2] < hover[2] - .025:
+                yield from self._move("clear_obstacles", np.r_[self.tcp[:2], hover[2]], 24)
+            yield from self._move("approach", hover, 35 if self.direct_approach else 55)
+            yield from self._move("descend", point, 30 if self.direct_approach else 25, .005)
+            yield from self._hold("grasp", 1., 10)
+            if self._held(name):
+                yield from self._move("lift", self.tcp + UP * .095)
+                if self._held(name):
+                    return
+            yield from self._hold("release_failed_grasp", -1., 6)
+            yield from self._move("retreat", self.tcp + UP * .06, 18)
+        self.rotation = nominal
+
+    def _place(self, name, target, occupied):
+        yield from self._grasp(name)
+        if not self._held(name):
+            return
+        delta = self.tcp - self.position(name)
+        goal = self.position(target)
+        if target in self.env.objects_dict:
+            goal[2] = self._bounds(target)[1][2]
+        if "basket" in target:
+            goal[0] += (-.026 if occupied == 0 else .042)
+            goal[2] += .045
+        goal[2] += self.position(name)[2] - self._bounds(name)[0][2] + .012
+        goal += delta
+        height = max(self.tcp[2], goal[2] + .105)
+        if not self.direct_approach and self.tcp[2] < height - .02:
+            yield from self._move("raise_for_transfer", np.r_[self.tcp[:2], height], 30)
+        yield from self._move("transfer", np.r_[goal[:2], height], 82)
+        yield from self._move("place", goal, 35)
+        yield from self._hold("release", -1., 9)
+        yield from self._move("retreat", self.tcp + UP * .085, 22)
+
+    def _articulate(self, predicate, name):
+        state = self.env.object_states_dict[name]
+        obj = self.env.get_object(getattr(state, "parent_name", name))
+        ids = [self.model.joint(joint).id for joint in obj.joints]
+        if hasattr(state, "parent_name"):
+            site = self.model.site(name).id
+            body = self.model.site_bodyid[site]
+            ids = [joint for joint in ids if self.model.jnt_bodyid[joint] == body]
+        if len(ids) != 1:
+            raise ValueError(f"Expected one articulation joint for {name}, found {len(ids)}")
+        joint = ids[0]
+        body = self.model.jnt_bodyid[joint]
+        axis = self.data.xaxis[joint].copy()
+        anchor = self.data.xanchor[joint].copy()
+        slide = int(self.model.jnt_type[joint]) == 2
+        q = float(self.data.qpos[self.model.jnt_qposadr[joint]])
+        lo, hi = self.model.jnt_range[joint]
+        opening = predicate in {"open", "turnon"}
+        extreme = lo if abs(lo) >= abs(hi) else hi
+        target = extreme if opening else np.clip(0., lo, hi)
+        candidates = [g for g in range(self.model.ngeom) if self.model.geom_bodyid[g] == body]
+        handles = [
+            g for g in candidates
+            if "handle" in (self.model.geom(g).name or "")
+            or (self.model.geom_type[g] == 7 and self.model.geom_dataid[g] >= 0
+                and "handle" in (self.model.mesh(self.model.geom_dataid[g]).name or ""))
+        ]
+        geoms = handles or [
+            g for g in candidates if self.model.geom_contype[g] or self.model.geom_conaffinity[g]
+        ]
+        if not geoms:
+            raise ValueError(f"No handle geometry for {name}")
+        if slide:
+            direction = axis * np.sign(extreme)
+            handle = max((self.data.geom_xpos[g] for g in geoms), key=lambda p: np.dot(p, direction)).copy()
+        else:
+            handle = max((self.data.geom_xpos[g] for g in geoms), key=lambda p: np.linalg.norm(p-anchor)).copy()
+        self.grip = -1.
+        original_rotation = self.rotation.copy()
+        if "stove" in name:
+            handle = anchor + UP * .031
+            yield from self._move("approach_knob", handle + UP * .09, 55)
+            yield from self._move("reach_knob", handle, 28)
+            yield from self._hold("grip_knob", 1., 10)
+            for angle in np.linspace(0, target - q, 7)[1:]:
+                self.rotation = Rotation.from_rotvec(axis * angle).as_matrix() @ original_rotation
+                yield from self._hold("turn_knob", 1., 9)
+                if self.env._eval_predicate((predicate, name)):
+                    break
+            yield from self._hold("release_knob", -1., 6)
+            self.rotation = original_rotation
+            yield from self._move("retreat", self.tcp + UP * .08, 22)
+            return
+        if slide:
+            self.rotation = np.column_stack((UP, np.cross(-direction, UP), -direction))
+            approach = handle + .085 * direction
+            yield from self._move("approach_handle", approach + UP * .07, 55)
+            yield from self._move("lower_to_handle", approach, 25)
+        else:
+            yield from self._move("approach_handle", handle + UP * .065, 50)
+        yield from self._move("reach_handle", handle, 25)
+        yield from self._hold("grip_handle", 1., 8)
+        if slide:
+            yield from self._move("slide", handle + axis * (target - q), 50)
+        else:
+            for angle in np.linspace(0, target - q, 9)[1:]:
+                position = anchor + Rotation.from_rotvec(axis * angle).apply(handle - anchor)
+                yield from self._move("turn", position, 10)
+        yield from self._hold("release_handle", -1., 6)
+        if slide:
+            yield from self._move("back_from_handle", self.tcp + direction * .07, 20)
+        self.rotation = original_rotation
+        yield from self._move("retreat", self.tcp + UP * .08, 22)
+
+    def _push(self, name, target):
+        point = self.position(name)
+        goal = self.position(target)
+        direction = goal - point
+        direction[2] = 0.
+        separation = np.linalg.norm(direction)
+        if separation < .004:
+            return
+        direction /= separation
+        low, high = self._bounds(name)
+        distance = (high[:2] - low[:2]).max() * .5 + .013
+        point -= direction * distance
+        point[2] = high[2] + .005
+        self.grip = 1.
+        yield from self._move("approach_push", point + UP * .07, 45)
+        yield from self._move("lower_to_push", point, 25)
+        yield from self._move("push", point + direction * (separation + .015), 50)
+        yield from self._move("retreat", self.tcp + UP * .075, 20)
+
+    def _plan(self):
+        goals = [tuple(goal) for goal in self.env.parsed_problem["goal_state"]]
+        initial = self.env.parsed_problem["initial_state"]
+        order = {"turnon": 0, "open": 1, "in": 2, "on": 2, "close": 3, "turnoff": 3}
+        for _ in range(3):
+            for goal in sorted(goals, key=lambda goal: order[goal[0]]):
+                if self.env._eval_predicate(goal):
+                    continue
+                predicate, name, *args = goal
+                if predicate in {"open", "close", "turnon", "turnoff"}:
+                    yield from self._articulate(predicate, name)
+                    continue
+                target = args[0]
+                if name.startswith("plate_") and target.endswith("_stove_front_region"):
+                    yield from self._push(name, target)
+                    continue
+                containers = [target] + [g[2] for g in initial if len(g) == 3 and tuple(g[:2]) == ("in", name)]
+                for container in containers:
+                    if "cabinet" in container and container.endswith(("_top_region", "_middle_region", "_bottom_region")):
+                        if not self.env._eval_predicate(("open", container)):
+                            yield from self._articulate("open", container)
+                    if container.startswith("microwave") and not self.env._eval_predicate(("open", "microwave_1")):
+                        yield from self._articulate("open", "microwave_1")
+                occupied = sum(other[0] == "in" and len(other) == 3 and other[2] == target
+                               and self.env._eval_predicate(other) for other in goals)
+                yield from self._place(name, target, occupied)
+            if self.env._check_success():
+                return
+        self.failure = self.stage
+
+    def action(self):
+        return next(self.plan, np.r_[np.zeros(6), self.grip].astype(np.float32))

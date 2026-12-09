@@ -320,6 +320,9 @@ class LiberoEnv(EnvConfig):
         }
     )
     control_mode: str = "relative"  # or "absolute"
+    worker_python: str | None = None
+    worker_config_dir: str | None = None
+    autoreset: bool = True
 
     def __post_init__(self):
         if self.obs_type == "pixels":
@@ -370,6 +373,8 @@ class LiberoEnv(EnvConfig):
     @property
     def gym_kwargs(self) -> dict:
         kwargs: dict[str, Any] = {"obs_type": self.obs_type, "render_mode": self.render_mode}
+        if not self.autoreset:
+            kwargs["autoreset"] = False
         if self.task_ids is not None:
             kwargs["task_ids"] = self.task_ids
         return kwargs
@@ -483,3 +488,9 @@ class IsaaclabArenaEnv(HubEnvConfig):
     @property
     def gym_kwargs(self) -> dict:
         return {}
+
+
+@EnvConfig.register_subclass("libero_plus")
+@dataclass
+class LiberoPlusEnv(LiberoEnv):
+    """LIBERO-Plus using a separate interpreter with the upstream fork installed."""

@@ -28,6 +28,7 @@ import torch
 from gymnasium import spaces
 from libero.libero import benchmark, get_libero_path
 from libero.libero.envs import OffScreenRenderEnv
+from libero.libero.envs.env_wrapper import ControlEnv
 
 from lerobot.processor import RobotObservation
 
@@ -116,6 +117,8 @@ class LiberoEnv(gym.Env):
         camera_name_mapping: dict[str, str] | None = None,
         num_steps_wait: int = 10,
         control_mode: str = "relative",
+        autoreset: bool = True,
+        camera_obs: bool = True,
     ):
         super().__init__()
         self.task_id = task_id
@@ -126,6 +129,7 @@ class LiberoEnv(gym.Env):
         self.visualization_width = visualization_width
         self.visualization_height = visualization_height
         self.init_states = init_states
+        self.camera_obs = camera_obs
         self.camera_name = _parse_camera_names(
             camera_name
         )  # agentview_image (main) or robot0_eye_in_hand_image (wrist)
@@ -141,6 +145,8 @@ class LiberoEnv(gym.Env):
                 "robot0_eye_in_hand_image": "image2",
             }
         self.camera_name_mapping = camera_name_mapping
+        if not camera_obs:
+            self.camera_name = []
         self.num_steps_wait = num_steps_wait
         self.episode_index = episode_index
         self.episode_length = episode_length
@@ -158,6 +164,9 @@ class LiberoEnv(gym.Env):
             else self.episode_length
         )
         self.control_mode = control_mode
+        self.autoreset = autoreset
+        self._elapsed = 0
+        self._needs_reset = True
         images = {}
         for cam in self.camera_name:
             images[self.camera_name_mapping[cam]] = spaces.Box(
@@ -238,7 +247,10 @@ class LiberoEnv(gym.Env):
             "camera_heights": self.observation_height,
             "camera_widths": self.observation_width,
         }
-        env = OffScreenRenderEnv(**env_args)
+        if self.camera_obs:
+            env = OffScreenRenderEnv(**env_args)
+        else:
+            env = ControlEnv(**env_args, use_camera_obs=False, has_offscreen_renderer=False)
         env.reset()
         return env
 
@@ -295,11 +307,19 @@ class LiberoEnv(gym.Env):
 
     def reset(self, seed=None, **kwargs):
         super().reset(seed=seed)
+        options = kwargs.get("options") or {}
+        index = options.get("init_state_index")
+        if index is not None and (self._init_states is None or not 0 <= index < len(self._init_states)):
+            raise ValueError("LIBERO initial state index out of range")
+        self._elapsed = 0
+        self._needs_reset = False
         self._env.seed(seed)
         raw_obs = self._env.reset()
         if self.init_states and self._init_states is not None:
-            raw_obs = self._env.set_init_state(self._init_states[self.init_state_id % len(self._init_states)])
-            self.init_state_id += self._reset_stride  # Change init_state_id when reset
+            if index is None:
+                index = self.init_state_id % len(self._init_states)
+                self.init_state_id += self._reset_stride
+            raw_obs = self._env.set_init_state(self._init_states[index])
 
         # After reset, objects may be unstable (slightly floating, intersecting, etc.).
         # Step the simulator with a no-op action for a few frames so everything settles.
@@ -316,7 +336,7 @@ class LiberoEnv(gym.Env):
         else:
             raise ValueError(f"Invalid control mode: {self.control_mode}")
         observation = self._format_raw_obs(raw_obs)
-        info = {"is_success": False}
+        info = {"is_success": False, "init_state_index": index}
         return observation, info
 
     def step(self, action: np.ndarray) -> tuple[RobotObservation, float, bool, bool, dict[str, Any]]:
@@ -325,7 +345,10 @@ class LiberoEnv(gym.Env):
                 f"Expected action to be 1-D (shape (action_dim,)), "
                 f"but got shape {action.shape} with ndim={action.ndim}"
             )
+        if not self.autoreset and self._needs_reset:
+            raise RuntimeError("Reset LIBERO before advancing a completed episode")
         raw_obs, reward, done, info = self._env.step(action)
+        self._elapsed += 1
 
         is_success = self._env.check_success()
         terminated = done or is_success
@@ -338,15 +361,19 @@ class LiberoEnv(gym.Env):
             }
         )
         observation = self._format_raw_obs(raw_obs)
-        if terminated:
+        truncated = not self.autoreset and not terminated and self._elapsed >= self._max_episode_steps
+        if terminated or truncated:
             info["final_info"] = {
                 "task": self.task,
                 "task_id": self.task_id,
                 "done": bool(done),
                 "is_success": bool(is_success),
             }
-            self.reset()
-        truncated = False
+            self._needs_reset = True
+            if self.autoreset:
+                self.reset()
+            else:
+                info["termination_reason"] = "success" if is_success else "timeout" if truncated else "terminated"
         return observation, reward, terminated, truncated, info
 
     def close(self):
