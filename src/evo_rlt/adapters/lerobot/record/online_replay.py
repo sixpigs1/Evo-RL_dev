@@ -126,3 +126,61 @@ class RecordingOnlineReplay:
         self.collector.flush_episode(label == EPISODE_SUCCESS)
         self._chunk_observation = None
         save_transition_cache(list(self.buffer.buffer), self.cache_dir, "train")
+
+
+class DeferredRecordingReplay:
+    """Stage raw replay inputs and encode completed episodes after recording."""
+
+    def __init__(self, policy, preprocessor, cache_dir: str | Path):
+        self.replay = RecordingOnlineReplay(policy, preprocessor, cache_dir)
+        self.chunk_length = policy.config.chunk_length
+        self.pending_dir = Path(cache_dir) / "pending"
+        self.episode_id: int | None = None
+        self.frames: list[dict] = []
+
+    def start_episode(self, episode_id: int) -> None:
+        self.episode_id = episode_id
+        self.frames.clear()
+
+    def discard_episode(self) -> None:
+        self.episode_id = None
+        self.frames.clear()
+
+    def on_frame(self, *, observation_frame, action, source_type, is_critical, task, robot_type) -> None:
+        anchor = None
+        if len(self.frames) % self.chunk_length == 0:
+            anchor = {key: torch.from_numpy(value.copy()) for key, value in observation_frame.items()}
+        self.frames.append(
+            dict(anchor=anchor, action=action.detach().cpu().clone(), source_type=float(source_type),
+                 is_critical=float(is_critical), task=task, robot_type=robot_type)
+        )
+
+    def finish_episode(self, episode_success: str | None) -> None:
+        label = resolve_episode_success_label(explicit_label=episode_success, require_label=True)
+        if self.episode_id is None or not self.frames:
+            raise ValueError("Cannot stage replay for an empty episode")
+        self.replay._validate_encoder(initialize=True)
+        self.pending_dir.mkdir(exist_ok=True)
+        path = self.pending_dir / f"{self.episode_id:09d}.pt"
+        temporary = path.with_suffix(".tmp")
+        torch.save({"label": label, "frames": self.frames}, temporary)
+        temporary.replace(path)
+        self.discard_episode()
+
+    def flush(self, saved_episode_count: int) -> None:
+        existing_ids = {int(row.episode_id) for row in self.replay.buffer.buffer}
+        for path in sorted(self.pending_dir.glob("*.pt")):
+            episode_id = int(path.stem)
+            if episode_id >= saved_episode_count:
+                continue
+            if episode_id not in existing_ids:
+                staged = torch.load(path, map_location="cpu", weights_only=True)
+                self.replay.start_episode(episode_id)
+                observation = {}
+                for frame in staged["frames"]:
+                    anchor = frame.pop("anchor")
+                    if anchor is not None:
+                        observation = {key: value.numpy() for key, value in anchor.items()}
+                    self.replay.on_frame(observation_frame=observation, **frame)
+                self.replay.finish_episode(staged["label"])
+            path.unlink()

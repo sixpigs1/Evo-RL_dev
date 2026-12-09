@@ -897,6 +897,12 @@ single or double R saves success or failure. Add `--rlt.rtc_enabled=true`
 to enable RTC during collection. Continue a compatible recording with the
 original dataset root and `--resume=true`.
 
+With `--rlt.online_replay=true`, recording stages replay inputs for each saved
+episode. Pi0.5 replay encoding begins after the robots disconnect. Wait for
+the replay cache to finish writing before training. To retry interrupted
+encoding without opening the robot connections, repeat the same record
+command with `--resume=true` and `--rlt.replay_finalize_only=true`.
+
 Check that `data/rlt_round1/online_replay` contains
 `chunk_transitions_train.pt` and the encoder fingerprint before fine-tuning.
 

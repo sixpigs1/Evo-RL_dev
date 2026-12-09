@@ -195,6 +195,7 @@ class RLTRecordConfig:
     enable: bool = False
     # Store confirmed real-robot episodes as normalized chunk transitions.
     online_replay: bool = False
+    replay_finalize_only: bool = False
     critical_phase_toggle_key: str = "p"
     default_reset_mode: str = "full"
     # RLT deploy settings (used when enable=True)
@@ -553,7 +554,9 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
     logging.info(pformat(asdict(cfg)))
     if cfg.dry_run:
         return None
-    if cfg.rlt.online_replay and is_headless() and not sys.stdin.isatty():
+    if cfg.rlt.replay_finalize_only and not (cfg.resume and cfg.rlt.online_replay):
+        raise ValueError("Replay finalization requires --resume=true and --rlt.online_replay=true")
+    if cfg.rlt.online_replay and not cfg.rlt.replay_finalize_only and is_headless() and not sys.stdin.isatty():
         raise ValueError("Online replay requires an interactive keyboard (use ssh -t over SSH)")
     if cfg.display_data:
         init_rerun(session_name="recording", ip=cfg.display_ip, port=cfg.display_port)
@@ -593,6 +596,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
     policy_sync_executor = None
     critical_phase_tracker = None
     intervention_tracker = None
+    online_replay = None
 
     try:
         if cfg.resume:
@@ -656,13 +660,14 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
         collector_policy_id_policy = cfg.collector_policy_id_policy
         collector_policy_id_human = cfg.collector_policy_id_human
 
-        online_replay = None
         if cfg.rlt.online_replay:
             if not hasattr(policy, "encode_replay_observation"):
                 raise ValueError("Online replay requires an RLT policy with replay observation encoding")
-            from evo_rlt.adapters.lerobot.record.online_replay import RecordingOnlineReplay
+            from evo_rlt.adapters.lerobot.record.online_replay import DeferredRecordingReplay
 
-            online_replay = RecordingOnlineReplay(policy, preprocessor, dataset.root / "online_replay")
+            online_replay = DeferredRecordingReplay(policy, preprocessor, dataset.root / "online_replay")
+            if cfg.rlt.replay_finalize_only:
+                return dataset
 
         bimanual_so_pair = isinstance(robot, bi_so_follower.BiSOFollower) and isinstance(
             teleop, bi_so_leader.BiSOLeader
@@ -927,9 +932,9 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
         def _finish_recorded_episode(recorded_episodes: int, episode_success: str | None) -> int:
             if _discard_rerecord_episode():
                 return recorded_episodes
-            dataset.save_episode(extra_episode_metadata=_extra_episode_metadata(episode_success))
             if online_replay is not None:
                 online_replay.finish_episode(episode_success)
+            dataset.save_episode(extra_episode_metadata=_extra_episode_metadata(episode_success))
             return recorded_episodes + 1
 
         with VideoEncodingManager(dataset):
@@ -1013,8 +1018,13 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
         _finalize_dataset()
         _save_critical_phase_intervals()
         _shutdown_policy_sync()
-        _disconnect_devices()
-        _stop_listener()
+        try:
+            _disconnect_devices()
+        finally:
+            _stop_listener()
+        if online_replay is not None and sys.exc_info()[0] is None:
+            logging.info("Encoding staged RLT replay after disconnecting the devices.")
+            online_replay.flush(dataset.num_episodes)
         _push_dataset_to_hub()
         log_say("Exiting", cfg.play_sounds)
     return dataset

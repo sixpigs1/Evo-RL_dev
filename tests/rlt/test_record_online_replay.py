@@ -249,3 +249,35 @@ def test_robot_record_loop_passes_executed_actions_and_skips_prefix(
         transitions[0]["exec_chunk"], torch.tensor([[1.0, 1.0], [1.5, 1.5], [2.0, 2.0]])
     )
     assert sum(t["reward_seq"].sum().item() for t in transitions) == 1
+
+
+def test_deferred_replay_matches_synchronous_replay_and_recovers_on_restart(tmp_path):
+    from evo_rlt.adapters.lerobot.record.online_replay import DeferredRecordingReplay
+
+    synchronous = RecordingOnlineReplay(ReplayPolicy(), make_preprocessor(), tmp_path / "sync")
+    deferred = DeferredRecordingReplay(ReplayPolicy(), make_preprocessor(), tmp_path / "deferred")
+    deferred.replay.policy.rl_token.load_state_dict(synchronous.policy.rl_token.state_dict())
+    deferred = DeferredRecordingReplay(deferred.replay.policy, make_preprocessor(), tmp_path / "deferred")
+    for episode_id, label in enumerate(("success", "failure")):
+        for replay in (synchronous, deferred):
+            replay.start_episode(episode_id)
+            feed_recording(replay, 5)
+            replay.finish_episode(label)
+
+    policy = deferred.replay.policy
+    assert not policy.encoded_states
+    assert not (tmp_path / "deferred/chunk_transitions_train.pt").exists()
+    restarted = DeferredRecordingReplay(policy, make_preprocessor(), tmp_path / "deferred")
+    restarted.flush(saved_episode_count=1)
+    assert len(policy.encoded_states) == 2
+    restarted.flush(saved_episode_count=2)
+    restarted.flush(saved_episode_count=2)
+    assert len(policy.encoded_states) == 4
+    expected = ChunkTransitionDataset(tmp_path / "sync")
+    actual = ChunkTransitionDataset(tmp_path / "deferred")
+    assert len(actual) == len(expected) == 4
+    for index in range(len(actual)):
+        assert actual[index].keys() == expected[index].keys()
+        for key in actual[index]:
+            assert torch.equal(actual[index][key], expected[index][key]), key
+    assert not list((tmp_path / "deferred/pending").glob("*.pt"))
