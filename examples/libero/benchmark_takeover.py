@@ -47,7 +47,9 @@ class RecoveryMonitor:
                     if np.linalg.norm(np.maximum(np.maximum(lo-position[:2], position[:2]-hi), 0)) >= .02:
                         return "displaced_object"
                 return "lost_grasp"
-        if self.no_progress >= 16:
+        # During a handle pull, sustained load can precede visible movement.
+        stall_steps = 40 if self.target is None else 16
+        if self.no_progress >= stall_steps:
             return "stalled"
 
 
@@ -117,7 +119,7 @@ def fault_prefix(env, seed, kind, nominal_actions, pickup, name, bounds, automat
     stable = 0
     trigger = None
     last = expert.tcp if kind == "stall" else expert.position(name)
-    for tick in range(50):
+    for tick in range(64):
         action = actions[-1].copy()
         action[:6] -= np.clip(action[:6], -RATE, RATE)
         if kind != "stall" and tick >= 6:
@@ -204,7 +206,7 @@ def main():
     parser.add_argument("task_id", type=int)
     parser.add_argument("--auto", action="store_true")
     parser.add_argument("--development", action="store_true")
-    parser.add_argument("--trace-dir", type=Path)
+    parser.add_argument("--trace-dir", type=Path, default=Path("outputs/libero_takeover_traces"))
     args = parser.parse_args()
     with redirect_stdout(sys.stderr):
         env = LiberoEnv(_get_suite(args.suite), args.task_id, args.suite, autoreset=False, camera_obs=False)

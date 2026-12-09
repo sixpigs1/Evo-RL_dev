@@ -128,3 +128,23 @@ python examples/libero/render_takeover.py outputs/takeover_traces/<episode>.npz 
 In the paired video, control is above expert takeover. Within each row the scene
 camera is on the left and the wrist camera on the right. Each row displays the
 branch time and switches its label at that frame.
+
+## Stage 2 locked normal benchmark
+
+The 4090 run repeated all 400 original cases with the existing suite horizons
+and the original official success predicate. All 23 previously qualified tasks
+met the new 9/10 gate. The remaining 17 tasks were assessed against 8/10.
+
+| Suite | Successful initial states out of 10, ordered by task ID | Tasks at gate |
+| --- | --- | ---: |
+| Spatial | 7 · 0 · 6 · 3 · 1 · 10 · 0 · 0 · 10 · 5 | 2 |
+| Object | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 | 10 |
+| Goal | 10 · 10 · 10 · 0 · 10 · 0 · 10 · 10 · 10 · 10 | 8 |
+| LIBERO-10 | 10 · 0 · 2 · 0 · 4 · 10 · 4 · 10 · 0 · 0 | 3 |
+
+The overall result was 262/400. Table-center bowl placement (Spatial 2)
+increased from 2/10 to 6/10. Spatial 2 and the bottom-drawer compound task
+(LIBERO-10 3, 0/10) remain below the prerequisite for official recovery.
+Use `examples/libero/report_takeover.py` to inspect the task-by-task recovery
+results under `outputs/libero_validation/stage2` as they become available.
+The MuJoCo and recording regression run passed 73 tests.
