@@ -16,6 +16,7 @@
 
 import logging
 import time
+from contextlib import ExitStack
 from functools import cached_property
 from typing import TypeAlias
 
@@ -92,17 +93,24 @@ class SOFollower(Robot):
         and torque can be safely disabled to run calibration.
         """
 
-        self.bus.connect()
-        if not self.is_calibrated and calibrate:
-            logger.info(
-                "Mismatch between calibration values in the motor and the calibration file or no calibration file found"
-            )
-            self.calibrate()
+        try:
+            self.bus.connect()
+            if not self.is_calibrated and calibrate:
+                logger.info(
+                    "Mismatch between calibration values in the motor and the calibration file or no calibration file found"
+                )
+                self.calibrate()
 
-        for cam in self.cameras.values():
-            cam.connect()
+            for cam in self.cameras.values():
+                cam.connect()
 
-        self.configure()
+            self.configure()
+        except (Exception, KeyboardInterrupt):
+            try:
+                self._disconnect_devices()
+            except Exception:
+                logger.exception("Failed to fully clean up %s after connection failure", self)
+            raise
         logger.info(f"{self} connected.")
 
     @property
@@ -223,11 +231,20 @@ class SOFollower(Robot):
 
     @check_if_not_connected
     def disconnect(self):
-        self.bus.disconnect(self.config.disable_torque_on_disconnect)
-        for cam in self.cameras.values():
-            cam.disconnect()
-
+        self._disconnect_devices()
         logger.info(f"{self} disconnected.")
+
+    def _disconnect_devices(self):
+        with ExitStack() as cleanup:
+            for cam in self.cameras.values():
+                if cam.is_connected:
+                    cleanup.callback(cam.disconnect)
+            if self.bus.is_connected:
+                try:
+                    self.bus.disconnect(self.config.disable_torque_on_disconnect)
+                finally:
+                    if self.bus.is_connected:
+                        self.bus.disconnect(disable_torque=False)
 
 
 SO100Follower: TypeAlias = SOFollower

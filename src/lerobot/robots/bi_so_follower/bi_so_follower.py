@@ -100,7 +100,14 @@ class BiSOFollower(Robot):
     @check_if_already_connected
     def connect(self, calibrate: bool = True) -> None:
         self.left_arm.connect(calibrate)
-        self.right_arm.connect(calibrate)
+        try:
+            self.right_arm.connect(calibrate)
+        except (Exception, KeyboardInterrupt):
+            try:
+                self.left_arm.disconnect()
+            except Exception:
+                logger.exception("Failed to disconnect left arm after right arm connection failed")
+            raise
 
     @property
     def is_calibrated(self) -> bool:
@@ -154,5 +161,7 @@ class BiSOFollower(Robot):
 
     @check_if_not_connected
     def disconnect(self):
-        self.left_arm.disconnect()
-        self.right_arm.disconnect()
+        try:
+            self.left_arm.disconnect()
+        finally:
+            self.right_arm.disconnect()
