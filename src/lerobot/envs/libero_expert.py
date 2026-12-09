@@ -10,7 +10,8 @@ UP = np.array([0., 0., 1.])
 BOWL_APPROACH_PROFILES = {
     "pick_up_the_black_bowl_next_to_the_ramekin": (.045, .037, .070, .60),
     "pick_up_the_black_bowl_on_the_cookie_box": (.045, .037, .070, .35),
-    "pick_up_the_black_bowl_next_to_the_cookie_box": (.049, .037, .055, .65),
+    "pick_up_the_black_bowl_next_to_the_cookie_box": (.056, .038, .058, .55),
+    "pick_up_the_black_bowl_on_the_wooden_cabinet": (.049, .032, .060, 0.),
     "pick_up_the_black_bowl_on_the_stove": (.045, .037, .070, .35),
     "pick_up_the_black_bowl_in_the_top_drawer": (.040, .024, .065, .785),
 }
@@ -53,8 +54,11 @@ class LiberoExpert:
             (profile for task, profile in BOWL_APPROACH_PROFILES.items() if wrapper.task.startswith(task)),
             (.046, .034, .085, 0.) if self.wide_rim_grasp else (.039, .028, .085, 0.),
         )
-        self.track_bowl_placement = wrapper.task.startswith("pick_up_the_black_bowl_on_the_wooden_cabinet")
-        self.bowl_grasp_retry = (.049, .032, .060, 0.) if self.track_bowl_placement else self.bowl_approach
+        on_cabinet = wrapper.task.startswith("pick_up_the_black_bowl_on_the_wooden_cabinet")
+        in_top_drawer = wrapper.task.startswith("pick_up_the_black_bowl_in_the_top_drawer")
+        self.track_bowl_placement = on_cabinet or in_top_drawer
+        self.bowl_grasp_retry = self.bowl_approach
+        self.short_rim_lift = on_cabinet or wrapper.task.startswith("pick_up_the_black_bowl_next_to_the_ramekin")
         self.two_moka_pots = wrapper.task.startswith("KITCHEN_SCENE8_put_both_moka_pots")
         self.moka_lid_grasp = self.two_moka_pots or wrapper.task.startswith(
             "KITCHEN_SCENE3_turn_on_the_stove"
@@ -119,7 +123,9 @@ class LiberoExpert:
 
     def _grasp(self, name):
         rim_grasp = self.cup_rim_grasps and "mug" in name
-        nominal = self.reset_wrist_rotation.copy() if self.two_small_boxes or rim_grasp else self.rotation.copy()
+        second_pot = self.two_moka_pots and name.endswith("_2")
+        use_reset_wrist = self.two_small_boxes or rim_grasp or second_pot
+        nominal = self.reset_wrist_rotation.copy() if use_reset_wrist else self.rotation.copy()
         if self.recovery and self.wide_rim_grasp and "bowl" in name:
             # Replanning uses the calibrated grasp frame even if the caller
             # has already rolled the wrist away from its standard approach.
@@ -147,7 +153,8 @@ class LiberoExpert:
             point = self.position(name)
             lid_grasp = self.moka_lid_grasp and "moka_pot" in name
             if "bowl" in name or "mug" in name or lid_grasp:
-                yaw = bowl_approach[3] if "bowl" in name else (.35 if lid_grasp else 0.)
+                lid_yaw = .55 if second_pot else .35
+                yaw = bowl_approach[3] if "bowl" in name else (lid_yaw if lid_grasp else 0.)
                 self.rotation = Rotation.from_rotvec(UP * (heading + yaw)).as_matrix() @ nominal
                 fingers = self.rotation[:, 0].copy()
                 fingers[2] = 0.
@@ -209,7 +216,8 @@ class LiberoExpert:
                 yield from self._move("descend", point, 30 if self.direct_approach else 25, .005)
             yield from self._hold("grasp", 1., 10)
             if self._held(name):
-                yield from self._move("lift", self.tcp + UP * .095)
+                lift = .055 if self.short_rim_lift and "bowl" in name else .095
+                yield from self._move("lift", self.tcp + UP * lift)
                 if self._held(name):
                     return
             yield from self._hold("release_failed_grasp", -1., 6)
@@ -232,7 +240,9 @@ class LiberoExpert:
         if target in self.env.objects_dict:
             goal[2] = self._bounds(target)[1][2]
         if self.two_moka_pots and "cook_region" in target:
-            goal[1] += -.030 if name.endswith("_1") else .030
+            # Separate the pots across the cooking surface, perpendicular to
+            # the front-to-back direction of the placement approach.
+            goal[0] += -.035 if name.endswith("_1") else .035
         if "basket" in target:
             goal[0] += (-.026 if occupied == 0 else .042)
             goal[2] += .045
@@ -264,7 +274,7 @@ class LiberoExpert:
                 yield self._action(goal)
         else:
             yield from self._move("place", goal, 35)
-        yield from self._hold("release", -1., 9)
+        yield from self._hold("release", -1., 10 if self.two_moka_pots else 9)
         retreat_height, retreat_steps = (.14, 26) if self.two_small_boxes else (.085, 22)
         yield from self._move("retreat", self.tcp + UP * retreat_height, retreat_steps)
 
@@ -348,7 +358,14 @@ class LiberoExpert:
             yield from self._move("approach_drawer_front", hover, 46)
             self.rotation = np.column_stack((np.cross(-direction, UP), -UP, -direction))
             yield from self._move("lower_to_drawer_front", start, 34)
-            yield from self._move("push_drawer_closed", start - (.123 + abs(q)) * direction, 60)
+            yield from self._move("push_drawer_closed", start - (.123 + abs(q)) * direction, 46)
+            if not self.env._eval_predicate((predicate, name)):
+                q_now = float(self.data.qpos[self.model.jnt_qposadr[joint]])
+                new_front = front + axis * (q_now - q)
+                self.rotation = self.rotation @ Rotation.from_euler("y", 12, degrees=True).as_matrix()
+                restart = new_front + .080 * direction - .012 * UP
+                yield from self._move("reposition_in_front_of_drawer", restart, 28)
+                yield from self._move("push_drawer_closed", restart - (.110 + abs(q_now)) * direction, 45)
             self.rotation = original_rotation
             yield from self._move("retreat_drawer_front", self.tcp + direction * .07 + UP * .035, 20)
             return

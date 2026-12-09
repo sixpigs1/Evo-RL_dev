@@ -307,3 +307,39 @@ The locked result is 351/400, with 32 tasks at their gates. The canonical
 results combine the full suite and the targeted reruns for the changed
 profiles under `outputs/libero_validation/stage5/final`. Takeover remains
 operator-requested.
+
+## Stage 6 shorter lifts, cookware clearance, and drawer re-contact
+
+A shorter initial lift preserves the rim grasp before the longer carry for
+the bowls beside the ramekin and on top of the cabinet. Bowl grasp geometry
+near the cookie box uses a wider, higher acquisition point and a different
+approach yaw. Above the top drawer, release alignment tracks the bowl's live
+position. An alternate rim retry improved development results but regressed
+on the locked set and was discarded.
+
+Both pots now sit left-to-right on the stove. The second pot starts its
+grasp from the reset wrist frame and uses its own wrist yaw. For bottom
+drawer closing, the expert reads the residual joint displacement following
+the first push and re-approaches the moving front at a slightly different
+pitch if the official closed predicate is still false.
+
+The open-and-fill top-drawer trace identified the nearby plate as the first
+collision after opening. In one development episode it pushed the TCP about
+4.6 cm off the descent waypoint. Changing the approach to the rim facing
+away from the plate was insufficient. The microwave cup could be pushed
+back inside after loss of containment but frequently lost containment again
+as the gripper withdrew. Those exploratory variants were not merged.
+
+### Stage 6 locked verification
+
+| Suite | Successes out of 10 by task ID 0–9 |
+| --- | --- |
+| libero_spatial | 10 · 8 · 9 · 10 · 7 · 10 · 5 · 10 · 10 · 8 |
+| libero_object | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_goal | 10 · 10 · 10 · 0 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_10 | 10 · 8 · 10 · 8 · 10 · 10 · 10 · 10 · 10 · 0 |
+
+The canonical matrix under `outputs/libero_validation/stage6/final`
+combines the complete suite with targeted restarts for changed profiles.
+It contains all 400 original locked cases. The 73 MuJoCo and recording
+regressions passed. Takeover remains operator-requested.
