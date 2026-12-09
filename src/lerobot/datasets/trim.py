@@ -102,6 +102,7 @@ def build_trim_plan(
                 "episode_index": episode_index,
                 "original_frames": len(episode_actions),
                 "motion_found": motion_found,
+                "motion_detected": motion_found,
                 "first_sustained_motion_frame": first_motion if motion_found else None,
                 "initial_static_seconds": first_motion / dataset.fps,
                 "trim_frames": trim_frames,

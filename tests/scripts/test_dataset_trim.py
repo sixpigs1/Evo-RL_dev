@@ -1,13 +1,17 @@
 from types import SimpleNamespace
 
+from datasets import Dataset
+
 from lerobot.scripts.lerobot_trim_dataset import build_trim_plan
 
 
 def test_trim_plan_preserves_episode_without_sustained_motion():
     data = SimpleNamespace(
-        hf_dataset={"episode_index": [0] * 8 + [1] * 8 + [2] * 5,
-                    "action": [[x] for x in [0, 0, 0, 0, 2, 2, 2, 2] + [0] * 8 + [0, 2, 2, 2, 2]]},
-        meta=SimpleNamespace(total_episodes=3),
+        hf_dataset=Dataset.from_dict({"episode_index": [0] * 8 + [1] * 8 + [2] * 5,
+                    "action": [[x] for x in [0, 0, 0, 0, 2, 2, 2, 2] + [0] * 8 + [0, 2, 2, 2, 2]]}),
+        meta=SimpleNamespace(total_episodes=3, features={"action": {}}, episodes=[
+            {"dataset_from_index": a, "dataset_to_index": b} for a, b in [(0, 8), (8, 16), (16, 21)]
+        ]),
         fps=2,
     )
     plan = build_trim_plan(data, motion_threshold=1, min_moving_frames=3, keep_static_seconds=1)
