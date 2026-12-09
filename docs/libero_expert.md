@@ -172,3 +172,58 @@ runs. The table-center bowl and bottom-drawer compound tasks did not qualify
 for formal recovery testing. The 4090 review archive contains both representative
 paired videos, the per-task report, all paired result rows and the action traces
 for the 644 generated automatic cases.
+
+## Stage 3 failure diagnosis and operator-requested takeover
+
+The operator decides when to switch controllers. Route the operator's request
+to `RemoteLibero.begin_expert_takeover()` during an active explicit-reset
+episode, then use `expert_action()` for subsequent steps. No monitor, automatic
+trigger or model checkpoint is required for that control path.
+
+```sh
+python examples/libero/diagnose_expert.py libero_spatial 2 --count 4
+```
+
+This diagnostic uses development states outside the ten locked states. It logs
+the target and achieved TCP position for each waypoint and the frames where
+grasp contact or an official BDDL predicate changes. Four development states per
+task were traced for the 17 previous failures. The table describes the first
+repeatable symptom in those traces and the candidate tested against it.
+
+| Task | Development trace and changes tried |
+| --- | --- |
+| Spatial 0, bowl between plate and ramekin | Fingertip contact sometimes broke during lift. Moving the pick point outward and up on the rim improved development from 2/4 to 4/4. |
+| Spatial 1, bowl next to ramekin | All four failed trajectories briefly acquired the bowl. Lift and transfer stalled near surrounding geometry. Both alternate rim offsets remained at 0/4. |
+| Spatial 2, bowl at table center | Failed trajectories acquired the bowl without satisfying the plate predicate. The outer and higher rim contact improved development from 1/4 to 4/4. |
+| Spatial 3, bowl on cookie box | The failing development case first acquired the bowl at step 267 of 280. Alternate rim offsets regressed on development and the original was retained. |
+| Spatial 4, bowl in top drawer | Fragile rim contact and large residual error persisted during extraction from the drawer. The inner rim candidate achieved 2/4 versus 1/4, limited evidence for changing this profile. |
+| Spatial 6, bowl next to cookie box | Three failed development traces never acquired the bowl. Both changed rim offsets remained at 0/4. |
+| Spatial 7, bowl on stove | Three failures spent attempts on approach and retreat without stable contact. The outer and higher rim improved development from 0/4 to 2/4. |
+| Spatial 9, bowl on cabinet | The failing trace did not acquire the bowl before timeout. The outer rim profile achieved 4/4 compared with 3/4. |
+| Goal 3, bowl into top drawer | The official open predicate stayed false after each complete opening attempt in the traced cases. The remaining steps were spent attempting to pick and place. Wrist-roll and handle-height trials remained at 0/4. |
+| Goal 5, push plate to stove | Approach missed its target by about 18 cm in the first failed trace, before plate contact. An overhead route, 90° wrist yaw, and low contact inside the rim gave 3/3 in development. |
+| LIBERO-10 1, cream cheese and butter into basket | The three failures acquired only one of the two objects, with transfers occasionally satisfying a predicate transiently. Centered box-grasp heights tested at 0/4. |
+| LIBERO-10 2, turn stove on and place moka pot | The knob predicate could succeed while the pot failed to grasp or remain held. A centered near-lid grasp with wrist yaw retries improved development from 0/4 to 3/4. |
+| LIBERO-10 3, bottom drawer and bowl | Both failed cases reached the bowl-in-drawer predicate and stalled during final front approach or closing. Changing transfer height and delaying closing gave 1/4 versus the current 2/4. |
+| LIBERO-10 4, two mugs onto two plates | One failure acquired neither mug. The other acquired both at some point without completing either plate predicate. A center-and-higher mug grasp yielded 0/4. |
+| LIBERO-10 6, mug on plate and pudding beside it | Failed episodes never satisfied either placement predicate. Acquisition of one object did not produce a stable lift. Centered mug targeting yielded 0/4. |
+| LIBERO-10 8, two moka pots on stove | Several cases never acquired a pot. A lid grasp with separate stove targets still gave 0/4. |
+| LIBERO-10 9, mug into microwave and close | Traces showed contact without placement and some approaches missing the placement waypoint. Centered mug grasp and the altered transport/closing order both yielded 0/4. |
+
+### Stage 3 locked verification
+
+| Suite | Successes out of ten by task ID 0–9 |
+| --- | --- |
+| libero_spatial | 10 · 0 · 9 · 3 · 1 · 10 · 0 · 7 · 10 · 6 |
+| libero_object | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_goal | 10 · 10 · 10 · 0 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_10 | 10 · 0 · 5 · 1 · 4 · 10 · 4 · 10 · 0 · 0 |
+
+All 400 locked cases were rerun, with 290 successes. Three more tasks met
+their 8/10 threshold. The 23 previously qualified tasks stayed at 10/10.
+An externally requested takeover at step 25 finished four locked table-center
+bowl runs after recomputing the placement alignment from the live bowl pose.
+The plate-push worker smoke test also completed after an explicit request.
+No automatic trigger was involved. The MuJoCo and recording suite passed 73 tests.
+Raw development traces and locked outcomes are in the 4090 worktree under
+`outputs/libero_validation/stage3`.

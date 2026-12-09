@@ -28,6 +28,13 @@ class LiberoExpert:
             "pick_up_the_black_bowl_in_the_top_drawer",
             "pick_up_the_black_bowl_on_the_stove",
         ))
+        self.wide_rim_grasp = wrapper.task.startswith((
+            "pick_up_the_black_bowl_between_the_plate_and_the_ramekin",
+            "pick_up_the_black_bowl_from_table_center",
+            "pick_up_the_black_bowl_on_the_stove",
+            "pick_up_the_black_bowl_on_the_wooden_cabinet",
+        ))
+        self.moka_lid_grasp = wrapper.task.startswith("KITCHEN_SCENE3_turn_on_the_stove")
         self.stage = "plan"
         self.failure = None
         self.grip = -1.
@@ -35,6 +42,7 @@ class LiberoExpert:
         self.rotation = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3).copy()
         self.angular = np.zeros(3)
         self.recovery = previous_action is not None
+        self.reset_wrist_rotation = getattr(wrapper, "_reset_wrist_rotation", self.rotation)
         if self.recovery:
             action = np.asarray(previous_action)
             self.previous[:] = action[:3]
@@ -87,6 +95,10 @@ class LiberoExpert:
 
     def _grasp(self, name):
         nominal = self.rotation.copy()
+        if self.recovery and self.wide_rim_grasp and "bowl" in name:
+            # Replanning uses the calibrated grasp frame even if the caller
+            # has already rolled the wrist away from its standard approach.
+            nominal = self.reset_wrist_rotation.copy()
         approaches = (
             ((1, 0.), (-1, 0.), (0, 0.)) if self.direct_approach else
             ((1, 0.), (-1, np.pi / 2), (1, -np.pi / 2), (-1, np.pi))
@@ -104,7 +116,8 @@ class LiberoExpert:
             approaches = sorted((*approaches, (-1, -np.pi / 2), (1, np.pi / 2)), key=clearance, reverse=True)
         for side, heading in approaches:
             point = self.position(name)
-            if "bowl" in name or "mug" in name:
+            lid_grasp = self.moka_lid_grasp and "moka_pot" in name
+            if "bowl" in name or "mug" in name or lid_grasp:
                 self.rotation = Rotation.from_rotvec(UP * heading).as_matrix() @ nominal
                 fingers = self.rotation[:, 0].copy()
                 fingers[2] = 0.
@@ -112,12 +125,16 @@ class LiberoExpert:
                 fingers = np.array([0., 1., 0.])
             low, high = self._bounds(name)
             if "bowl" in name:
-                point += side * .039 * fingers
-                point[2] += .028
+                radius, height = (.046, .034) if self.wide_rim_grasp else (.039, .028)
+                point += side * radius * fingers
+                point[2] += height
             elif name.startswith("ketchup_"):
                 point[:2] = (low[:2] + high[:2]) * .5
                 point[2] = low[2] + (high[2] - low[2]) * .90
                 self.rotation = nominal
+            elif lid_grasp:
+                point[:2] = (low[:2] + high[:2]) * .5
+                point[2] = high[2] - .012
             elif "mug" in name or "moka_pot" in name:
                 point[2] = low[2] + (high[2] - low[2]) * .76
                 point += side * (high[1] - low[1]) * .20 * fingers
@@ -168,6 +185,10 @@ class LiberoExpert:
                 yield action
         else:
             yield from self._move("transfer", np.r_[goal[:2], height], 82)
+        if self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target:
+            # Rim grasps can rotate or slip by a few millimetres while carrying.
+            # Align the object in world coordinates before opening the gripper.
+            goal[:2] = self.tcp[:2] + self.position(target)[:2] - self.position(name)[:2]
         yield from self._move("place", goal, 35)
         yield from self._hold("release", -1., 9)
         yield from self._move("retreat", self.tcp + UP * .085, 22)
@@ -271,14 +292,19 @@ class LiberoExpert:
             return
         direction /= separation
         low, high = self._bounds(name)
-        distance = (high[:2] - low[:2]).max() * .5 + .013
-        point -= direction * distance
-        point[2] = high[2] + .005
+        original_rotation = self.rotation.copy()
+        # Approach above adjacent objects, then contact the inside of the plate rim
+        # with the narrow face of the closed gripper.
+        self.rotation = Rotation.from_rotvec(UP * (np.pi / 2)).as_matrix() @ original_rotation
         self.grip = 1.
-        yield from self._move("approach_push", point + UP * .07, 45)
-        yield from self._move("lower_to_push", point, 25)
-        yield from self._move("push", point + direction * (separation + .015), 50)
-        yield from self._move("retreat", self.tcp + UP * .075, 20)
+        point -= direction * .050
+        point[2] = low[2] + .008
+        hover = np.r_[point[:2], max(self.tcp[2], high[2] + .22)]
+        yield from self._move("approach_push", hover, 64)
+        yield from self._move("lower_to_push", point, 38, .005)
+        yield from self._move("push", point + direction * (separation + .055), 85)
+        self.rotation = original_rotation
+        yield from self._move("retreat", self.tcp + UP * .08, 16)
 
     def _plan(self):
         goals = [tuple(goal) for goal in self.env.parsed_problem["goal_state"]]

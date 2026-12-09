@@ -349,6 +349,9 @@ class LiberoEnv(gym.Env):
         else:
             raise ValueError(f"Invalid control mode: {self.control_mode}")
         observation = self._format_raw_obs(raw_obs)
+        if not self.autoreset:
+            eef_site = self._env.robots[0].eef_site_id
+            self._reset_wrist_rotation = self._env.env.sim.data.site_xmat[eef_site].reshape(3, 3).copy()
         info = {"is_success": False, "init_state_index": index}
         return observation, info
 
