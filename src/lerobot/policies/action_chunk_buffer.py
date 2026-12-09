@@ -109,7 +109,7 @@ class AsyncActionBuffer:
                 raise TimeoutError("Policy inference worker timed out.")
 
         offset = tick - self.chunk_start
-        remaining = len(self.chunk) - offset
+        remaining = self.remaining(tick)
         if self.pending is None and remaining <= self.config.refill_steps:
             snapshot = {key: value.copy() if isinstance(value, np.ndarray) else value for key, value in observation.items()}
             self.request_tick = tick

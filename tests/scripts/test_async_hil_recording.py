@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from lerobot.policies.action_chunk_buffer import AsyncInferenceConfig
+from lerobot.policies.action_chunk_buffer import AsyncActionBuffer, AsyncInferenceConfig
 from lerobot.policies.evo1.async_inference import AsyncEvo1Inference
 from lerobot.scripts.recording_loop import record_loop
 from lerobot.teleoperators import Teleoperator
@@ -92,3 +92,17 @@ def test_hil_discards_inflight_chunk_and_records_sent_actions(remote_backend):
         assert bool(frame["complementary_info.is_intervention"].item()) == (row["status"] == "human")
     assert teleop.send_feedback.called
     assert all(call.args[0] == {"joint.pos": 4.0} for call in teleop.send_feedback.call_args_list)
+
+
+def test_new_episode_requests_chunk_at_tick_zero():
+    engine = AsyncActionBuffer(AsyncInferenceConfig(refill_steps=4, blend_steps=2), horizon=8, action_dim=1)
+    engine._predict = lambda observation, reset: (np.zeros((8, 1)), perf_counter())
+    try:
+        engine.chunk_start = 5000
+        engine.chunk = np.zeros((8, 1))
+        engine.invalidate()
+        assert engine.step({}, 0) is None
+        assert engine.pending is not None
+        engine.pending.result(timeout=1)
+    finally:
+        engine.close()
