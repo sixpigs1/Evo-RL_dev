@@ -1,4 +1,4 @@
-"""Record HIL data using an independent remote Evo-1 policy server."""
+"""Record HIL data using an independent remote policy server."""
 
 import math
 from dataclasses import dataclass
@@ -19,18 +19,26 @@ class HumanInloopRemoteRecordConfig(RecordConfig):
     actions_per_chunk: int = 50
     policy_device: str = "cuda"
 
+    inference_mode: str = "action_chunk"
+    chunk_size_threshold: float = 0.5
+    aggregate_fn_name: str = "conservative"
+
     def __post_init__(self):
         super().__post_init__()
-        if self.policy is not None or self.async_policy_inference or self.acp_inference.enable:
-            raise ValueError("Choose the remote backend without a local policy or ACP.")
-        if self.policy_type != "evo1" or self.robot.type != "bi_so_follower":
-            raise ValueError("Remote HIL requires Evo-1 and bi_so_follower.")
-        if self.teleop is None or self.teleop.type != "bi_so_leader":
-            raise ValueError("Remote HIL requires bi_so_leader.")
+        if self.policy is not None or self.async_policy_inference:
+            raise ValueError("Choose one local or remote policy backend.")
+        if self.teleop is None:
+            raise ValueError("Remote HIL recording requires a teleoperator.")
+        if self.inference_mode not in {"action_chunk", "select_action", "select_action_buffered", "select_action_buffered_async"}:
+            raise ValueError(f"Unsupported inference mode: {self.inference_mode}")
+        if self.actions_per_chunk <= 0 or not 0 <= self.chunk_size_threshold <= 1:
+            raise ValueError("Expected a positive chunk size and a threshold in [0, 1].")
+        if self.inference_mode != "action_chunk":
+            self.async_inference.refill_steps = int(self.actions_per_chunk * self.chunk_size_threshold)
+            self.async_inference.blend_steps = self.actions_per_chunk
+            self.async_inference.blend_mode = self.aggregate_fn_name
         if not self.pretrained_name_or_path or not self.server_address:
             raise ValueError("Set the server address and checkpoint path on the server.")
-        if not 1 <= self.async_inference.blend_steps <= self.async_inference.refill_steps < self.actions_per_chunk:
-            raise ValueError("Require 1 <= blend_steps <= refill_steps < actions_per_chunk.")
         if not math.isfinite(self.async_inference.inference_timeout_s) or self.async_inference.inference_timeout_s <= 0:
             raise ValueError("inference_timeout_s must be positive and finite.")
 
@@ -45,7 +53,7 @@ def human_inloop_remote_record(cfg: HumanInloopRemoteRecordConfig):
     if cfg.collector_policy_id_policy is None:
         path = Path(cfg.pretrained_name_or_path)
         name = path.parent.name if path.name == "pretrained_model" else path.name
-        cfg.collector_policy_id_policy = f"remote/evo1/{name}"
+        cfg.collector_policy_id_policy = f"remote/{cfg.policy_type}/{name}"
     reset = _HumanInloopFailureResetController(cfg)
     cfg._on_record_connected = reset.on_record_connected
     cfg._on_record_episode_outcome = reset.on_episode_outcome

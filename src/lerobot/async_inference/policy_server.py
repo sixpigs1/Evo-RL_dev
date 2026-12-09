@@ -213,6 +213,8 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             )
             self.acp_inference.validate()
 
+            if getattr(policy_specs, "controller_smoothing", False) and self.policy_type == "evo1" and self.config.evo1_action_smoothing_indices:
+                raise ValueError("Select either server or controller action smoothing.")
             if key == self._loaded_policy_key:
                 self._validate_action_horizon()
                 self._reset_policy_runtime_state()

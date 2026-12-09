@@ -85,8 +85,7 @@ from lerobot.datasets.pipeline_features import aggregate_pipeline_dataset_featur
 from lerobot.datasets.utils import combine_feature_dicts
 from lerobot.datasets.video_utils import VideoEncodingManager
 from lerobot.policies.action_chunk_buffer import AsyncInferenceConfig
-from lerobot.policies.evo1.async_inference import AsyncEvo1Inference
-from lerobot.policies.evo1.configuration_evo1 import Evo1Config
+from lerobot.policies.local_chunk_inference import LocalChunkInference
 from lerobot.policies.factory import make_policy, make_pre_post_processors
 from lerobot.processor import make_default_processors
 from lerobot.processor.rename_processor import rename_stats
@@ -334,20 +333,21 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
         )
     remote_factory = getattr(cfg, "_build_policy_runtime", None)
     if cfg.async_policy_inference and (
-        not isinstance(cfg.policy, Evo1Config)
+        cfg.policy is None
         or not cfg.intervention_state_machine_enabled
         or cfg.acp_inference.enable
-        or cfg.robot.type != "bi_so_follower"
-        or (cfg.teleop is not None and cfg.teleop.type != "bi_so_leader")
     ):
-        raise ValueError("Local async recording requires Evo-1, bi_so_follower and ACP disabled.")
+        raise ValueError("Local async recording requires a policy, the intervention state machine and ACP disabled.")
     if cfg.async_policy_inference or remote_factory is not None:
         limit = cfg.async_max_relative_target
         if not math.isfinite(limit) or limit <= 0:
             raise ValueError("async_max_relative_target must be positive and finite.")
         for side in ("left", "right"):
-            arm = getattr(cfg.robot, f"{side}_arm_config")
-            if cfg.teleop is not None and arm.use_degrees != getattr(cfg.teleop, f"{side}_arm_config").use_degrees:
+            arm = getattr(cfg.robot, f"{side}_arm_config", None)
+            if arm is None:
+                continue
+            leader = getattr(cfg.teleop, f"{side}_arm_config", None)
+            if leader is not None and arm.use_degrees != leader.use_degrees:
                 raise ValueError(f"{side} leader and follower must use the same joint units.")
             arm.max_relative_target = limit
     logging.info(pformat(asdict(cfg)))
@@ -446,7 +446,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
         policy = None if cfg.policy is None else make_policy(cfg.policy, ds_meta=dataset.meta)
         preprocessor = None
         postprocessor = None
-        if cfg.acp_inference.enable and cfg.policy is None:
+        if cfg.acp_inference.enable and cfg.policy is None and remote_factory is None:
             raise ValueError("`acp_inference.enable=true` requires `policy` to be set.")
         if cfg.policy is not None:
             preprocessor, postprocessor = make_pre_post_processors(
@@ -467,14 +467,14 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
         collector_policy_id_human = cfg.collector_policy_id_human
 
         if cfg.async_policy_inference:
-            async_engine = AsyncEvo1Inference(
+            async_engine = LocalChunkInference(
                 policy, preprocessor, postprocessor, cfg.async_inference,
                 task=cfg.dataset.single_task, robot_type=robot.robot_type,
-                action_dim=len(dataset.features[ACTION]["names"]),
+                action_dim=len(dataset.features[ACTION]["names"]), action_names=dataset.features[ACTION]["names"],
             )
         elif remote_factory is not None:
             async_engine = remote_factory(robot, len(dataset.features[ACTION]["names"]))
-        if async_engine is not None:
+        if async_engine is not None and cfg.async_inference.record_diagnostics:
             trace_dir = dataset.root / "diagnostics" / "async_hil"
             trace_dir.mkdir(parents=True, exist_ok=True)
 
@@ -509,7 +509,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
             while recorded_episodes < cfg.dataset.num_episodes and not events["stop_recording"]:
                 events["episode_outcome"] = None
                 log_say(f"Recording episode {dataset.num_episodes}", cfg.play_sounds)
-                if async_engine is not None:
+                if trace_dir is not None:
                     attempt = {
                         "schema_version": 1, "attempt_id": uuid4().hex,
                         "episode_index": dataset.num_episodes, "started_unix_s": time.time(),
@@ -517,15 +517,18 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
                         "policy_path": str(cfg.policy.pretrained_path) if cfg.policy else cfg.pretrained_name_or_path,
                         "backend": "local" if cfg.policy else "remote",
                         "policy_id": collector_policy_id_policy,
-                        "flash_attention_requested": cfg.policy.use_flash_attn if cfg.policy else None,
+                        "flash_attention_requested": getattr(cfg.policy, "use_flash_attn", None),
+                        "num_inference_timesteps": getattr(cfg.policy, "num_inference_timesteps", None),
+                        "inference_autocast_dtype": getattr(cfg.policy, "inference_autocast_dtype", None),
+                        "vlm_model_name": getattr(cfg.policy, "vlm_model_name", None),
                         "n_action_steps": cfg.policy.n_action_steps if cfg.policy else cfg.actions_per_chunk,
                         "action_smoothing_indices": (
-                            cfg.policy.action_smoothing_indices if cfg.policy else None
+                            getattr(cfg.policy, "action_smoothing_indices", None)
                         ),
                         "async_inference": asdict(cfg.async_inference),
                         "max_relative_target": {
                             side: getattr(cfg.robot, f"{side}_arm_config").max_relative_target
-                            for side in ("left", "right")
+                            for side in ("left", "right") if hasattr(cfg.robot, f"{side}_arm_config")
                         },
                         "ticks": [],
                     }

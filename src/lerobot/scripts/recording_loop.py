@@ -323,7 +323,8 @@ def record_loop(
             if transition_started is not None:
                 trace["mode_switch_ms"] = (read_started - transition_started) * 1000
                 trace["invalidated_request_tick"] = invalidated_request
-            async_trace.append(trace)
+            if async_trace is not None:
+                async_trace.append(trace)
             next_tick = tick + 1
             # Keyboard events can arrive during camera/serial reads.
             if events["exit_early"] or (intervention_enabled and events.get("toggle_intervention", False)):

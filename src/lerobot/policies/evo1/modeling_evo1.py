@@ -7,6 +7,8 @@ from pathlib import Path
 import torch
 from torch import Tensor
 
+from lerobot.policies.action_chunk_buffer import smooth_action_chunk
+
 from lerobot.configs.policies import PreTrainedConfig
 from lerobot.policies.evo1.configuration_evo1 import Evo1Config
 from lerobot.policies.evo1.evo1_model import EVO1
@@ -421,17 +423,7 @@ class EVO1Policy(PreTrainedPolicy):
             )
         actions = actions.view(states.shape[0], self.config.chunk_size, self.config.max_action_dim)
         actions = actions[:, :, : self._env_action_dim]
-        indices = self.config.action_smoothing_indices
-        if indices and actions.shape[1] > 1:
-            if min(indices) < 0 or max(indices) >= self._env_action_dim:
-                raise ValueError("action_smoothing_indices must refer to real action dimensions.")
-            selected = actions[:, :, indices].float()
-            previous = torch.cat((selected[:, :1], selected[:, :-1]), dim=1)
-            following = torch.cat((selected[:, 1:], selected[:, -1:]), dim=1)
-            actions = actions.clone()
-            smoothed = 0.25 * previous + 0.5 * selected + 0.25 * following
-            actions[:, :, indices] = smoothed.to(actions.dtype)
-        return actions
+        return smooth_action_chunk(actions, self.config.action_smoothing_indices)
 
     @torch.no_grad()
     def select_action(self, batch: dict[str, Tensor], **kwargs) -> Tensor:

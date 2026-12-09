@@ -2,13 +2,27 @@
 
 import logging
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from time import perf_counter
 
 import numpy as np
+import torch
 
 logger = logging.getLogger(__name__)
+
+
+def smooth_action_chunk(actions, indices):
+    """Three-point temporal filter over selected channels of a (..., time, action) tensor."""
+    if not indices or actions.shape[-2] <= 1:
+        return actions
+    if min(indices) < 0 or max(indices) >= actions.shape[-1]:
+        raise ValueError("Smoothing indices must refer to real action dimensions.")
+    selected = actions[..., indices].float()
+    previous = torch.cat((selected[..., :1, :], selected[..., :-1, :]), dim=-2)
+    following = torch.cat((selected[..., 1:, :], selected[..., -1:, :]), dim=-2)
+    result = actions.clone()
+    result[..., indices] = (0.25 * previous + 0.5 * selected + 0.25 * following).to(actions.dtype)
+    return result
 
 
 @dataclass
@@ -17,6 +31,10 @@ class AsyncInferenceConfig:
     refill_steps: int = 30
     blend_steps: int = 8
     inference_timeout_s: float = 5.0
+    smoothing_action_names: list[str] = field(default_factory=list)
+    record_diagnostics: bool = True
+    blend_mode: str = "linear"
+    prefetch: bool = True
 
 
 class AsyncActionBuffer:
@@ -24,11 +42,15 @@ class AsyncActionBuffer:
 
     uses_raw_observation = False
 
-    def __init__(self, config, *, horizon, action_dim):
-        if not 1 <= config.blend_steps <= config.refill_steps < horizon:
-            raise ValueError("Require 1 <= blend_steps <= refill_steps < action horizon.")
+    def __init__(self, config, *, horizon, action_dim, action_names=()):
+        if not 0 <= config.refill_steps <= horizon or not 0 <= config.blend_steps <= horizon:
+            raise ValueError("refill_steps and blend_steps must lie within the action horizon.")
         if not np.isfinite(config.inference_timeout_s) or config.inference_timeout_s <= 0:
             raise ValueError("inference_timeout_s must be positive and finite.")
+        if config.blend_mode not in {"linear", "conservative", "weighted_average", "average", "latest_only"}:
+            raise ValueError(f"Unknown blend_mode: {config.blend_mode}")
+        self.smoothing_indices = [list(action_names).index(name) for name in config.smoothing_action_names]
+        self.prefetch = config.prefetch
         self.config = config
         self.action_dim = action_dim
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="async-inference")
@@ -65,6 +87,11 @@ class AsyncActionBuffer:
     def _predict(self, observation, reset):
         raise NotImplementedError
 
+    def _smooth(self, actions):
+        if self.smoothing_indices:
+            return smooth_action_chunk(torch.from_numpy(actions), self.smoothing_indices).numpy()
+        return actions
+
     def _accept(self, tick):
         actions, completed_at = self.pending.result()
         self.pending = None
@@ -73,7 +100,7 @@ class AsyncActionBuffer:
         if completed_at - self.request_time > self.config.inference_timeout_s:
             raise TimeoutError("Policy inference exceeded its deadline.")
         expired = tick - self.request_tick
-        fresh = actions[expired:].copy()
+        fresh = self._smooth(actions)[expired:].copy()
         event = {
             "request_tick": self.request_tick, "inference_ms": (completed_at - self.request_time) * 1000,
             "expired_steps": expired, "blend_steps": 0, "available_steps": len(fresh),
@@ -87,6 +114,10 @@ class AsyncActionBuffer:
         event["blend_steps"] = overlap
         if overlap:
             weight = np.arange(1, overlap + 1, dtype=np.float32)[:, None] / overlap
+            if self.config.blend_mode != "linear":
+                from lerobot.async_inference.configs import get_aggregate_function
+
+                weight = get_aggregate_function(self.config.blend_mode)(0.0, 1.0)
             fresh[:overlap] = (1 - weight) * old[:overlap] + weight * fresh[:overlap]
         self.chunk = fresh
         self.chunk_start = tick
@@ -97,6 +128,22 @@ class AsyncActionBuffer:
 
     def step(self, observation, tick):
         """Return this tick's target or None if no current target is available."""
+        if not self.prefetch:
+            if not len(self.chunk):
+                self.request_tick = tick
+                self.request_time = perf_counter()
+                actions, completed = self._predict(dict(observation), self.reset_next)
+                if completed - self.request_time > self.config.inference_timeout_s:
+                    raise TimeoutError("Policy inference exceeded its deadline.")
+                if actions.ndim != 2 or actions.shape[1] != self.action_dim or not len(actions) or not np.isfinite(actions).all():
+                    raise ValueError("Invalid synchronous action chunk.")
+                self.chunk = self._smooth(actions)
+                self.reset_next = False
+                self.events.append({"request_tick": tick, "inference_ms": (completed - self.request_time) * 1000,
+                                    "expired_steps": 0, "blend_steps": 0, "available_steps": len(actions)})
+            self.chunk_start = tick + 1
+            action, self.chunk = self.chunk[0], self.chunk[1:]
+            return action
         if self.pending is not None:
             if self.pending.done():
                 if self.stale:
