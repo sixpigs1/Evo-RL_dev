@@ -80,6 +80,11 @@ def make_dataset(cfg: TrainPipelineConfig) -> LeRobotDataset | MultiLeRobotDatas
     Returns:
         LeRobotDataset | MultiLeRobotDataset
     """
+    if getattr(cfg.policy, "type", None) == "rlt_ac":
+        from evo_rlt.adapters.lerobot.policies.dataset_rlt_ac import ChunkTransitionDataset
+
+        return ChunkTransitionDataset(cfg.dataset.root or cfg.dataset.repo_id, split="train")
+
     image_transforms = (
         ImageTransforms(cfg.dataset.image_transforms) if cfg.dataset.image_transforms.enable else None
     )

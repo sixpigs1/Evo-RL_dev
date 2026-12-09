@@ -102,6 +102,7 @@ grpcio-dep = ["grpcio==1.73.1", "protobuf>=6.31.1,<6.32.0"]
 
 # Motors
 feetech = ["feetech-servo-sdk>=1.0.0,<2.0.0"]
+so-series = ["lerobot[feetech,transformers-dep]"]
 dynamixel = ["dynamixel-sdk>=3.7.31,<3.9.0"]
 damiao = ["python-can>=4.2.0,<5.0.0"]
 
@@ -134,7 +135,12 @@ wallx = [
     "torchdiffeq==0.2.5",
     "qwen_vl_utils==0.0.11"
 ]
-pi = ["transformers @ git+https://github.com/huggingface/transformers.git@fix/lerobot_openpi", "scipy>=1.10.1,<1.15"]
+# LeRobot's Pi policies require the SigLIP/Gemma replacements on the OpenPI branch.
+pi = [
+    "transformers @ https://codeload.github.com/huggingface/transformers/tar.gz/dcddb970176382c0fcf4521b0c0e6fc15894dfe0",
+    "scipy>=1.10.1,<1.15",
+    "sentencepiece==0.2.0",
+]
 smolvla = ["lerobot[transformers-dep]", "num2words>=0.5.14,<0.6.0", "accelerate>=1.7.0,<2.0.0", "safetensors>=0.4.3,<1.0.0"]
 groot = [
     "lerobot[transformers-dep]",
@@ -195,6 +201,9 @@ all = [
 ]
 
 [project.scripts]
+lerobot-rlt-deploy = "evo_rlt.adapters.lerobot.deploy:main"
+lerobot-rlt-build-transition-cache = "evo_rlt.cli.build_transition_cache:main"
+lerobot-rlt-record = "evo_rlt.adapters.lerobot.record.cli:main"
 lerobot-calibrate="lerobot.scripts.lerobot_calibrate:main"
 lerobot-find-cameras="lerobot.scripts.lerobot_find_cameras:main"
 lerobot-find-port="lerobot.scripts.lerobot_find_port:main"
@@ -218,6 +227,9 @@ lerobot-dataset-report="lerobot.scripts.lerobot_dataset_report:main"
 lerobot-export-boundary-frames="lerobot.scripts.lerobot_export_boundary_frames:main"
 
 # ---------------- Tool Configurations ----------------
+[tool.setuptools.package-data]
+evo_rlt = ["core/configs/*.yaml"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
@@ -408,6 +420,10 @@ conflicts = [
     ],
     [
         { extra = "wallx" },
+        { extra = "so-series" },
+    ],
+    [
+        { extra = "wallx" },
         { extra = "pi" },
     ],
     [
@@ -446,6 +462,10 @@ conflicts = [
     [
         { extra = "pi" },
         { extra = "transformers-dep" },
+    ],
+    [
+        { extra = "pi" },
+        { extra = "so-series" },
     ],
     [
         { extra = "pi" },

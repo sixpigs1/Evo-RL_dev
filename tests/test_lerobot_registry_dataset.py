@@ -1,0 +1,28 @@
+from types import SimpleNamespace
+
+import torch
+
+from evo_rlt.adapters.lerobot.policies.dataset_rlt_ac import ChunkTransitionDataset
+
+
+def test_native_factory_loads_chunk_transition_dataset_from_cache_dir(tmp_path):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    torch.save(
+        [
+            {
+                "state_vec": torch.zeros(3),
+                "exec_chunk": torch.zeros(2, 1),
+            }
+        ],
+        cache_dir / "chunk_transitions_train.pt",
+    )
+
+    import lerobot.datasets.factory as dataset_factory
+
+    cfg = SimpleNamespace(policy=SimpleNamespace(type="rlt_ac"), dataset=SimpleNamespace(root=cache_dir, repo_id="local/cache"))
+    dataset = dataset_factory.make_dataset(cfg)
+
+    assert isinstance(dataset, ChunkTransitionDataset)
+    assert len(dataset) == 1
+    assert dataset[0]["state_vec"].shape == (3,)

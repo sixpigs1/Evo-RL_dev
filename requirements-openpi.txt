@@ -1,0 +1,4 @@
+# Install from the Evo-RL repository root in the Pi0/Pi0.5 environment.
+# This profile uses the pinned OpenPI Transformers in the pi extra.
+-e .[pi,feetech]
+evdev>=1.7; sys_platform == "linux"

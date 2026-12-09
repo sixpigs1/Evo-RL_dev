@@ -4,6 +4,7 @@
 #
 #    pip-compile --output-file=requirements-ubuntu.txt requirements.in
 #
+# General policy profile. Use requirements-openpi.txt for Pi0/Pi0.5 and RLT.
 -e .[all]
     # via -[all]
 absl-py==2.3.1

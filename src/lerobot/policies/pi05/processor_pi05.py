@@ -21,6 +21,7 @@ from typing import Any
 import numpy as np
 import torch
 
+from lerobot.processor.relative_action_processor import AbsoluteActionsProcessorStep, RelativeActionsProcessorStep
 from lerobot.configs.types import PipelineFeatureType, PolicyFeature
 from lerobot.policies.pi05.configuration_pi05 import PI05Config
 from lerobot.policies.pi05.modeling_pi05 import pad_vector
@@ -129,6 +130,11 @@ def make_pi05_pre_post_processors(
         A tuple containing the configured pre-processor and post-processor pipelines.
     """
 
+    relative = RelativeActionsProcessorStep(
+        enabled=config.use_relative_actions,
+        exclude_joints=config.relative_exclude_joints,
+        action_names=config.action_feature_names,
+    )
     # Add remaining processors
     input_steps: list[ProcessorStep] = [
         RenameObservationsProcessorStep(rename_map={}),  # To mimic the same processor as pretrained one
@@ -156,6 +162,10 @@ def make_pi05_pre_post_processors(
         ),
         DeviceProcessorStep(device="cpu"),
     ]
+
+    if relative.enabled:
+        input_steps.insert(2, relative)
+        output_steps.insert(1, AbsoluteActionsProcessorStep(enabled=True, relative_step=relative))
 
     return (
         PolicyProcessorPipeline[dict[str, Any], dict[str, Any]](
