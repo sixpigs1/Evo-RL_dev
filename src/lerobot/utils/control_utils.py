@@ -212,7 +212,7 @@ def predict_action(
         A `torch.Tensor` containing the predicted action, ready for the robot.
     """
     observation = copy(observation)
-    autocast_dtype = getattr(torch, getattr(policy.config, "inference_autocast_dtype", ""), None)
+    autocast_dtype = getattr(torch, getattr(getattr(policy, "config", None), "inference_autocast_dtype", ""), None)
     with (
         torch.inference_mode(),
         torch.autocast(device_type=device.type, dtype=autocast_dtype)
