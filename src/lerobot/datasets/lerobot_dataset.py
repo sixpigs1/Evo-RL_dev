@@ -1299,7 +1299,7 @@ class LeRobotDataset(torch.utils.data.Dataset):
 
         if not episode_data:
             # Reset episode buffer and clean up temporary images (if not already deleted during video encoding)
-            self.clear_episode_buffer(delete_images=len(self.meta.image_keys) > 0)
+            self.clear_episode_buffer(delete_images=bool(self.meta.image_keys), keep_video_frames=True)
 
     def _batch_save_episode_video(self, start_episode: int, end_episode: int | None = None) -> None:
         """
@@ -1529,8 +1529,8 @@ class LeRobotDataset(torch.utils.data.Dataset):
         }
         return metadata
 
-    def clear_episode_buffer(self, delete_images: bool = True) -> None:
-        # Clean up image files for the current episode buffer
+    def clear_episode_buffer(self, delete_images: bool = True, *, keep_video_frames: bool = False) -> None:
+        # Saved episodes can still need their staged video frames for batch encoding.
         if delete_images:
             # Wait for the async image writer to finish
             if self.image_writer is not None:
@@ -1538,7 +1538,8 @@ class LeRobotDataset(torch.utils.data.Dataset):
             episode_index = self.episode_buffer["episode_index"]
             if isinstance(episode_index, np.ndarray):
                 episode_index = episode_index.item() if episode_index.size == 1 else episode_index[0]
-            for cam_key in self.meta.image_keys:
+            camera_keys = self.meta.image_keys if keep_video_frames else self.meta.camera_keys
+            for cam_key in camera_keys:
                 img_dir = self._get_image_file_dir(episode_index, cam_key)
                 if img_dir.is_dir():
                     shutil.rmtree(img_dir)

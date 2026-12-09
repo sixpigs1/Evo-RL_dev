@@ -384,6 +384,29 @@ def test_tmp_video_deletion(tmp_path, empty_lerobot_dataset_factory):
     )
 
 
+def test_discard_longer_take_removes_staged_video_frames(tmp_path, empty_lerobot_dataset_factory):
+    video_key = "video"
+    features = {video_key: {"dtype": "video", "shape": DUMMY_HWC, "names": ["height", "width", "channels"]}}
+    dataset = empty_lerobot_dataset_factory(root=tmp_path / "rerecord", features=features)
+    for _ in range(3):
+        dataset.add_frame({video_key: np.zeros(DUMMY_HWC, dtype=np.uint8), "task": "Dummy task"})
+    frames = dataset._get_image_file_dir(0, video_key)
+    assert len(list(frames.glob("*.png"))) == 3
+
+    dataset.clear_episode_buffer()
+    assert not frames.exists()
+    dataset.add_frame({video_key: np.zeros(DUMMY_HWC, dtype=np.uint8), "task": "Dummy task"})
+    assert len(list(frames.glob("*.png"))) == 1
+    dataset.save_episode()
+    dataset.finalize()
+
+    import av
+
+    video_file = next((dataset.root / "videos").rglob("*.mp4"))
+    with av.open(str(video_file)) as video:
+        assert sum(1 for _ in video.decode(video=0)) == 1
+
+
 def test_tmp_mixed_deletion(tmp_path, empty_lerobot_dataset_factory):
     """Verify temporary image directories are removed appropriately when both image and video features are present."""
     image_key = "image"
