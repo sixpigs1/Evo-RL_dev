@@ -211,6 +211,21 @@ class LiberoExpert:
             handle = max((self.data.geom_xpos[g] for g in geoms), key=lambda p: np.linalg.norm(p-anchor)).copy()
         self.grip = -1.
         original_rotation = self.rotation.copy()
+        if slide and predicate == "close" and name.endswith("_bottom_region"):
+            # A vertical grasp can hit the work surface or the drawer above.
+            # Present the closed fingers horizontally and push from the front.
+            direction = axis * np.sign(q)
+            front = max((self.data.geom_xpos[g] for g in candidates),
+                        key=lambda point: np.dot(point, direction)).copy()
+            self.rotation = np.column_stack((np.cross(-direction, UP), -UP, -direction))
+            self.grip = 1.
+            start = front + .07 * direction - .01 * UP
+            yield from self._move("approach_drawer_front", start + .055 * UP, 42)
+            yield from self._move("lower_to_drawer_front", start, 28)
+            yield from self._move("push_drawer_closed", start - (.088 + abs(q)) * direction, 60)
+            self.rotation = original_rotation
+            yield from self._move("retreat_drawer_front", self.tcp + direction * .07 + UP * .035, 22)
+            return
         if "stove" in name:
             handle = anchor + UP * .031
             yield from self._move("approach_knob", handle + UP * .09, 55)

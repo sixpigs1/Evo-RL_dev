@@ -140,11 +140,11 @@ met the new 9/10 gate. The remaining 17 tasks were assessed against 8/10.
 | Spatial | 7 · 0 · 6 · 3 · 1 · 10 · 0 · 0 · 10 · 5 | 2 |
 | Object | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 | 10 |
 | Goal | 10 · 10 · 10 · 0 · 10 · 0 · 10 · 10 · 10 · 10 | 8 |
-| LIBERO-10 | 10 · 0 · 2 · 0 · 4 · 10 · 4 · 10 · 0 · 0 | 3 |
+| LIBERO-10 | 10 · 0 · 2 · 1 · 4 · 10 · 4 · 10 · 0 · 0 | 3 |
 
-The overall result was 262/400. Table-center bowl placement (Spatial 2)
+The overall result was 263/400, including the targeted bottom-drawer rerun. Table-center bowl placement (Spatial 2)
 increased from 2/10 to 6/10. Spatial 2 and the bottom-drawer compound task
-(LIBERO-10 3, 0/10) remain below the prerequisite for official recovery.
+(LIBERO-10 3, 1/10 after adding a horizontal closing push) remain below the prerequisite for official recovery.
 Use `examples/libero/report_takeover.py` to inspect the task-by-task recovery
 results under `outputs/libero_validation/stage2` as they become available.
 The MuJoCo and recording regression run passed 73 tests.
