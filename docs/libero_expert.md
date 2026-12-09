@@ -101,3 +101,30 @@ Counts show the last active expert stage for unsuccessful episodes.
 | libero_spatial-6 | `pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate` | `descend` × 4, `retreat` × 3, `release_failed_grasp` × 1, `approach` × 1, `grasp` × 1 |
 | libero_spatial-7 | `pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate` | `place` × 4, `transfer` × 3, `raise_for_transfer` × 1, `grasp` × 1, `descend` × 1 |
 | libero_spatial-9 | `pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate` | `retreat` × 1, `transfer` × 1, `lift` × 1, `grasp` × 1, `clear_obstacles` × 1 |
+
+## Current-state takeover
+
+Call `RemoteLibero.begin_expert_takeover()` after at least one step in an
+explicit-reset episode. The worker uses the last executed action to initialize
+the Cartesian and angular rate limits, and starts the task planner from live
+object poses, grasp contacts and scene joints. The caller advances physics by
+passing each returned expert action to `step`.
+
+The fault benchmark resets to the same official state for both arms of the
+comparison, then physically executes the same prefix before branching. It
+compares the MuJoCo state at the branch and saves complete action traces and
+stage labels when requested. The control arm continues the nominal action
+sequence, which serves as a deterministic proxy for a model. Clean execution
+is monitored for spurious trigger events. The benchmark records faults that
+cannot be generated and includes them in the attempted-case denominator.
+
+```sh
+python examples/libero/benchmark_expert.py libero_object --acceptance
+python examples/libero/benchmark_takeover.py libero_object 0 --trace-dir outputs/takeover_traces
+python examples/libero/benchmark_takeover.py libero_object 0 --auto --trace-dir outputs/takeover_traces
+python examples/libero/render_takeover.py outputs/takeover_traces/<episode>.npz outputs/paired.mp4
+```
+
+In the paired video, control is above expert takeover. Within each row the scene
+camera is on the left and the wrist camera on the right. Each row displays the
+branch time and switches its label at that frame.

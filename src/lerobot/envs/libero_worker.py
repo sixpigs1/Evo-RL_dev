@@ -69,6 +69,10 @@ class RemoteLibero(gym.Env):
         """Compute an expert action in the worker without advancing physics."""
         return self.worker.call("expert_action")
 
+    def begin_expert_takeover(self):
+        """Replan at the current simulator state without stepping or resetting."""
+        self.worker.call("begin_expert_takeover")
+
     def sim_state(self):
         return self.worker.call("sim_state")
 
@@ -109,7 +113,7 @@ def main():
     # Libraries can print setup diagnostics to stdout, which is reserved for IPC.
     output = os.fdopen(os.dup(sys.stdout.fileno()), "wb")
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
-    env = expert = None
+    env = expert = last_action = None
     try:
         from lerobot.envs.libero import LiberoEnv, _get_suite, _select_task_ids
 
@@ -131,6 +135,13 @@ def main():
                         env.observation_space, env.action_space, env.task, env.task_description,
                         env._max_episode_steps,
                     )
+                elif env is not None and command == "begin_expert_takeover":
+                    if env.autoreset or env._needs_reset or last_action is None:
+                        raise ValueError("Takeover requires an active explicit-reset episode with an executed action")
+                    from lerobot.envs.libero_expert import LiberoExpert
+
+                    expert = LiberoExpert(env, previous_action=last_action)
+                    result = None
                 elif env is not None and command == "expert_action":
                     if env.autoreset:
                         raise ValueError("Expert commands require explicit resets")
@@ -144,8 +155,10 @@ def main():
                     result = env._env.get_sim_state()
                 elif env is not None and command in {"reset", "step", "render"}:
                     if command == "reset":
-                        expert = None
+                        expert = last_action = None
                     result = getattr(env, command)(**kwargs)
+                    if command == "step":
+                        last_action = kwargs["action"].copy()
                 else:
                     raise ValueError(f"Unexpected LIBERO worker operation {command}")
                 response = True, result

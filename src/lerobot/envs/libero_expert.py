@@ -8,7 +8,7 @@ UP = np.array([0., 0., 1.])
 
 
 class LiberoExpert:
-    def __init__(self, wrapper):
+    def __init__(self, wrapper, *, previous_action=None):
         if wrapper.control_mode != "relative":
             raise ValueError("LIBERO expert uses relative OSC_POSE actions")
         self.env = wrapper._env.env
@@ -22,12 +22,24 @@ class LiberoExpert:
                 "pick_up_the_black_bowl_next_to_the_cookie_box",
             )
         ) or any(goal[0] == "in" and "basket" in goal[-1] for goal in self.env.parsed_problem["goal_state"])
+        self.constrained_bowl = wrapper.task.startswith((
+            "pick_up_the_black_bowl_next_to_the_ramekin",
+            "pick_up_the_black_bowl_from_table_center",
+            "pick_up_the_black_bowl_in_the_top_drawer",
+            "pick_up_the_black_bowl_on_the_stove",
+        ))
         self.stage = "plan"
         self.failure = None
         self.grip = -1.
         self.previous = np.zeros(3)
         self.rotation = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3).copy()
         self.angular = np.zeros(3)
+        self.recovery = previous_action is not None
+        if self.recovery:
+            action = np.asarray(previous_action)
+            self.previous[:] = action[:3]
+            self.angular[:] = action[3:6]
+            self.grip = float(action[6])
         self.plan = self._plan()
 
     @property
@@ -79,6 +91,17 @@ class LiberoExpert:
             ((1, 0.), (-1, 0.), (0, 0.)) if self.direct_approach else
             ((1, 0.), (-1, np.pi / 2), (1, -np.pi / 2), (-1, np.pi))
         )
+        if self.constrained_bowl and "bowl" in name:
+            center = self.position(name)
+            neighbors = [self.position(obj) for obj in self.env.objects_dict if obj != name]
+            def clearance(approach):
+                side, heading = approach
+                offset = Rotation.from_rotvec(UP * heading).apply(nominal[:, 0]) * side * .055
+                point = center + offset
+                return min((np.linalg.norm(point[:2] - neighbor[:2]) for neighbor in neighbors
+                            if abs(neighbor[2] - center[2]) < .06), default=np.inf)
+
+            approaches = sorted((*approaches, (-1, -np.pi / 2), (1, np.pi / 2)), key=clearance, reverse=True)
         for side, heading in approaches:
             point = self.position(name)
             if "bowl" in name or "mug" in name:
@@ -106,6 +129,9 @@ class LiberoExpert:
             if not self.direct_approach and self.tcp[2] < hover[2] - .025:
                 yield from self._move("clear_obstacles", np.r_[self.tcp[:2], hover[2]], 24)
             yield from self._move("approach", hover, 35 if self.direct_approach else 55)
+            if self.constrained_bowl and np.linalg.norm(self.tcp[:2] - hover[:2]) > .037:
+                yield from self._move("retreat_blocked_approach", self.tcp + UP * .045, 14)
+                continue
             yield from self._move("descend", point, 30 if self.direct_approach else 25, .005)
             yield from self._hold("grasp", 1., 10)
             if self._held(name):
@@ -117,7 +143,10 @@ class LiberoExpert:
         self.rotation = nominal
 
     def _place(self, name, target, occupied):
-        yield from self._grasp(name)
+        if self.recovery and self._held(name):
+            self.grip = 1.
+        else:
+            yield from self._grasp(name)
         if not self._held(name):
             return
         delta = self.tcp - self.position(name)
@@ -132,7 +161,13 @@ class LiberoExpert:
         height = max(self.tcp[2], goal[2] + .105)
         if not self.direct_approach and self.tcp[2] < height - .02:
             yield from self._move("raise_for_transfer", np.r_[self.tcp[:2], height], 30)
-        yield from self._move("transfer", np.r_[goal[:2], height], 82)
+        if self.recovery:
+            for action in self._move("transfer", np.r_[goal[:2], height], 82):
+                if not self._held(name):
+                    return
+                yield action
+        else:
+            yield from self._move("transfer", np.r_[goal[:2], height], 82)
         yield from self._move("place", goal, 35)
         yield from self._hold("release", -1., 9)
         yield from self._move("retreat", self.tcp + UP * .085, 22)
@@ -234,8 +269,13 @@ class LiberoExpert:
         goals = [tuple(goal) for goal in self.env.parsed_problem["goal_state"]]
         initial = self.env.parsed_problem["initial_state"]
         order = {"turnon": 0, "open": 1, "in": 2, "on": 2, "close": 3, "turnoff": 3}
+        def priority(goal):
+            if self.recovery and goal[0] in {"in", "on"} and self._held(goal[1]):
+                return -1
+            return order[goal[0]]
+
         for _ in range(3):
-            for goal in sorted(goals, key=lambda goal: order[goal[0]]):
+            for goal in sorted(goals, key=priority):
                 if self.env._eval_predicate(goal):
                     continue
                 predicate, name, *args = goal
