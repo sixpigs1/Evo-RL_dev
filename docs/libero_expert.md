@@ -263,3 +263,47 @@ complete the development task. Raw sweep and verification logs are under
 The full locked run succeeded on 320/400 episodes. Eleven tasks remain below
 their gates. The previous qualifying tasks still qualify. MuJoCo and
 recording regressions passed 73 tests. Human-requested takeover is unchanged.
+
+## Stage 5 paired-object grasps and microwave insertion
+
+The two-box basket task now starts each new grasp from the reset wrist
+orientation, targets the box center, and withdraws vertically before moving
+across to the remaining object. This addresses observed collisions with boxes
+that already satisfied the basket predicate. The two-mug task detects the rim
+from the repeated-height collision geoms and approaches around that rim rather
+than pinching the center of the cup. The mug-and-pudding script uses the same
+cup geometry with a separate centered grasp for the pudding container.
+
+For the bowl on top of the cabinet, the expert adjusts the horizontal drop
+target from the current bowl position before releasing. For the bowl next to
+the cookie box, it abandons a blocked descent before closing the gripper and
+tries a different approach. Both use the existing Cartesian action and rate
+limits.
+
+The microwave cavity requires entry at the front. The new path lowers from
+outside the appliance and advances through the open door with the mug tilted
+to clear the roof. The selected candidate reached the containment predicate in
+five of six development runs, but in four of those runs the mug moved outward
+during withdrawal. Extra withdrawal clearance and deeper insertion trials did
+not reliably complete the compound task. The front insertion is available for
+further work on release and closing; this task is still below its gate.
+
+The top-drawer opening, transfer and grasp-order sweeps still did not complete
+the task. The bottom-drawer closing approach now lifts above the open drawer and descends
+from outside its footprint before pushing. This improved the locked result
+from 1/10 to 7/10. Raw trials
+and locked outcomes are under `outputs/libero_validation/stage5`.
+
+### Stage 5 locked verification
+
+| Suite | Successes out of 10 by task ID 0–9 |
+| --- | --- |
+| libero_spatial | 10 · 7 · 9 · 10 · 7 · 10 · 3 · 10 · 10 · 7 |
+| libero_object | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_goal | 10 · 10 · 10 · 0 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_10 | 10 · 8 · 10 · 7 · 10 · 10 · 10 · 10 · 3 · 0 |
+
+The locked result is 351/400, with 32 tasks at their gates. The canonical
+results combine the full suite and the targeted reruns for the changed
+profiles under `outputs/libero_validation/stage5/final`. Takeover remains
+operator-requested.

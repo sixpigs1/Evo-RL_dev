@@ -8,8 +8,9 @@ UP = np.array([0., 0., 1.])
 
 # Rim radius and height in metres, approach clearance in metres, yaw in radians.
 BOWL_APPROACH_PROFILES = {
-    "pick_up_the_black_bowl_next_to_the_ramekin": (.045, .037, .070, .35),
+    "pick_up_the_black_bowl_next_to_the_ramekin": (.045, .037, .070, .60),
     "pick_up_the_black_bowl_on_the_cookie_box": (.045, .037, .070, .35),
+    "pick_up_the_black_bowl_next_to_the_cookie_box": (.049, .037, .055, .65),
     "pick_up_the_black_bowl_on_the_stove": (.045, .037, .070, .35),
     "pick_up_the_black_bowl_in_the_top_drawer": (.040, .024, .065, .785),
 }
@@ -27,7 +28,6 @@ class LiberoExpert:
             wrapper.task.startswith(prefix) for prefix in (
                 "pick_up_the_black_bowl_on_the_cookie_box",
                 "pick_up_the_black_bowl_on_the_ramekin",
-                "pick_up_the_black_bowl_next_to_the_cookie_box",
             )
         ) or any(goal[0] == "in" and "basket" in goal[-1] for goal in self.env.parsed_problem["goal_state"])
         self.constrained_bowl = wrapper.task.startswith((
@@ -36,6 +36,13 @@ class LiberoExpert:
             "pick_up_the_black_bowl_in_the_top_drawer",
             "pick_up_the_black_bowl_on_the_stove",
         ))
+        self.bowl_by_cookie_box = wrapper.task.startswith("pick_up_the_black_bowl_next_to_the_cookie_box")
+        self.constrained_bowl |= self.bowl_by_cookie_box
+        self.mug_and_pudding = wrapper.task.startswith("LIVING_ROOM_SCENE6_put_the_white_mug")
+        self.cup_rim_grasps = self.mug_and_pudding or wrapper.task.startswith(
+            "LIVING_ROOM_SCENE5_put_the_white_mug"
+        )
+        self.two_small_boxes = wrapper.task.startswith("LIVING_ROOM_SCENE2_put_both_the_cream_cheese")
         self.wide_rim_grasp = wrapper.task.startswith((
             "pick_up_the_black_bowl_between_the_plate_and_the_ramekin",
             "pick_up_the_black_bowl_from_table_center",
@@ -46,9 +53,8 @@ class LiberoExpert:
             (profile for task, profile in BOWL_APPROACH_PROFILES.items() if wrapper.task.startswith(task)),
             (.046, .034, .085, 0.) if self.wide_rim_grasp else (.039, .028, .085, 0.),
         )
-        self.bowl_grasp_retry = (.049, .032, .060, 0.) if wrapper.task.startswith(
-            "pick_up_the_black_bowl_on_the_wooden_cabinet"
-        ) else self.bowl_approach
+        self.track_bowl_placement = wrapper.task.startswith("pick_up_the_black_bowl_on_the_wooden_cabinet")
+        self.bowl_grasp_retry = (.049, .032, .060, 0.) if self.track_bowl_placement else self.bowl_approach
         self.two_moka_pots = wrapper.task.startswith("KITCHEN_SCENE8_put_both_moka_pots")
         self.moka_lid_grasp = self.two_moka_pots or wrapper.task.startswith(
             "KITCHEN_SCENE3_turn_on_the_stove"
@@ -112,7 +118,8 @@ class LiberoExpert:
         return (centers - half).min(axis=0), (centers + half).max(axis=0)
 
     def _grasp(self, name):
-        nominal = self.rotation.copy()
+        rim_grasp = self.cup_rim_grasps and "mug" in name
+        nominal = self.reset_wrist_rotation.copy() if self.two_small_boxes or rim_grasp else self.rotation.copy()
         if self.recovery and self.wide_rim_grasp and "bowl" in name:
             # Replanning uses the calibrated grasp frame even if the caller
             # has already rolled the wrist away from its standard approach.
@@ -132,6 +139,9 @@ class LiberoExpert:
                             if abs(neighbor[2] - center[2]) < .06), default=np.inf)
 
             approaches = sorted((*approaches, (-1, -np.pi / 2), (1, np.pi / 2)), key=clearance, reverse=True)
+        box_grasp = self.two_small_boxes and ("cream_cheese" in name or "butter" in name)
+        if box_grasp:
+            approaches = ((1, 0.), (-1, np.pi / 2), (1, -np.pi / 2), (-1, np.pi))
         for attempt, (side, heading) in enumerate(approaches):
             bowl_approach = self.bowl_grasp_retry if attempt % 2 else self.bowl_approach
             point = self.position(name)
@@ -155,28 +165,56 @@ class LiberoExpert:
             elif lid_grasp:
                 point[:2] = (low[:2] + high[:2]) * .5
                 point[2] = low[2] + (high[2] - low[2]) * .80
+            elif rim_grasp:
+                geom_ids = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
+                heights = self.model.geom_pos[geom_ids, 2].round(3)
+                # The cup wall uses a ring of boxes at a shared height. Its
+                # center and radius exclude the protruding handle.
+                ring_ids = [geom for geom, z in zip(geom_ids, heights, strict=True)
+                            if z > .04 and np.count_nonzero(heights == z) >= 4]
+                ring = self.data.geom_xpos[ring_ids or geom_ids, :2]
+                center = ring.mean(axis=0)
+                radius = np.median(np.linalg.norm(ring - center, axis=1))
+                point[:2] = center + side * radius * 1.10 * fingers[:2]
+                point[2] = high[2] - .012
             elif "mug" in name or "moka_pot" in name:
                 point[2] = low[2] + (high[2] - low[2]) * .76
                 point += side * (high[1] - low[1]) * .20 * fingers
             else:
                 point[2] = low[2] + (high[2] - low[2]) * (.60 if side else .78)
                 point[0] += side * .004
+            if self.mug_and_pudding and "chocolate_pudding" in name:
+                self.rotation = Rotation.from_rotvec(UP * heading).as_matrix() @ self.reset_wrist_rotation
+                point[:2] = (low[:2] + high[:2]) * .5
+                point[2] = low[2] + (high[2] - low[2]) * .70
+            if box_grasp:
+                self.rotation = Rotation.from_rotvec(UP * (heading + .35)).as_matrix() @ nominal
+                point[:2] = (low[:2] + high[:2]) * .5
+                point[2] = low[2] + (high[2] - low[2]) * .58
             self.grip = -1.
             hover = point + UP * (bowl_approach[2] if "bowl" in name else .085)
-            if not self.direct_approach and self.tcp[2] < hover[2] - .025:
+            if (not self.direct_approach or box_grasp) and self.tcp[2] < hover[2] - .025:
                 yield from self._move("clear_obstacles", np.r_[self.tcp[:2], hover[2]], 24)
-            yield from self._move("approach", hover, 35 if self.direct_approach else 55)
+            approach_steps = 32 if self.bowl_by_cookie_box else (35 if self.direct_approach else 55)
+            yield from self._move("approach", hover, approach_steps)
             if self.constrained_bowl and np.linalg.norm(self.tcp[:2] - hover[:2]) > .037:
                 yield from self._move("retreat_blocked_approach", self.tcp + UP * .045, 14)
                 continue
-            yield from self._move("descend", point, 30 if self.direct_approach else 25, .005)
+            if self.bowl_by_cookie_box:
+                yield from self._move("descend", point, 21, .008)
+                if np.linalg.norm(self.tcp - point) > .028:
+                    yield from self._move("retreat_blocked_descent", self.tcp + UP * .05, 13)
+                    continue
+            else:
+                yield from self._move("descend", point, 30 if self.direct_approach else 25, .005)
             yield from self._hold("grasp", 1., 10)
             if self._held(name):
                 yield from self._move("lift", self.tcp + UP * .095)
                 if self._held(name):
                     return
             yield from self._hold("release_failed_grasp", -1., 6)
-            yield from self._move("retreat", self.tcp + UP * .06, 18)
+            retreat_height, retreat_steps = (.05, 14) if self.bowl_by_cookie_box else (.06, 18)
+            yield from self._move("retreat", self.tcp + UP * retreat_height, retreat_steps)
         self.rotation = nominal
 
     def _place(self, name, target, occupied):
@@ -185,6 +223,9 @@ class LiberoExpert:
         else:
             yield from self._grasp(name)
         if not self._held(name):
+            return
+        if target == "microwave_1_heating_region":
+            yield from self._insert_mug(name, target)
             return
         delta = self.tcp - self.position(name)
         goal = self.position(target)
@@ -197,7 +238,8 @@ class LiberoExpert:
             goal[2] += .045
         goal[2] += self.position(name)[2] - self._bounds(name)[0][2] + .012
         goal += delta
-        height = max(self.tcp[2], goal[2] + .105)
+        track_placement = self.track_bowl_placement and "bowl" in name and "plate" in target
+        height = max(self.tcp[2] - .023, goal[2] + .070) if track_placement else max(self.tcp[2], goal[2] + .105)
         if not self.direct_approach and self.tcp[2] < height - .02:
             yield from self._move("raise_for_transfer", np.r_[self.tcp[:2], height], 30)
         if self.recovery:
@@ -207,13 +249,50 @@ class LiberoExpert:
                 yield action
         else:
             yield from self._move("transfer", np.r_[goal[:2], height], 82)
-        if self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target:
+        if track_placement or (self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target):
             # Rim grasps can rotate or slip by a few millimetres while carrying.
             # Align the object in world coordinates before opening the gripper.
             goal[:2] = self.tcp[:2] + self.position(target)[:2] - self.position(name)[:2]
-        yield from self._move("place", goal, 35)
+        if track_placement:
+            self.stage = "place"
+            for _ in range(35):
+                if self._held(name):
+                    residual = self.position(target)[:2] - self.position(name)[:2]
+                    if np.linalg.norm(residual) < .012 and abs(self.tcp[2] - goal[2]) < .013:
+                        break
+                    goal[:2] = self.tcp[:2] + np.clip(residual, -.03, .03)
+                yield self._action(goal)
+        else:
+            yield from self._move("place", goal, 35)
         yield from self._hold("release", -1., 9)
-        yield from self._move("retreat", self.tcp + UP * .085, 22)
+        retreat_height, retreat_steps = (.14, 26) if self.two_small_boxes else (.085, 22)
+        yield from self._move("retreat", self.tcp + UP * retreat_height, retreat_steps)
+
+    def _insert_mug(self, name, target):
+        # The cavity is accessible from its front. Lowering directly above the
+        # heating region collides with the roof even with the door open.
+        site = self.model.site(target).id
+        orientation = self.data.site_xmat[site].reshape(3, 3)
+        front = -orientation[:, 1]
+        sideways = orientation[:, 0]
+        target_center = self.position(target) - .035 * sideways + .020 * front
+        staging = target_center + .165 * front
+        staging[2] = max(self.tcp[2], target_center[2] + .14)
+        yield from self._move("transfer_to_mouth", staging, 65)
+        self.rotation = Rotation.from_rotvec(sideways * np.deg2rad(75)).as_matrix() @ self.rotation
+        yield from self._hold("tilt_at_mouth", 1., 20)
+        if not self._held(name):
+            return
+        offset = self.tcp - self.position(name)
+        floor = target_center[2] - .072
+        target_center[2] = floor + self.position(name)[2] - self._bounds(name)[0][2] + .006
+        final = target_center + offset
+        entry = final + .15 * front
+        yield from self._move("lower_outside_mouth", entry, 38)
+        yield from self._move("insert_through_mouth", final, 52)
+        yield from self._hold("release_inserted", -1., 10)
+        yield from self._move("retreat_from_mouth", self.tcp + .15 * front, 40)
+        yield from self._move("clear_shell", self.tcp + UP * .10, 23)
 
     def _articulate(self, predicate, name):
         state = self.env.object_states_dict[name]
@@ -260,14 +339,18 @@ class LiberoExpert:
             direction = axis * np.sign(q)
             front = max((self.data.geom_xpos[g] for g in candidates),
                         key=lambda point: np.dot(point, direction)).copy()
-            self.rotation = np.column_stack((np.cross(-direction, UP), -UP, -direction))
             self.grip = 1.
-            start = front + .07 * direction - .01 * UP
-            yield from self._move("approach_drawer_front", start + .055 * UP, 42)
-            yield from self._move("lower_to_drawer_front", start, 28)
-            yield from self._move("push_drawer_closed", start - (.088 + abs(q)) * direction, 60)
+            start = front + .10 * direction - .015 * UP
+            hover = start.copy()
+            hover[2] = max(self.tcp[2], front[2] + .16)
+            if self.tcp[2] < hover[2] - .015:
+                yield from self._move("lift_above_drawer", np.r_[self.tcp[:2], hover[2]], 29)
+            yield from self._move("approach_drawer_front", hover, 46)
+            self.rotation = np.column_stack((np.cross(-direction, UP), -UP, -direction))
+            yield from self._move("lower_to_drawer_front", start, 34)
+            yield from self._move("push_drawer_closed", start - (.123 + abs(q)) * direction, 60)
             self.rotation = original_rotation
-            yield from self._move("retreat_drawer_front", self.tcp + direction * .07 + UP * .035, 22)
+            yield from self._move("retreat_drawer_front", self.tcp + direction * .07 + UP * .035, 20)
             return
         if "stove" in name:
             handle = anchor + UP * .031
