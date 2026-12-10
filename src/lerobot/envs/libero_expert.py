@@ -82,6 +82,21 @@ class LiberoExpert:
             self.previous[:] = action[:3]
             self.angular[:] = action[3:6]
             self.grip = float(action[6])
+        initial_pose = wrapper.task.partition("_initstate_")[2].partition("_")[0]
+        if not self.recovery and initial_pose.isdecimal() and int(initial_pose) > 0:
+            goals = self.env.parsed_problem["goal_state"]
+            tabletop_placement = all(
+                goal[0] in {"in", "on"}
+                and any(surface in goal[-1] for surface in ("plate", "basket", "caddy"))
+                for goal in goals
+            )
+            if tabletop_placement and not self.track_bowl_placement:
+                # Start top-down grasps from the standard Panda tool axes
+                # even if the Plus perturbation leaves the wrist tilted.
+                tabletop_wrist = np.array([[0., 1., 0.], [1., 0., 0.], [0., 0., -1.]])
+                if Rotation.from_matrix(tabletop_wrist @ self.rotation.T).magnitude() > .15:
+                    self.reset_wrist_rotation = tabletop_wrist
+                    self.rotation = tabletop_wrist
         self.plan = self._plan()
 
     @property

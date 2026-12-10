@@ -497,8 +497,8 @@ the drawer and failed the containment predicate during placement. Raw
 results, variant manifests, and per-task and per-difficulty summaries are
 under `outputs/libero_validation/plus-robustness` on the 4090.
 
-The optimized experts loaded all 323 variants and completed **304/323**
-(94.1%). The difficulty-stratified subset improved to **132/141** (93.6%).
+The optimized experts loaded all 323 variants and completed **309/323**
+(95.7%). The difficulty-stratified subset improved to **135/141** (95.7%).
 Every original task completed at least one Plus variant. Results combine
 the full sweep with paired reruns of the tasks affected by subsequent
 changes, using the same manifest and initial states.
@@ -510,8 +510,14 @@ changes, using the same manifest and initial states.
 | Language instructions | 44 / 45 |
 | Light conditions | 47 / 48 |
 | Objects layout | 41 / 46 |
-| Robot initial states | 33 / 42 |
+| Robot initial states | 38 / 42 |
 | Sensor noise | 45 / 46 |
+
+The robot-initial-state group gained five successes by targeting the
+standard Panda tabletop grasp frame from a perturbed wrist pose. This
+applies to nominal tabletop placement policies. The arm follows the
+ordinary bounded Cartesian actions to reach that frame. All previously
+successful variants in this group still passed on the same 42 cases.
 
 ## Original LIBERO 90% gate
 
