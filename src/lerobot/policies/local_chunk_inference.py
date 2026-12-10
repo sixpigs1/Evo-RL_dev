@@ -11,6 +11,8 @@ from lerobot.policies.utils import prepare_observation_for_inference
 
 class LocalChunkInference(AsyncActionBuffer):
     def __init__(self, policy, preprocessor, postprocessor, config, *, task, robot_type, action_dim, action_names=()):
+        if config.rtc.enabled:
+            raise ValueError("This RTC option requires the remote chunk backend.")
         if config.smoothing_action_names and getattr(policy.config, "action_smoothing_indices", []):
             raise ValueError("Select either model or controller smoothing.")
         super().__init__(

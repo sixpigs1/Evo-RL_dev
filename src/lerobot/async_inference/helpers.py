@@ -34,6 +34,7 @@ from lerobot.policies import (  # noqa: F401
     SmolVLAConfig,
     VQBeTConfig,
 )
+from lerobot.policies.rtc.configuration_rtc import RTCConfig
 from lerobot.robots.robot import Robot
 from lerobot.utils.constants import OBS_IMAGES, OBS_STATE, OBS_STR
 from lerobot.utils.utils import init_logging
@@ -269,11 +270,22 @@ class BufferedActions:
         return self.actions
 
 
+@dataclass(frozen=True)
+class RTCChunkReference:
+    previous_chunk_id: int
+    offset: int
+    inference_delay: int
+
+
+REMOTE_RTC_METADATA = ("lerobot-remote-rtc", "1")
+
+
 @dataclass
 class TimedObservation(TimedData):
     observation: RawObservation
     must_go: bool = False
     reset_policy: bool = False
+    rtc_reference: RTCChunkReference | None = None
 
     def get_observation(self):
         return self.observation
@@ -327,6 +339,7 @@ class RemotePolicyConfig:
     acp_cfg_beta: float = 1.0
     acp_velocity_cfg: bool = False
     controller_smoothing: bool = False
+    rtc: RTCConfig | None = None
 
 
 def _compare_observation_states(obs1_state: torch.Tensor, obs2_state: torch.Tensor, atol: float) -> bool:

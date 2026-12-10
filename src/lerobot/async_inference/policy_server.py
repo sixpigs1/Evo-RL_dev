@@ -25,6 +25,7 @@ python -m lerobot.async_inference.policy_server \
 """
 
 import logging
+import math
 import pickle  # nosec
 import threading
 import time
@@ -66,6 +67,8 @@ from lerobot.utils.constants import ACTION, OBS_STR
 from .configs import PolicyServerConfig
 from .helpers import (
     BufferedActions,
+    REMOTE_RTC_METADATA,
+    RTCChunkReference,
     FPSTracker,
     Observation,
     RemotePolicyConfig,
@@ -110,6 +113,8 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         self.action_names: list[str] = []
         self.robot_type: str | None = None
         self.inference_mode: str = "action_chunk"
+        self.rtc_config = None
+        self.rtc_chunks: dict[int, torch.Tensor] = {}
         self.acp_inference = ACPInferenceConfig()
         self.cond_policy_runtime_state: dict[str, Any] | None = None
         self.uncond_policy_runtime_state: dict[str, Any] | None = None
@@ -136,6 +141,7 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         self.logger.info(f"Client {client_id} connected and ready")
         with self._policy_lock:
             self._reset_server()
+            self.rtc_chunks.clear()
             self.last_processed_obs = None
             for component in (self.policy, self.preprocessor, self.postprocessor):
                 if component is not None:
@@ -186,6 +192,17 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             f"ACP velocity CFG: {getattr(policy_specs, 'acp_velocity_cfg', False)}"
         )
 
+        rtc = getattr(policy_specs, "rtc", None)
+        if rtc is not None and rtc.enabled:
+            if inference_mode != "action_chunk" or getattr(policy_specs, "acp_enable", False):
+                raise ValueError("Remote RTC requires action_chunk mode and ACP disabled.")
+            if not callable(getattr(policy_class, "configure_remote_rtc", None)):
+                raise ValueError(f"Policy {policy_specs.policy_type!r} does not support remote RTC.")
+            if rtc.execution_horizon <= 0 or not math.isfinite(rtc.max_guidance_weight):
+                raise ValueError("Remote RTC requires a positive horizon and finite guidance weight.")
+        else:
+            rtc = None
+
         key = (
             policy_specs.policy_type, policy_specs.pretrained_name_or_path, policy_specs.device,
             tuple(sorted(policy_specs.rename_map.items())),
@@ -212,6 +229,7 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
                 raise ValueError("Select either server or controller action smoothing.")
             if key == self._loaded_policy_key:
                 self._validate_action_horizon()
+                self._configure_remote_rtc(rtc, context)
                 self._reset_policy_runtime_state()
                 self.logger.info("Reusing loaded policy after reconnect")
                 return services_pb2.Empty()
@@ -254,6 +272,7 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             self._validate_action_horizon()
             self.rename_map = self._extract_rename_map(self.preprocessor)
             self._log_action_space_mode(self.preprocessor, self.postprocessor)
+            self._configure_remote_rtc(rtc, context)
             self._reset_policy_runtime_state()
             self._loaded_policy_key = key
 
@@ -262,6 +281,31 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         self.logger.info(f"Time taken to put policy on {self.device}: {end - start:.4f} seconds")
 
         return services_pb2.Empty()
+
+    def _configure_remote_rtc(self, rtc, context):
+        configure = getattr(self.policy, "configure_remote_rtc", None)
+        if rtc is not None and getattr(self.policy.config, "use_relative_actions", False):
+            raise ValueError("Remote RTC currently requires absolute-action checkpoints.")
+        if configure is not None:
+            configure(rtc)
+        self.rtc_config = rtc
+        if rtc is not None:
+            context.set_trailing_metadata((REMOTE_RTC_METADATA,))
+
+    def _rtc_guidance(self, reference):
+        if reference is None:
+            return {}
+        if self.rtc_config is None or not isinstance(reference, RTCChunkReference):
+            raise ValueError("Invalid remote RTC reference.")
+        previous = self.rtc_chunks.get(reference.previous_chunk_id)
+        if previous is None or not 0 <= reference.offset < previous.shape[1] or reference.inference_delay < 0:
+            raise ValueError("Remote RTC referenced an unavailable action prefix.")
+        prefix = previous[:, reference.offset:]
+        return {
+            "prev_chunk_left_over": prefix,
+            "inference_delay": reference.inference_delay,
+            "execution_horizon": min(prefix.shape[1], reference.inference_delay + self.rtc_config.execution_horizon),
+        }
 
     def _validate_action_horizon(self):
         horizon = getattr(self.policy.config, "chunk_size", None)
@@ -281,6 +325,7 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         if self.postprocessor is not None:
             self.postprocessor.reset()
 
+        self.rtc_chunks.clear()
         self.cond_policy_runtime_state = None
         self.uncond_policy_runtime_state = None
         if (
@@ -527,10 +572,11 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         self,
         observation: dict[str, torch.Tensor],
         cfg_positive_observation: dict[str, torch.Tensor] | None = None,
+        **rtc_guidance,
     ) -> torch.Tensor:
         """从 policy 取 action chunk；velocity CFG 时额外透传 positive batch。"""
         if cfg_positive_observation is None:
-            chunk = self.policy.predict_action_chunk(observation)
+            chunk = self.policy.predict_action_chunk(observation, **rtc_guidance)
         else:
             chunk = guided_chunk_method(self.policy)(
                 observation, cfg_positive_observation, beta=self.acp_inference.cfg_beta
@@ -770,10 +816,21 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
 
         """3. Get action chunk"""
         start_inference = time.perf_counter()
-        if cfg_positive_observation is None:
+        reference = getattr(observation_t, "rtc_reference", None)
+        if reference is not None:
+            action_tensor = self._get_action_chunk(observation, **self._rtc_guidance(reference))
+        elif cfg_positive_observation is None:
             action_tensor = self._get_action_chunk(observation)
         else:
             action_tensor = self._get_action_chunk(observation, cfg_positive_observation)
+        if self.rtc_config is not None:
+            # Keep the acknowledged predecessor as well as the new candidate. The client may
+            # discard a late candidate and reference the predecessor again.
+            previous_id = reference.previous_chunk_id if reference is not None else None
+            self.rtc_chunks = {
+                key: chunk for key, chunk in self.rtc_chunks.items() if key == previous_id
+            }
+            self.rtc_chunks[observation_t.get_timestep()] = action_tensor.detach().clone()
         inference_time = time.perf_counter() - start_inference
         self.logger.info(
             f"Preprocessing and inference took {inference_time:.4f}s, action shape: {action_tensor.shape}"

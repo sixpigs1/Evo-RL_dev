@@ -8,6 +8,8 @@ from time import perf_counter
 import numpy as np
 import torch
 
+from lerobot.policies.rtc.configuration_rtc import RTCConfig
+
 logger = logging.getLogger(__name__)
 
 
@@ -35,6 +37,7 @@ class AsyncInferenceConfig:
     record_diagnostics: bool = True
     blend_mode: str = "linear"
     prefetch: bool = True
+    rtc: RTCConfig = field(default_factory=RTCConfig)
 
 
 class AsyncActionBuffer:
@@ -87,6 +90,9 @@ class AsyncActionBuffer:
     def _predict(self, observation, reset):
         raise NotImplementedError
 
+    def _submit_prediction(self, observation):
+        return self.worker.submit(self._predict, observation, self.reset_next)
+
     def _smooth(self, actions):
         if self.smoothing_indices:
             return smooth_action_chunk(torch.from_numpy(actions), self.smoothing_indices).numpy()
@@ -108,7 +114,7 @@ class AsyncActionBuffer:
         self.events.append(event)
         if len(fresh) == 0:
             logger.warning("Discarded expired Action chunk (%d ticks old).", expired)
-            return
+            return False
         old = self.chunk[max(0, tick - self.chunk_start) :]
         overlap = min(len(old), len(fresh), self.config.blend_steps)
         event["blend_steps"] = overlap
@@ -125,6 +131,7 @@ class AsyncActionBuffer:
             "Action chunk: %.0f ms inference, %d expired, %d blended, %d available",
             (completed_at - self.request_time) * 1000, expired, overlap, len(fresh),
         )
+        return True
 
     def step(self, observation, tick):
         """Return this tick's target or None if no current target is available."""
@@ -161,6 +168,6 @@ class AsyncActionBuffer:
             snapshot = {key: value.copy() if isinstance(value, np.ndarray) else value for key, value in observation.items()}
             self.request_tick = tick
             self.request_time = perf_counter()
-            self.pending = self.worker.submit(self._predict, snapshot, self.reset_next)
+            self.pending = self._submit_prediction(snapshot)
             self.reset_next = False
         return self.chunk[offset] if 0 <= offset < len(self.chunk) else None

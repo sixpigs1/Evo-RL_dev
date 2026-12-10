@@ -1159,6 +1159,11 @@ class PI05Policy(PreTrainedPolicy):
             ACTION: deque(maxlen=self.config.n_action_steps),
         }
 
+    def configure_remote_rtc(self, config):
+        """Enable optional chunk guidance for the current serving session."""
+        self.config.rtc_config = config
+        self.init_rtc_processor()
+
     def init_rtc_processor(self):
         """Initialize RTC processor if RTC is enabled in config."""
         self.rtc_processor = None
