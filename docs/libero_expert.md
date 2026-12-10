@@ -564,3 +564,42 @@ parallelism to the machine's available memory. Full acceptance evaluates
 the seven category rates individually, with one official trial per variant.
 The state expert uses simulator geometry and contacts. Pixel perturbations
 do not enter its action calculation in physics-only mode.
+
+### Robot initial-state category
+
+The Robot Initial States category covers all 1,550 official variants.
+The reference at `3f6255d` completed 1,352 (87.2%). Paired reruns of the
+298 variants in the eight affected tasks and the reference results for
+the other 1,252 yield 1,420/1,550 (91.6%). Both runs use the same official
+initial states, step caps, and success predicates.
+
+| Task or task group | Reference | Optimized |
+| --- | ---: | ---: |
+| Move the bowl next to the cookie box onto the plate | 19 / 27 | 25 / 27 |
+| Put the bowl on the plate or stove | 65 / 75 | 75 / 75 |
+| Push the plate to the front of the stove | 24 / 40 | 40 / 40 |
+| Open the middle drawer | 25 / 43 | 32 / 43 |
+| Put both moka pots on the stove | 15 / 34 | 34 / 34 |
+| Put the wine bottle on the rack or cabinet | 69 / 79 | 79 / 79 |
+
+The expert aligns the grasp or push with the Panda tool frame, waits for
+wrist alignment on cookie-box approaches, uses the live knob position
+when retrying the second moka pot, and clears the cabinet before trying
+the opposite wrist orientation on middle-drawer retries. The new
+initial-pose adjustments are scoped to the relevant Plus tasks during
+ordinary expert execution. Explicit handoff continues to start from
+the supplied action and current simulator state.
+
+The paired comparison found 69 newly successful variants and one
+regression. In the Spatial cookie-box task, official variant 474 now
+fails during grasp. The largest remaining groups of Robot failures are
+placing a bowl in the upper drawer (34), placing a bowl in the lower
+drawer and closing it (24), and putting a mug in the microwave and
+closing it (15).
+
+On the 4090, `outputs/libero_validation/plus-robustness` contains
+`full-repro-manifest.json`, the complete Robot reference
+`robot-baseline-final.jsonl`, the paired Robot report input
+`robot-final-report-rows.jsonl`, and the separate full sweep for the
+other categories in `nonrobot-full-run/`. The six other category
+rates require their own full coverage before they can be accepted.

@@ -5,6 +5,7 @@ from scipy.spatial.transform import Rotation
 
 SUPPORTED_SUITES = ("libero_spatial", "libero_object", "libero_goal", "libero_10")
 UP = np.array([0., 0., 1.])
+PANDA_TABLETOP_ROTATION = np.array([[0., 1., 0.], [1., 0., 0.], [0., 0., -1.]])
 
 # Rim radius and height in metres, approach clearance in metres, yaw in radians.
 BOWL_APPROACH_PROFILES = {
@@ -84,7 +85,18 @@ class LiberoExpert:
             self.grip = float(action[6])
         initial_pose = wrapper.task.partition("_initstate_")[2].partition("_")[0]
         perturbed_robot_start = not self.recovery and initial_pose.isdecimal() and int(initial_pose) > 0
+        self.perturbed_two_pots = perturbed_robot_start and self.two_moka_pots
+        self.perturbed_plate_push = perturbed_robot_start and wrapper.task.startswith(
+            "push_the_plate_to_the_front_of_the_stove_"
+        )
         self.settle_cookie_wrist = perturbed_robot_start and self.bowl_by_cookie_box
+        self.retry_middle_drawer = perturbed_robot_start and wrapper.task.startswith(
+            "open_the_middle_drawer_of_the_cabinet_"
+        )
+        self.middle_drawer_attempts = 0
+        self.perturbed_goal_bowl = perturbed_robot_start and wrapper.task.startswith(
+            ("put_the_bowl_on_the_plate_", "put_the_bowl_on_the_stove_")
+        )
         if perturbed_robot_start:
             goals = self.env.parsed_problem["goal_state"]
             tabletop_placement = all(
@@ -92,13 +104,18 @@ class LiberoExpert:
                 and any(surface in goal[-1] for surface in ("plate", "basket", "caddy"))
                 for goal in goals
             )
-            if tabletop_placement and not self.track_bowl_placement:
+            wine_placement = wrapper.task.startswith(
+                ("put_the_wine_bottle_on_the_rack_", "put_the_wine_bottle_on_top_of_the_cabinet_")
+            )
+            use_tabletop_wrist = (
+                tabletop_placement or self.perturbed_goal_bowl or self.perturbed_two_pots or wine_placement
+            )
+            if use_tabletop_wrist and not self.track_bowl_placement:
                 # Start top-down grasps from the standard Panda tool axes
                 # even if the Plus perturbation leaves the wrist tilted.
-                tabletop_wrist = np.array([[0., 1., 0.], [1., 0., 0.], [0., 0., -1.]])
-                if Rotation.from_matrix(tabletop_wrist @ self.rotation.T).magnitude() > .15:
-                    self.reset_wrist_rotation = tabletop_wrist
-                    self.rotation = tabletop_wrist
+                if Rotation.from_matrix(PANDA_TABLETOP_ROTATION @ self.rotation.T).magnitude() > .15:
+                    self.reset_wrist_rotation = PANDA_TABLETOP_ROTATION
+                    self.rotation = PANDA_TABLETOP_ROTATION
         self.plan = self._plan()
 
     @property
@@ -198,6 +215,8 @@ class LiberoExpert:
             approaches = ((1, 0.), (-1, np.pi / 2), (1, -np.pi / 2), (-1, np.pi))
         for attempt, (side, heading) in enumerate(approaches):
             bowl_approach = self.bowl_grasp_retry if attempt % 2 else self.bowl_approach
+            if self.perturbed_goal_bowl and "bowl" in name:
+                bowl_approach = (.046, .034, .080, .17)
             point = self.position(name)
             lid_grasp = self.moka_lid_grasp and "moka_pot" in name
             if "bowl" in name or "mug" in name or lid_grasp:
@@ -220,6 +239,12 @@ class LiberoExpert:
             elif lid_grasp:
                 point[:2] = (low[:2] + high[:2]) * .5
                 point[2] = low[2] + (high[2] - low[2]) * .80
+                if self.perturbed_two_pots and second_pot and attempt >= 1:
+                    # Locate the lid knob in the pot's live frame. Whole-pot
+                    # bounds include the offset handle and spout.
+                    geoms = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
+                    knob = max(geoms, key=lambda geom: self.model.geom_pos[geom, 2])
+                    point = self.data.geom_xpos[knob].copy() + .004 * UP
             elif rim_grasp:
                 geom_ids = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
                 heights = self.model.geom_pos[geom_ids, 2].round(3)
@@ -543,9 +568,24 @@ class LiberoExpert:
             yield from self._move("retreat", self.tcp + UP * .08, 22)
             return
         if slide:
-            self.rotation = np.column_stack((UP, np.cross(-direction, UP), -direction))
+            frame = np.column_stack((UP, np.cross(-direction, UP), -direction))
+            retry_middle = False
+            if self.retry_middle_drawer and name == "wooden_cabinet_1_middle_region" and opening:
+                retry_middle = self.middle_drawer_attempts > 0
+                self.middle_drawer_attempts += 1
+
             approach = handle + .085 * direction
-            yield from self._move("approach_handle", approach + UP * .07, 55)
+            approach_steps = 55
+            if retry_middle:
+                # Move outside the fixture before trying the symmetric wrist
+                # pose. The jaw axis stays aligned to the handle.
+                clear = handle + .24 * direction - .16 * np.cross(direction, UP) + .20 * UP
+                self.rotation = PANDA_TABLETOP_ROTATION
+                yield from self._move("clear_middle_drawer_fixture", clear, 48)
+                frame = frame @ Rotation.from_euler("z", 180, degrees=True).as_matrix()
+                approach_steps = 45
+            self.rotation = frame
+            yield from self._move("approach_handle", approach + UP * .07, approach_steps)
             yield from self._move("lower_to_handle", approach, 25)
         closing_microwave = predicate == "close" and name == "microwave_1"
         if closing_microwave:
@@ -595,7 +635,8 @@ class LiberoExpert:
         original_rotation = self.rotation.copy()
         # Approach above adjacent objects, then contact the inside of the plate rim
         # with the narrow face of the closed gripper.
-        self.rotation = Rotation.from_rotvec(UP * (np.pi / 2)).as_matrix() @ original_rotation
+        wrist = PANDA_TABLETOP_ROTATION if self.perturbed_plate_push else original_rotation
+        self.rotation = Rotation.from_rotvec(UP * (np.pi / 2)).as_matrix() @ wrist
         self.grip = 1.
         point -= direction * .050
         point[2] = low[2] + .008
