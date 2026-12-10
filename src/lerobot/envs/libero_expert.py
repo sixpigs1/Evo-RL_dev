@@ -83,7 +83,9 @@ class LiberoExpert:
             self.angular[:] = action[3:6]
             self.grip = float(action[6])
         initial_pose = wrapper.task.partition("_initstate_")[2].partition("_")[0]
-        if not self.recovery and initial_pose.isdecimal() and int(initial_pose) > 0:
+        perturbed_robot_start = not self.recovery and initial_pose.isdecimal() and int(initial_pose) > 0
+        self.settle_cookie_wrist = perturbed_robot_start and self.bowl_by_cookie_box
+        if perturbed_robot_start:
             goals = self.env.parsed_problem["goal_state"]
             tabletop_placement = all(
                 goal[0] in {"in", "on"}
@@ -250,6 +252,15 @@ class LiberoExpert:
                 yield from self._move("clear_obstacles", np.r_[self.tcp[:2], hover[2]], 24)
             approach_steps = 32 if self.bowl_by_cookie_box else (35 if self.direct_approach else 55)
             yield from move_to_grasp("approach", hover, approach_steps, .009)
+            if self.settle_cookie_wrist and np.linalg.norm(self.tcp - hover) < .038:
+                # Near the cookie box, finish turning the wrist before descending.
+                for _ in range(16):
+                    current = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3)
+                    error = Rotation.from_matrix(self.rotation @ current.T).magnitude()
+                    if error < .15:
+                        break
+                    self.stage = "settle_grasp_wrist"
+                    yield self._action(hover)
             if self.constrained_bowl and np.linalg.norm(self.tcp[:2] - hover[:2]) > .037:
                 yield from self._move("retreat_blocked_approach", self.tcp + UP * .045, 14)
                 continue

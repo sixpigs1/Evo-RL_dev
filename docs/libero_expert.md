@@ -540,3 +540,27 @@ cookie-box bowl alignment with descent, slide the crowded cream-cheese
 package into a clear pinch location after a blocked descent, and retain
 the pinch during microwave closure by rotating the wrist with the door.
 The 4090 raw results are under `outputs/libero_validation/target-90/final`.
+
+### Full-catalog state-expert evaluation
+
+Use the exact pinned Plus runtime and official classification when building
+the full manifest and its state cache. The cache contains the first official
+state and task metadata for each manifest entry. The cached launcher uses the
+same environment, seeded reset, control actions, and success predicate as the
+regular launcher. A 28-variant comparison across all seven categories
+matched success, step count, and final expert stage in every case.
+
+```sh
+python examples/libero/plus_manifest.py task_classification.json outputs/plus_full.json \
+  --base-bddl-dir /path/to/original/libero/libero/bddl_files --all-variants
+python examples/libero/plus_state_cache.py outputs/plus_full.json outputs/plus_states.npz
+python examples/libero/benchmark_plus_state.py outputs/plus_full.json --physics-only \
+  --state-cache outputs/plus_states.npz --shards 12 --shard 0 > outputs/plus_full_0.jsonl
+python examples/libero/report_plus.py outputs/plus_full.json outputs/plus_full_*.jsonl
+```
+
+Run each of the 12 shard indices once with a distinct output file. Adjust
+parallelism to the machine's available memory. Full acceptance evaluates
+the seven category rates individually, with one official trial per variant.
+The state expert uses simulator geometry and contacts. Pixel perturbations
+do not enter its action calculation in physics-only mode.

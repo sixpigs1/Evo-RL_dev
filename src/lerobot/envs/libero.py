@@ -20,17 +20,18 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import gymnasium as gym
 import numpy as np
-import torch
 from gymnasium import spaces
-from libero.libero import benchmark, get_libero_path
+from libero.libero import get_libero_path
 from libero.libero.envs import OffScreenRenderEnv
 from libero.libero.envs.env_wrapper import ControlEnv
 
-from lerobot.processor import RobotObservation
+if TYPE_CHECKING:
+    from libero.libero import benchmark
+    from lerobot.processor import RobotObservation
 
 
 def _parse_camera_names(camera_name: str | Sequence[str]) -> list[str]:
@@ -48,6 +49,8 @@ def _parse_camera_names(camera_name: str | Sequence[str]) -> list[str]:
 
 def _get_suite(name: str) -> benchmark.Benchmark:
     """Instantiate a LIBERO suite by name with clear validation."""
+    from libero.libero import benchmark
+
     bench = benchmark.get_benchmark_dict()
     if name not in bench:
         raise ValueError(f"Unknown LIBERO suite '{name}'. Available: {', '.join(sorted(bench.keys()))}")
@@ -71,6 +74,7 @@ def _select_task_ids(total_tasks: int, task_ids: Iterable[int] | None) -> list[i
 def get_plus_init_states(task_suite: Any, task_id: int) -> np.ndarray:
     # Plus resolves view and language perturbations to their base state file
     # and object-layout variants to a separate collection of states.
+    import torch
     from numpy.core.multiarray import _reconstruct
 
     dtype_classes = [type(np.dtype(dtype)) for dtype in (np.float32, np.float64)]
@@ -80,6 +84,8 @@ def get_plus_init_states(task_suite: Any, task_id: int) -> np.ndarray:
 
 
 def get_task_init_states(task_suite: Any, i: int) -> np.ndarray:
+    import torch
+
     init_states_path = (
         Path(get_libero_path("init_states"))
         / task_suite.tasks[i].problem_folder
@@ -131,6 +137,7 @@ class LiberoEnv(gym.Env):
         autoreset: bool = True,
         camera_obs: bool = True,
         plus: bool = False,
+        cached_init_states: np.ndarray | None = None,
     ):
         super().__init__()
         self.task_id = task_id
@@ -164,7 +171,12 @@ class LiberoEnv(gym.Env):
         self.episode_length = episode_length
         # Load once and keep
         load_states = get_plus_init_states if plus else get_task_init_states
-        self._init_states = load_states(task_suite, self.task_id) if self.init_states else None
+        if cached_init_states is not None:
+            if not self.init_states or len(cached_init_states) == 0:
+                raise ValueError("Cached LIBERO states require enabled initial states and at least one state")
+            self._init_states = cached_init_states
+        else:
+            self._init_states = load_states(task_suite, self.task_id) if self.init_states else None
         self._reset_stride = n_envs  # when performing a reset, append `_reset_stride` to `init_state_id`.
 
         self.init_state_id = self.episode_index  # tie each sub-env to a fixed init state

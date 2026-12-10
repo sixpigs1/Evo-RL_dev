@@ -63,8 +63,18 @@ def main():
         "--base-bddl-dir", type=Path,
         help="Pinned original LIBERO BDDL directory. Adds task-by-perturbation coverage to the sample.",
     )
+    parser.add_argument("--all-variants", action="store_true", help="Schedule the entire official catalog.")
     args = parser.parse_args()
     manifest = build_manifest(json.loads(args.classification.read_text()), args.base_bddl_dir)
+    if args.all_variants:
+        strata = {
+            (row["suite"], row["name"])
+            for row in manifest["sample"] if row.get("official_stratum", True)
+        }
+        manifest["sample"] = [
+            {**row, "official_stratum": (row["suite"], row["name"]) in strata}
+            for row in manifest["catalog"]
+        ]
     args.output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     print(f"{len(manifest['catalog'])} classified variants, {len(manifest['sample'])} sampled variants")
 
