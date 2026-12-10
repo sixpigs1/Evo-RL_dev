@@ -446,3 +446,91 @@ All 73 MuJoCo and recording regression tests passed. These results cover
 nominal expert execution. An external operator requests any expert
 takeover, and the 400-episode run measures nominal success from official
 initial states.
+
+## LIBERO-Plus robustness sweep
+
+The frozen sample combines one variant per nonempty suite, perturbation
+category, and difficulty stratum with one variant for each original task
+and perturbation category. It covers 323 distinct variants, 141 difficulty
+strata, and all 280 combinations of the 40 original tasks and seven
+perturbation categories. Selection uses a deterministic hash of each
+variant name. Each rollout uses the first official initial state and
+one trial, with 30 settling steps and the Plus runner's 600-step limit
+(700 for LIBERO-10).
+
+```sh
+python examples/libero/plus_manifest.py task_classification.json outputs/plus_coverage.json \
+  --base-bddl-dir /path/to/original/libero/libero/bddl_files
+python examples/libero/benchmark_plus.py outputs/plus_coverage.json --physics-only \
+  --shards 1 --shard 0 > outputs/plus_results.jsonl
+python examples/libero/report_plus.py outputs/plus_coverage.json outputs/plus_results.jsonl
+```
+
+Shards can run in separate processes with distinct output files. The
+report verifies that every selected variant appears once and includes
+load failures in the denominator. This is a state-feedback expert
+evaluation. In physics-only mode the expert sees live poses, contacts,
+and BDDL goals and skips image rendering and sensor postprocessing.
+A separate RGB smoke run repeated one sampled variant per category, with
+official image noise enabled. All seven reached the same outcomes at the
+same step counts as their physics-only runs.
+
+The reference expert at `0b7700a` loaded all 323 variants and succeeded in
+295. The original-suite step caps would count 292 of those successes.
+The 141-variant difficulty-stratified subset yielded 124 successes.
+
+| Perturbation | Reference successes |
+| --- | ---: |
+| Background textures | 44 / 48 |
+| Camera viewpoints | 46 / 48 |
+| Language instructions | 43 / 45 |
+| Light conditions | 45 / 48 |
+| Objects layout | 40 / 46 |
+| Robot initial states | 33 / 42 |
+| Sensor noise | 44 / 46 |
+
+The upper-drawer placement expert was using an exact original task name,
+which sent Plus variants to the generic planner. Enabling the dedicated
+plan and approaching the rim from the side with more clearance yielded
+9/10 on its frozen Plus cases, up from 0/10. The remaining case reached
+the drawer and failed the containment predicate during placement. Raw
+results, variant manifests, and per-task and per-difficulty summaries are
+under `outputs/libero_validation/plus-robustness` on the 4090.
+
+The optimized experts loaded all 323 variants and completed **304/323**
+(94.1%). The difficulty-stratified subset improved to **132/141** (93.6%).
+Every original task completed at least one Plus variant. Results combine
+the full sweep with paired reruns of the tasks affected by subsequent
+changes, using the same manifest and initial states.
+
+| Perturbation | Optimized successes |
+| --- | ---: |
+| Background textures | 47 / 48 |
+| Camera viewpoints | 47 / 48 |
+| Language instructions | 44 / 45 |
+| Light conditions | 47 / 48 |
+| Objects layout | 41 / 46 |
+| Robot initial states | 33 / 42 |
+| Sensor noise | 45 / 46 |
+
+## Original LIBERO 90% gate
+
+The original benchmark reuses the 400 locked official initial states,
+the original time limits, and the official success predicates.
+
+| Suite | Successes out of 10 by task ID 0–9 |
+| --- | --- |
+| libero_spatial | 10 · 10 · 9 · 10 · 10 · 10 · 9 · 10 · 10 · 9 |
+| libero_object | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_goal | 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 · 10 |
+| libero_10 | 10 · 9 · 10 · 8 · 10 · 10 · 10 · 10 · 10 · 10 |
+
+The combined run succeeded on 394/400 episodes, with 39 of 40 tasks at
+9/10 or better. The bottom-drawer compound task is the remaining
+exception. Its failed episodes stall during closure. Traces show the
+tilted bowl contacting the cabinet shelf while the drawer is pushed.
+The accepted changes improve rim acquisition and extraction, overlap
+cookie-box bowl alignment with descent, slide the crowded cream-cheese
+package into a clear pinch location after a blocked descent, and retain
+the pinch during microwave closure by rotating the wrist with the door.
+The 4090 raw results are under `outputs/libero_validation/target-90/final`.

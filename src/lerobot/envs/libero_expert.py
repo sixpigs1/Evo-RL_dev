@@ -11,9 +11,9 @@ BOWL_APPROACH_PROFILES = {
     "pick_up_the_black_bowl_next_to_the_ramekin": (.045, .037, .070, .60),
     "pick_up_the_black_bowl_on_the_cookie_box": (.045, .037, .070, .35),
     "pick_up_the_black_bowl_next_to_the_cookie_box": (.053, .039, .062, .39),
-    "pick_up_the_black_bowl_on_the_wooden_cabinet": (.049, .032, .060, 0.),
+    "pick_up_the_black_bowl_on_the_wooden_cabinet": (0.046, 0.03, 0.075, 0.13),
     "pick_up_the_black_bowl_on_the_stove": (.045, .037, .070, .35),
-    "pick_up_the_black_bowl_in_the_top_drawer": (.040, .024, .065, .785),
+    "pick_up_the_black_bowl_in_the_top_drawer": (.047, .032, .068, .785),
 }
 
 
@@ -56,11 +56,15 @@ class LiberoExpert:
         )
         on_cabinet = wrapper.task.startswith("pick_up_the_black_bowl_on_the_wooden_cabinet")
         in_top_drawer = wrapper.task.startswith("pick_up_the_black_bowl_in_the_top_drawer")
+        self.bowl_on_cabinet = on_cabinet
         self.track_bowl_placement = on_cabinet or in_top_drawer
         self.top_drawer_rim = in_top_drawer
-        self.fill_top_drawer = wrapper.task == "open_the_top_drawer_and_put_the_bowl_inside"
+        top_drawer_task = "open_the_top_drawer_and_put_the_bowl_inside"
+        self.perturbed_top_drawer = wrapper.task.startswith(top_drawer_task + "_")
+        self.fill_top_drawer = wrapper.task == top_drawer_task or self.perturbed_top_drawer
         self.bowl_grasp_retry = self.bowl_approach
-        self.short_rim_lift = on_cabinet or wrapper.task.startswith("pick_up_the_black_bowl_next_to_the_ramekin")
+        self.bowl_by_ramekin = wrapper.task.startswith("pick_up_the_black_bowl_next_to_the_ramekin")
+        self.short_rim_lift = on_cabinet or self.bowl_by_ramekin
         self.two_moka_pots = wrapper.task.startswith("KITCHEN_SCENE8_put_both_moka_pots")
         self.moka_lid_grasp = self.two_moka_pots or wrapper.task.startswith(
             "KITCHEN_SCENE3_turn_on_the_stove"
@@ -143,6 +147,12 @@ class LiberoExpert:
     def _grasp(self, name):
         guarded_rim = self.top_drawer_rim and "bowl" in name
         move_to_grasp = self._rim_move if guarded_rim else self._move
+        grasp_steps = 10
+        if self.bowl_by_ramekin and "bowl" in name:
+            # The rim may settle between the jaws after the usual close dwell.
+            grasp_steps = 14
+        elif guarded_rim:
+            grasp_steps = 12
         rim_grasp = self.cup_rim_grasps and "mug" in name
         second_pot = self.two_moka_pots and name.endswith("_2")
         use_reset_wrist = self.two_small_boxes or rim_grasp or second_pot
@@ -228,7 +238,8 @@ class LiberoExpert:
             if self.constrained_bowl and np.linalg.norm(self.tcp[:2] - hover[:2]) > .037:
                 yield from self._move("retreat_blocked_approach", self.tcp + UP * .045, 14)
                 continue
-            if self.bowl_by_cookie_box:
+            if self.bowl_by_cookie_box or self.bowl_on_cabinet or guarded_rim:
+                # Narrow the jaws before lowering them past nearby walls.
                 yield from self._hold("pre_shape_rim_grasp", 1., 2)
                 self.grip = 0.
                 yield from self._move("descend", point, 21, .008)
@@ -237,14 +248,32 @@ class LiberoExpert:
                     continue
             else:
                 yield from move_to_grasp("descend", point, 30 if self.direct_approach else 25, .005)
-            if guarded_rim and np.linalg.norm(self.tcp - point) > .028:
-                yield from self._move("withdraw_after_contact", self.tcp + UP * .055, 16)
-                continue
-            yield from self._hold("grasp", 1., 10)
+            if box_grasp and "cream_cheese" in name and attempt == 0 and np.linalg.norm(self.tcp - point) > 0.054:
+                wrist = self.rotation.copy()
+                # A closed jaw fits in the gap alongside the carton. Slide
+                # the low package lengthwise into an unobstructed pinch pose.
+                center = self.position(name)
+                approach = center - np.array([.061, 0., 0.])
+                approach[2] = point[2] + .014
+                self.rotation = Rotation.from_rotvec(UP * 0.35).as_matrix() @ nominal
+                self.grip = 1.
+                yield from self._move("raise_for_box_slide", self.tcp + .07 * UP, 17)
+                yield from self._move("approach_box_slide", approach + .085 * UP, 27)
+                yield from self._move("lower_to_box_slide", approach, 22)
+                yield from self._move("slide_box_clear", approach + np.array([0.125, 0., 0.]), 29)
+                self.rotation = wrist
+                self.grip = -1.
+                yield from self._move("retreat_box_slide", self.tcp + .095 * UP, 18)
+                point += self.position(name) - center
+                yield from self._move("reapproach_box", point + .085 * UP, 25)
+                yield from self._move("descend", point, 29, .005)
+            yield from self._hold("grasp", 1., grasp_steps)
             if self._held(name):
                 lift = .095
                 if self.bowl_by_cookie_box:
                     lift = .065
+                elif guarded_rim:
+                    lift = .075
                 elif self.short_rim_lift and "bowl" in name:
                     lift = .055
                 yield from self._move("lift", self.tcp + UP * lift)
@@ -281,14 +310,32 @@ class LiberoExpert:
             goal[2] += .045
         goal[2] += self.position(name)[2] - self._bounds(name)[0][2] + .012
         goal += delta
-        track_placement = self.track_bowl_placement and "bowl" in name and "plate" in target
-        height = max(self.tcp[2] - .023, goal[2] + .070) if track_placement else max(self.tcp[2], goal[2] + .105)
+        track_cookie_placement = self.bowl_by_cookie_box and not self.recovery
+        track_placement = (
+            (self.track_bowl_placement or track_cookie_placement) and "bowl" in name and "plate" in target
+        )
+        if track_cookie_placement:
+            height = max(self.tcp[2], goal[2] + .085)
+        elif track_placement and self.top_drawer_rim:
+            # Maintain lift height until the bowl is fully clear of the drawer.
+            height = max(self.tcp[2], goal[2] + .068)
+        elif track_placement:
+            height = max(self.tcp[2] - .023, goal[2] + .070)
+        else:
+            height = max(self.tcp[2], goal[2] + .105)
         if not self.direct_approach and self.tcp[2] < height - .02:
             yield from self._move("raise_for_transfer", np.r_[self.tcp[:2], height], 30)
         if self.recovery:
             for action in self._move("transfer", np.r_[goal[:2], height], 82):
                 if not self._held(name):
                     return
+                yield action
+        elif track_cookie_placement:
+            # Start descending while aligning the bowl over the plate.
+            for action in self._move("transfer", np.r_[goal[:2], height], 65):
+                difference = self.position(name)[:2] - self.position(target)[:2]
+                if np.linalg.norm(difference) < .08 and abs(self.tcp[2] - height) < .035:
+                    break
                 yield action
         else:
             yield from self._move("transfer", np.r_[goal[:2], height], 82)
@@ -298,12 +345,13 @@ class LiberoExpert:
             goal[:2] = self.tcp[:2] + self.position(target)[:2] - self.position(name)[:2]
         if track_placement:
             self.stage = "place"
+            limit = .052 if track_cookie_placement else .03
             for _ in range(35):
                 if self._held(name):
                     residual = self.position(target)[:2] - self.position(name)[:2]
                     if np.linalg.norm(residual) < .012 and abs(self.tcp[2] - goal[2]) < .013:
                         break
-                    goal[:2] = self.tcp[:2] + np.clip(residual, -.03, .03)
+                    goal[:2] = self.tcp[:2] + np.clip(residual, -limit, limit)
                 yield self._action(goal)
         else:
             yield from self._move("place", goal, 35)
@@ -493,8 +541,14 @@ class LiberoExpert:
             yield from self._move("slide", handle + axis * (target - q), 50)
         else:
             arc_start = float(self.data.qpos[self.model.jnt_qposadr[joint]]) if closing_microwave else q
+            grasp_rotation = self.rotation.copy()
             for q_target in np.linspace(arc_start, target, 9)[1:]:
                 position = anchor + Rotation.from_rotvec(axis * (q_target - q)).apply(handle - anchor)
+                if closing_microwave:
+                    # Follow part of the handle's rotation to preserve the pinch
+                    # while keeping the wrist within the Panda's range.
+                    angle = 0.4 * (q_target - arc_start)
+                    self.rotation = Rotation.from_rotvec(axis * angle).as_matrix() @ grasp_rotation
                 yield from self._move("turn", position, 10)
         yield from self._hold("release_handle", -1., 6)
         if slide:
@@ -566,11 +620,17 @@ class LiberoExpert:
                 break
             yield self._action(clear)
 
-        self.rotation = Rotation.from_rotvec(UP * -0.33).as_matrix() @ self.reset_wrist_rotation
+        # The Plus benchmark uses 30 settling steps. Approaching the rim
+        # from the side gives the gripper clearance from the open drawer.
+        if self.perturbed_top_drawer:
+            yaw, hover, approach_steps, forward = .62, .12, 48, .053
+        else:
+            yaw, hover, approach_steps, forward = -.33, .10, 31, .045
+        self.rotation = Rotation.from_rotvec(UP * yaw).as_matrix() @ self.reset_wrist_rotation
         direction = self.rotation[:, 0].copy()
         direction[2] = 0.
         grasp = self.position(name) + .053 * direction + .039 * UP
-        yield from self._move("bowl_hover", grasp + .10 * UP, 31)
+        yield from self._move("bowl_hover", grasp + hover * UP, approach_steps)
         yield from self._hold("bowl_preshape", 1., 2)
         self.grip = 0.
         yield from self._move("bowl_descend", grasp, 22, .006)
@@ -580,7 +640,7 @@ class LiberoExpert:
             return
 
         # The exposed part of the moving drawer is in front of its region center.
-        destination = self.position(target) + np.array([0., 0.045, -0.01])
+        destination = self.position(target) + np.array([0., forward, -0.01])
         goal = self.tcp + destination - self.position(name)
         entry = goal + 0.058 * UP
         yield from self._move("lift_above_open_drawer", np.r_[self.tcp[:2], entry[2]], 24)
