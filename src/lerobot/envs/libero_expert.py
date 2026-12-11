@@ -197,7 +197,16 @@ class LiberoExpert:
             "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it_"
         )
         self._preview_mug_carry = self.align_microwave_close
-        self._preview_carry = self.approach_upright_book or self._preview_moka_carry or self._preview_mug_carry or (
+        self._preview_carton_carry = any(
+            predicate in {"in", "on"} and carton.startswith("cream_cheese") and "bowl" in bowl
+            and bowl in self.env.objects_dict and self._bowl_needs_relocation(bowl)
+            for predicate, carton, *targets in self.env.parsed_problem["goal_state"]
+            for bowl in targets
+        ) and not self.recovery
+        self._preview_carry = (
+            self.approach_upright_book or self._preview_moka_carry
+            or self._preview_mug_carry or self._preview_carton_carry
+        ) or (
             self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_")
         ) or (
             (self.approach_displaced_bowl or perturbed_robot_start)
@@ -680,14 +689,18 @@ class LiberoExpert:
             yield from self._move("retreat", self.tcp + UP * retreat_height, retreat_steps)
         self.rotation = nominal
 
-    def _relocate_bowl_into_workspace(self, bowl, table_height):
-        """Bring a distant movable container within the arm's placement range."""
+    def _bowl_needs_relocation(self, bowl):
         origin = self.data.xpos[self.model.body("robot0_base").id]
         reach = np.linalg.norm((self.position(bowl) - origin)[:2])
-        if bowl in self.relocated_containers or not .82 < reach < 1.10:
+        return .82 < reach < 1.10
+
+    def _relocate_bowl_into_workspace(self, bowl, table_height, *, carton):
+        """Bring a distant movable container within the arm's placement range."""
+        if bowl in self.relocated_containers or not self._bowl_needs_relocation(bowl):
             return
         self.relocated_containers.add(bowl)
 
+        origin = self.data.xpos[self.model.body("robot0_base").id]
         initial_wrist = self.rotation.copy()
         yield from self._grasp_oblique_bowl_rim(bowl)
         if self._held(bowl):
@@ -695,6 +708,13 @@ class LiberoExpert:
             direction[2] = 0.
             direction /= np.linalg.norm(direction)
             destination = self.tcp + .12 * direction
+            if self._carry_grasp_profile == "clear_carton":
+                sideways = np.cross(UP, direction)
+                side = np.sign(np.dot(self.position(bowl) - self.position(carton), sideways))
+                destination = self.tcp + .13 * direction + side * .065 * sideways
+            if self._carry_grasp_profile == "staged_bowl_relocation":
+                yield from self._move("draw_bowl_toward_base", self.tcp + .055 * direction, 25)
+                self.rotation = self._nearer_symmetric_wrist(initial_wrist)
             yield from self._move("relocate_container", destination, 45)
             lower_bound, _ = self._bounds(bowl)
             release_pose = self.tcp.copy()
@@ -707,7 +727,7 @@ class LiberoExpert:
     def _place(self, name, target, occupied):
         if not self.recovery and "cream_cheese" in name and "bowl" in target and target in self.env.objects_dict:
             table_height = self._bounds(name)[0][2]
-            yield from self._relocate_bowl_into_workspace(target, table_height)
+            yield from self._relocate_bowl_into_workspace(target, table_height, carton=name)
 
         if target == "microwave_1_heating_region" and not self.recovery:
             yield from self._place_mug_by_handle(name, target)
@@ -763,7 +783,7 @@ class LiberoExpert:
                 yield action
         else:
             yield from self._move("transfer", np.r_[goal[:2], height], 82)
-        if self._preview_carry:
+        if self._preview_carry and not self._preview_carton_carry:
             self._transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
         if track_placement or (self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target):
             # Rim grasps can rotate or slip by a few millimetres while carrying.
@@ -781,6 +801,9 @@ class LiberoExpert:
                 yield self._action(goal)
         else:
             yield from self._move("place", goal, 35)
+        if self._preview_carton_carry:
+            offset = self.position(name)[:2] - self.position(target)[:2]
+            self._transfer_ready = self._held(name) and np.linalg.norm(offset) < .022
         yield from self._hold("release", -1., 10 if self.two_moka_pots else 9)
         retreat_height, retreat_steps = (.14, 26) if self.two_small_boxes else (.085, 22)
         yield from self._move("retreat", self.tcp + UP * retreat_height, retreat_steps)
@@ -1144,6 +1167,8 @@ class LiberoExpert:
             profiles = ("nominal", "symmetric", "lid_knob", "low_lid_knob")
         elif self._preview_mug_carry:
             profiles = ("nominal", "steeper_handle")
+        elif self._preview_carton_carry:
+            profiles = ("nominal", "clear_carton", "staged_bowl_relocation")
         elif self.approach_upright_book:
             profiles = ("nominal", "low_hover")
         else:

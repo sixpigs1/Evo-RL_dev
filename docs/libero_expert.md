@@ -975,3 +975,19 @@ success improved from 37/42 to 38/42 without regressions. The paired
 catalog now has 9,950/10,030 successes and 1,528/1,550 in Robot
 Initial States. Results are in
 `outputs/libero_runtime/expert-optimization/microwave-mug-shadow-entry.jsonl`.
+
+### Repositioning difficult receiving bowls
+
+When a movable receiving bowl needs to be moved into reach, the
+expert can preview a lateral route away from the carton or a staged
+pull toward the base with a wrist change. The original route remains
+the first candidate. The preview checks whether the carton is held
+and centered over the receiving bowl before release. The live
+episode performs the release and evaluates the official goal.
+
+The integrated 4090rog run improved the carton-to-bowl Objects
+Layout cohort from 36/43 to 38/43 with no regressions. The ten
+locked original carton-to-bowl episodes also passed. Replacing the
+paired layout rows gives 9,952/10,030 overall and 1,468/1,525 in
+Objects Layout. Raw results are in
+`outputs/libero_runtime/expert-optimization/carton-bowl-shadow-relocation.jsonl`.
