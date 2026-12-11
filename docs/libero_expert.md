@@ -991,3 +991,12 @@ locked original carton-to-bowl episodes also passed. Replacing the
 paired layout rows gives 9,952/10,030 overall and 1,468/1,525 in
 Objects Layout. Raw results are in
 `outputs/libero_runtime/expert-optimization/carton-bowl-shadow-relocation.jsonl`.
+
+The upper-drawer robot-start preview also scores the shortfall
+against the planner's existing drawer-opening target. A clean bowl
+approach can leave insufficient room to insert the bowl when the
+drawer has barely moved. Including the measured opening improved
+the integrated robot-start cohort from 42/45 to 43/45 without
+regressions. The paired catalog stands at 9,953/10,030, including
+1,529/1,550 in Robot Initial States. Raw results are in
+`outputs/libero_runtime/expert-optimization/upper-drawer-opening-preview.jsonl`.

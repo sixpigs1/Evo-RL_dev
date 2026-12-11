@@ -189,6 +189,7 @@ class LiberoExpert:
         self._preview_paths = preview_drawer_paths
         self._alternate_drawer_wrist = False
         self._drawer_descent_error = None
+        self._drawer_opening_shortfall = 0.
         self._drawer_placement_ready = False
         self._drawer_grasp_profile = 0
         self._carry_grasp_profile = "nominal"
@@ -1136,7 +1137,7 @@ class LiberoExpert:
                     if expert._drawer_placement_ready:
                         return 0.
                 elif expert._drawer_descent_error is not None:
-                    return expert._drawer_descent_error
+                    return expert._drawer_descent_error + .15 * expert._drawer_opening_shortfall
                 if expert.failure:
                     return np.inf
                 _, _, done, timeout, _ = shadow.step(action)
@@ -1289,6 +1290,7 @@ class LiberoExpert:
             clear = np.array([-.116, .109, 1.294]) if reached_handle else np.array([-.16, .10, 1.24])
             yield from self._move("clear_robot_initial_pose", clear, 33)
             yield from self._pull_top_drawer_for_bowl(target, staged=True, mirror=reached_handle)
+        self._drawer_opening_shortfall = max(0., self.data.qpos[address] + .105)
         if self.robot_drawer_bowl and self.data.qpos[address] <= -.145:
             # With the drawer fully extended, use the calibrated grasp pose
             # to keep the palm clear of the drawer while picking up the bowl.
