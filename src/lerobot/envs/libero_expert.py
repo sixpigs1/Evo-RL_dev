@@ -945,8 +945,9 @@ class LiberoExpert:
             return
         if slide:
             frame = np.column_stack((UP, np.cross(-direction, UP), -direction))
+            opening_middle = opening and name == "wooden_cabinet_1_middle_region"
             retry_middle = False
-            if self.retry_middle_drawer and name == "wooden_cabinet_1_middle_region" and opening:
+            if opening_middle and self.retry_middle_drawer:
                 retry_middle = self.middle_drawer_attempts > 0
                 self.middle_drawer_attempts += 1
 
@@ -961,7 +962,7 @@ class LiberoExpert:
                 frame = frame @ Rotation.from_euler("z", 180, degrees=True).as_matrix()
                 approach_steps = 45
             self.rotation = frame
-            if opening and self.retry_middle_drawer and self.middle_drawer_attempts == 1:
+            if opening_middle and not retry_middle and not self.recovery:
                 self.rotation = self._nearer_symmetric_wrist(frame)
             yield from self._move("approach_handle", approach + UP * .07, approach_steps)
             if opening and self.retry_middle_drawer:

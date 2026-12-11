@@ -860,3 +860,11 @@ The same integrated run reproduced 34/45 on the upper-drawer cohort.
 Substituting the new middle-drawer rows gives 9,916/10,030 overall and
 1,505/1,550 in Robot Initial States. Results are saved in
 `outputs/libero_runtime/expert-optimization/middle-drawer-symmetric-wrist.jsonl`.
+
+The middle-drawer wrist rule now applies to the opening approach across
+the original task and all seven Plus perturbation categories. In the
+integrated run, all 10 locked original states passed and the 268 Plus
+variants reached 264/268. Objects Layout improved from 39/44 to 40/44
+with no regressions across the complete task catalog. Substituting the
+paired rows gives 9,917/10,030 overall. The Plus rows are saved in
+`outputs/libero_runtime/expert-optimization/middle-drawer-all-symmetric-wrist.jsonl`.
