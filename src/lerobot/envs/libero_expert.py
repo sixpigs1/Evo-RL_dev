@@ -889,7 +889,7 @@ class LiberoExpert:
             direction[2] = 0.
             direction /= np.linalg.norm(direction)
             destination = self.tcp + .12 * direction
-            if self._carry_grasp_profile == "clear_carton":
+            if self._carry_grasp_profile in {"clear_carton", "tilted_clear_carton"}:
                 sideways = np.cross(UP, direction)
                 side = np.sign(np.dot(self.position(bowl) - self.position(carton), sideways))
                 destination = self.tcp + .13 * direction + side * .065 * sideways
@@ -971,6 +971,19 @@ class LiberoExpert:
             or self._preview_dual_moka
         ):
             self._transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
+        tilted_carton = self._carry_grasp_profile == "tilted_clear_carton"
+        if tilted_carton and self._held(name):
+            geoms = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
+            body = max(geoms, key=lambda geom: np.prod(self.model.geom_size[geom]))
+            axis = int(np.argmax(self.model.geom_size[body]))
+            long_axis = self.data.geom_xmat[body].reshape(3, 3)[:, axis].copy()
+            if long_axis[2] < 0.:
+                long_axis = -long_axis
+            tilt_axis = np.cross(long_axis, UP)
+            magnitude = np.linalg.norm(tilt_axis)
+            if magnitude > .1:
+                self.rotation = Rotation.from_rotvec(tilt_axis / magnitude * .60).as_matrix() @ self.rotation
+                yield from self._settle_grasp_wrist(self.tcp.copy())
         if track_placement or (self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target):
             # Rim grasps can rotate or slip by a few millimetres while carrying.
             # Align the object in world coordinates before opening the gripper.
@@ -998,7 +1011,9 @@ class LiberoExpert:
                     break
                 correction = np.r_[np.clip(error, -.026, .026), np.clip(dz, -.018, .018)]
                 yield self._action(self.tcp + correction)
-        elif self._carry_grasp_profile == "axis_carton_entry" and self._held(name):
+        elif (self._carry_grasp_profile == "axis_carton_entry" or tilted_carton) and self._held(name):
+            release_height = .012 if tilted_carton else .010
+            horizontal_tolerance = .011 if tilted_carton else .015
             self.stage = "align_carton_above_bowl"
             for _ in range(24):
                 residual = self.position(target)[:2] - self.position(name)[:2]
@@ -1010,9 +1025,9 @@ class LiberoExpert:
                 residual = self.position(target)[:2] - self.position(name)[:2]
                 bottom = self._bounds(name)[0][2]
                 rim = self._bounds(target)[1][2]
-                if not self._held(name) or (bottom < rim + .014 and np.linalg.norm(residual) < .015):
+                if not self._held(name) or (bottom < rim + release_height + .004 and np.linalg.norm(residual) < horizontal_tolerance):
                     break
-                offset = np.r_[np.clip(residual, -.025, .025), np.clip(rim + .010 - bottom, -.020, .015)]
+                offset = np.r_[np.clip(residual, -.025, .025), np.clip(rim + release_height - bottom, -.020, .015)]
                 yield self._action(self.tcp + offset)
         elif track_placement:
             self.stage = "place"
@@ -1416,12 +1431,12 @@ class LiberoExpert:
                 if expert.failure:
                     return np.inf
                 _, _, done, timeout, info = shadow.step(action)
-                if done and info["is_success"] and carry_grasp_profile in {"rack_bottle_x", "rack_bottle_y"}:
+                if done and info["is_success"] and carry_grasp_profile in {"rack_bottle_x", "rack_bottle_y", "tilted_clear_carton"}:
                     _, name, _ = expert.env.parsed_problem["goal_state"][0]
                     if expert._held(name):
                         return np.inf
                     # The wrapper has terminated; only advance the isolated
-                    # simulator to check that the released bottle stays on the rack.
+                    # simulator to check that the released object stays in place.
                     for _ in range(24):
                         shadow._env.step(expert.action())
                     return 0. if shadow._env.check_success() and not expert._held(name) else np.inf
@@ -1475,7 +1490,7 @@ class LiberoExpert:
         elif self._preview_mug_carry:
             profiles = ("nominal", "steeper_handle", "lift_before_handle")
         elif self._preview_carton_carry:
-            profiles = ("nominal", "clear_carton", "staged_bowl_relocation", "axis_carton_entry")
+            profiles = ("nominal", "tilted_clear_carton", "clear_carton", "staged_bowl_relocation", "axis_carton_entry")
         elif self._preview_milk_carry:
             profiles = ("nominal", "carton_faces")
         elif self._preview_object_order:

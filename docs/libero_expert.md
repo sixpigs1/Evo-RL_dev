@@ -1214,3 +1214,16 @@ and 80 additional control steps in a diagnostic rollout. Replacing
 the paired rows gives 9,989/10,030 overall and 1,487/1,525 in Objects
 Layout. Raw rows are in
 `outputs/libero_runtime/expert-optimization/wine-rack-stable-release.jsonl`.
+
+A carton can satisfy the official bowl predicate while still held.
+The expert now also previews a tilted entry that keeps the long
+axis closer to vertical and tracks the carton over the rim. The
+candidate must release the carton and retain success after settling
+in the isolated simulator. The official live termination is unchanged.
+
+All 47 Plus robot starts and 39 of 43 layouts passed, with no change
+in official outcomes across the 90 paired cases. The previously
+transient layout success remained successful with RGB enabled after
+release and 80 extra diagnostic steps. All ten original locked states
+passed. Raw Plus rows are in
+`outputs/libero_runtime/expert-optimization/carton-bowl-stable-release.jsonl`.
