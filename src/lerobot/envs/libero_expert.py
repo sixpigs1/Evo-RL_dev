@@ -196,7 +196,8 @@ class LiberoExpert:
         self._preview_moka_carry = perturbed_robot_start and wrapper.task.startswith(
             "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it_"
         )
-        self._preview_carry = self.approach_upright_book or self._preview_moka_carry or (
+        self._preview_mug_carry = self.align_microwave_close
+        self._preview_carry = self.approach_upright_book or self._preview_moka_carry or self._preview_mug_carry or (
             self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_")
         ) or (
             (self.approach_displaced_bowl or perturbed_robot_start)
@@ -794,7 +795,8 @@ class LiberoExpert:
         normal = -outward
         jaw = np.cross(UP, normal)
         grasp_rotation = np.column_stack((jaw, np.cross(normal, jaw), normal))
-        self.rotation = Rotation.from_rotvec(jaw * np.deg2rad(60)).as_matrix() @ grasp_rotation
+        tilt_degrees = 74. if self._carry_grasp_profile == "steeper_handle" else 60.
+        self.rotation = Rotation.from_rotvec(jaw * np.deg2rad(tilt_degrees)).as_matrix() @ grasp_rotation
         # The handle collision box of the white-and-yellow mug is on local +X.
         grasp = self.data.xpos[body] + frame @ np.array([.06406, 0., .05598]) + .010 * UP + .004 * outward
         pregrasp = grasp + .10 * outward
@@ -812,7 +814,7 @@ class LiberoExpert:
         front, sideways = -oven_frame[:, 1], oven_frame[:, 0]
         azimuth = np.arctan2(front[1], front[0]) - np.arctan2(outward[1], outward[0])
         self.rotation = Rotation.from_rotvec(UP * azimuth).as_matrix() @ self.rotation
-        self.rotation = Rotation.from_rotvec(sideways * np.deg2rad(60)).as_matrix() @ self.rotation
+        self.rotation = Rotation.from_rotvec(sideways * np.deg2rad(tilt_degrees)).as_matrix() @ self.rotation
         center = self.position(target) - .040 * sideways - .025 * front
         hover = center + .175 * front
         hover[2] = max(self.tcp[2], center[2] + .12)
@@ -867,6 +869,8 @@ class LiberoExpert:
         yield from self._move("withdraw_from_mug_handle", self.tcp + .13 * front, 30)
         self.rotation = self.reset_wrist_rotation.copy()
         yield from self._move("clear_microwave_front", self.tcp + .085 * UP, 16)
+        if self._preview_mug_carry:
+            self._transfer_ready = self.env._eval_predicate(("in", name, target))
 
     def _insert_mug(self, name, target):
         # The cavity is accessible from its front. Lowering directly above the
@@ -1138,6 +1142,8 @@ class LiberoExpert:
     def _preview_carry_grasp(self):
         if self._preview_moka_carry:
             profiles = ("nominal", "symmetric", "lid_knob", "low_lid_knob")
+        elif self._preview_mug_carry:
+            profiles = ("nominal", "steeper_handle")
         elif self.approach_upright_book:
             profiles = ("nominal", "low_hover")
         else:

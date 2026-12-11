@@ -961,3 +961,17 @@ from 38/44 with six gains and no losses. The paired catalog stands
 at 9,949/10,030 overall and 1,527/1,550 in Robot Initial States.
 The result rows are in
 `outputs/libero_runtime/expert-optimization/moka-shadow-carry.jsonl`.
+
+### Microwave mug entry previews
+
+The expert retains the usual handle approach if the headless preview
+can place the mug in the cavity and withdraw the gripper. It can try
+a steeper handle and insertion orientation when that approach fails.
+The live episode still executes the door closure and evaluates the
+official compound goal.
+
+Across all 42 robot-start variants of the microwave mug task,
+success improved from 37/42 to 38/42 without regressions. The paired
+catalog now has 9,950/10,030 successes and 1,528/1,550 in Robot
+Initial States. Results are in
+`outputs/libero_runtime/expert-optimization/microwave-mug-shadow-entry.jsonl`.
