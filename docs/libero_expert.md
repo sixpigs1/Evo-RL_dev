@@ -835,3 +835,18 @@ with 11 gains and zero regressions. Substituting the paired results
 gives 9,901/10,030 overall and 1,456/1,525 for Objects Layout.
 The run is saved in
 `outputs/libero_runtime/expert-optimization/reposition-container-layout.jsonl`.
+
+### Wrist symmetry after opening the top drawer
+
+In 13 of the 16 previously failing robot-start cases, at least one arm
+joint ended the first bowl hover within 0.025 rad of a joint limit.
+The gripper can rotate by half a turn around its approach axis without
+changing the pinch line. The expert now chooses the equivalent wrist
+pose that needs less rotation from the measured arm posture when that
+saves at least 0.20 rad.
+
+The integrated planner reached 34/45 on this robot-start cohort, from
+29/45, with five gains and zero regressions. Substituting the paired
+results gives 9,906/10,030 overall and 1,495/1,550 in Robot Initial
+States. Results are saved in
+`outputs/libero_runtime/expert-optimization/upper-drawer-symmetric-wrist.jsonl`.
