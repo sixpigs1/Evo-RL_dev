@@ -799,3 +799,24 @@ reference matrix gives 400/400. The three bowl tasks also improved
 from 103/120 to 120/120 across their other official states in a
 separate paired run. These are the four original suites covered by
 this project. LIBERO-Plus has its own catalog and success count.
+
+A subsequent end-to-end run with the updated original planner confirmed
+all 400 locked episodes. On the dual-carton task's 40 additional
+official states, the result was 31/40 before and after the change,
+with one newly successful state and one regression.
+
+### Reuse across spatial and object layout variants
+
+The rim grasp qualified for both cabinet and cookie-box bowl pickups
+under layout and robot-start perturbations. It improved the
+cookie-box task from 25/32 to 31/32 in Objects Layout and from 26/27
+to 27/27 in Robot Initial States. The cabinet bowl task reached
+43/43 in Objects Layout and 42/42 in Robot Initial States, from
+39/43 and 39/42. The blocked-approach guard also improved the
+pudding and tomato-sauce basket tasks from 35/38 to 36/38 and from
+47/48 to 48/48, respectively.
+
+The six complete cohorts cover 230 variants. Substituting the paired
+results into the previous catalog adds 16 successes and no losses.
+Plus now stands at 9,890/10,030, with 1,445/1,525 in Objects Layout
+and 1,490/1,550 in Robot Initial States.

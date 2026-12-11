@@ -123,17 +123,19 @@ class LiberoExpert:
             "push_the_plate_to_the_front_of_the_stove_"
         )
         self.settle_cookie_wrist = perturbed_robot_start and self.bowl_by_cookie_box
-        use_oblique_rim = wrapper.task in (
-            "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
-            "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate",
-            "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate",
+        table_center_bowl = "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate"
+        cookie_box_bowl = "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate"
+        cabinet_bowl = "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate"
+        use_oblique_rim = (
+            wrapper.task in (table_center_bowl, cookie_box_bowl, cabinet_bowl)
+            or (perturbed_robot_start and wrapper.task.startswith((cookie_box_bowl + "_", cabinet_bowl + "_")))
+            or wrapper.task.startswith(tuple(
+                task + suffix for task in (cookie_box_bowl, cabinet_bowl) for suffix in ("_add_", "_level")
+            ))
         ) or (wrapper.task.startswith((
             "put_the_bowl_on_top_of_the_cabinet_", "put_the_bowl_on_the_plate_", "put_the_bowl_on_the_stove_",
         )) and ("_moved_" in wrapper.task or "_add_" in wrapper.task))
         self.approach_displaced_bowl = not self.recovery and use_oblique_rim
-        self.stop_blocked_grasp = not self.recovery and wrapper.task == (
-            "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket"
-        )
         bottom_drawer_task = "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it"
         bottom_layout_variant = wrapper.task.startswith((bottom_drawer_task + "_add_", bottom_drawer_task + "_level"))
         self.approach_bottom_drawer_rim = not self.recovery and (
@@ -142,8 +144,16 @@ class LiberoExpert:
             or (perturbed_robot_start and wrapper.task.startswith(bottom_drawer_task + "_"))
         )
         self.align_oblique_bowl_wrist = self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_stove_")
-        cookie_bowl_task = "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate"
-        suffix = wrapper.task.removeprefix(cookie_bowl_task)
+        suffix = wrapper.task.removeprefix(cookie_box_bowl)
+        self.stop_blocked_grasp = not self.recovery and (
+            wrapper.task == "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket"
+            or wrapper.task.startswith((
+                "pick_up_the_chocolate_pudding_and_place_it_in_the_basket_add_",
+                "pick_up_the_chocolate_pudding_and_place_it_in_the_basket_level",
+                "pick_up_the_tomato_sauce_and_place_it_in_the_basket_add_",
+                "pick_up_the_tomato_sauce_and_place_it_in_the_basket_level",
+            ))
+        )
         self.approach_cookie_near_rim = (
             self.bowl_by_cookie_box and not self.recovery and not perturbed_robot_start
             and suffix.startswith(("_table_", "_tb_", "_view_", "_language_", "_light_"))
