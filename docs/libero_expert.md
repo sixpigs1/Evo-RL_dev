@@ -689,3 +689,22 @@ gains bring Objects Layout to 1,391/1,525 and Robot Initial States to
 1,471/1,550. All seven categories meet the 90% gate. Seventeen upper
 drawer Robot Initial States variants and ten upper drawer layout
 variants still fail.
+
+### Displaced bowl grasps
+
+A shared oblique rim grasp uses the vector from the bowl to the Panda
+base to choose an approach side. It estimates the contact point from
+the live bowl geometry, tries nearby approach headings if blocked,
+and verifies grip after lifting. The ordinary grasp remains available
+if the oblique attempts fail.
+
+| Objects Layout task | Previous | Oblique rim |
+| --- | ---: | ---: |
+| Put the bowl on the plate | 26 / 44 | 34 / 44 |
+| Put the bowl on the stove | 11 / 28 | 23 / 28 |
+| Put the bowl on top of the cabinet | 16 / 34 | 29 / 34 |
+
+All 106 variants were paired, with 33 gains and no regressions.
+Substituting this cohort into the previous catalog gives
+9,850/10,030 overall and 1,424/1,525 for Objects Layout. The raw
+cohort is in `outputs/libero_runtime/expert-optimization/oblique-bowl-layout.jsonl`.

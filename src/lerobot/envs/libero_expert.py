@@ -101,6 +101,9 @@ class LiberoExpert:
             "push_the_plate_to_the_front_of_the_stove_"
         )
         self.settle_cookie_wrist = perturbed_robot_start and self.bowl_by_cookie_box
+        self.approach_displaced_bowl = not self.recovery and wrapper.task.startswith((
+            "put_the_bowl_on_top_of_the_cabinet_", "put_the_bowl_on_the_plate_", "put_the_bowl_on_the_stove_",
+        )) and ("_moved_" in wrapper.task or "_add_" in wrapper.task)
         bottom_drawer_task = "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it"
         bottom_layout_variant = wrapper.task.startswith((bottom_drawer_task + "_add_", bottom_drawer_task + "_level"))
         self.approach_bottom_drawer_rim = not self.recovery and (
@@ -238,7 +241,50 @@ class LiberoExpert:
             yield from self._move(f"retreat_{phase}", self.tcp + .055 * UP, 18)
         self.rotation = nominal
 
+    def _grasp_oblique_bowl_rim(self, name):
+        # Face the reachable rim and use the live bounds to locate contact.
+        nominal = self.rotation.copy()
+        base = self.data.xpos[self.model.body("robot0_base").id]
+        for shift in (0., .55, -.55):
+            center = self.position(name)
+            toward_base = base - center
+            toward_base[2] = 0.
+            toward_base /= np.linalg.norm(toward_base)
+            angle = np.arctan2(toward_base[1], toward_base[0]) + shift
+            radial = np.array([np.cos(angle), np.sin(angle), 0.])
+            lower, upper = self._bounds(name)
+            radius = np.clip((upper[:2] - lower[:2]).min() * .44, .034, .055)
+            yaw = angle % np.pi - np.pi / 2
+            wrist = Rotation.from_rotvec(UP * yaw).as_matrix() @ PANDA_TABLETOP_ROTATION
+            tilt = Rotation.from_rotvec(np.cross(UP, radial) * np.deg2rad(22)).as_matrix()
+            self.rotation = tilt @ wrist
+            contact = center + radius * radial
+            contact[2] = upper[2] - .010
+            hover = contact + .13 * UP + .045 * radial
+            self.grip = -1.
+            if self.tcp[2] < hover[2] - .018:
+                yield from self._move("raise_for_oblique_bowl_grasp", np.r_[self.tcp[:2], hover[2]], 27)
+            yield from self._move("approach_oblique_bowl_grasp", hover, 42)
+            if np.linalg.norm(self.tcp[:2] - hover[:2]) > .045:
+                continue
+            yield from self._hold("preshape_oblique_bowl_grasp", 1., 2)
+            self.grip = 0.
+            yield from self._move("descend_to_bowl_rim", contact, 36, .008)
+            if np.linalg.norm(self.tcp - contact) < .031:
+                yield from self._hold("grasp_bowl_rim", 1., 13)
+                if self._held(name):
+                    yield from self._move("lift_bowl_rim", self.tcp + .065 * UP, 23)
+                    if self._held(name):
+                        return
+            yield from self._hold("release_bowl_rim", -1., 6)
+            yield from self._move("clear_bowl_rim", self.tcp + .06 * UP, 18)
+        self.rotation = nominal
+
     def _grasp(self, name):
+        if self.approach_displaced_bowl and "bowl" in name:
+            yield from self._grasp_oblique_bowl_rim(name)
+            if self._held(name):
+                return
         if (self.approach_cookie_near_rim or self.approach_bottom_drawer_rim) and "bowl" in name:
             yield from self._grasp_near_bowl_rim(name)
             if self._held(name):
