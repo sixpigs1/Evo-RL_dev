@@ -1235,7 +1235,7 @@ class LiberoExpert:
             while True:
                 action = expert.action()
                 if carry_grasp_profile is not None:
-                    if expert._transfer_ready:
+                    if expert._transfer_ready and not expert._preview_carton_carry:
                         return 0.
                 elif until_placement:
                     if expert._drawer_placement_ready:
@@ -1246,7 +1246,8 @@ class LiberoExpert:
                     return np.inf
                 _, _, done, timeout, info = shadow.step(action)
                 if done and info["is_success"] and (
-                    expert._preview_dual_moka or expert._preview_plate_push or expert._preview_mug_carry or until_placement
+                    expert._preview_dual_moka or expert._preview_plate_push or expert._preview_mug_carry
+                    or expert._preview_carton_carry or until_placement
                 ):
                     return 0.
                 if expert._preview_milk_carry and expert.stage in {"release", "retreat"}:

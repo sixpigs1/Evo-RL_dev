@@ -1135,3 +1135,13 @@ with no regressions, giving 9,981/10,030 overall and 1,546/1,550
 in Robot Initial States after substituting the paired rows.
 Results are in
 `outputs/libero_runtime/expert-optimization/microwave-mug-shadow-clearance.jsonl`.
+
+For cream-cheese placement into a bowl that needs relocation,
+the planner scores the complete preview using the environment's
+success predicate. A carton aligned above the rim is an intermediate
+state. The same rollout selected a previously available clearance
+path and improved the 43 layout variants from 38/43 to 39/43.
+The 47 robot starts held at 46/47. After replacing these paired
+rows, the Plus catalog stands at 9,982/10,030 overall, with
+1,481/1,525 in Objects Layout. Raw rows are in
+`outputs/libero_runtime/expert-optimization/carton-bowl-full-preview.jsonl`.
