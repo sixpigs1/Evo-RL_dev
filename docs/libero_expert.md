@@ -1063,3 +1063,17 @@ Two other basket-pair cohorts reproduced all 74 successes. These
 paired changes give 9,968/10,030 overall. The results are in
 `outputs/libero_runtime/expert-optimization/plate-bowl-shadow-release.jsonl`
 and `outputs/libero_runtime/expert-optimization/compound-object-shadow-order.jsonl`.
+
+### Object-axis grasps for wine and pudding
+
+Wine-bottle rack placement and pudding basket placement can now use
+the same two perpendicular object-frame pinch approaches previously
+used for cartons. The expert retains the standard grasp when its
+preview places and releases the object at the target.
+
+The integrated Objects Layout runs improved wine from 47/49 to
+48/49 and pudding from 36/38 to 37/38. Neither cohort regressed.
+The cream-cheese-to-basket experiment reproduced 26/27 and retains
+its prior path. The paired catalog is 9,970/10,030 overall and
+1,471/1,525 in Objects Layout. The changed rows are in
+`outputs/libero_runtime/expert-optimization/wine-pudding-shadow-grasp.jsonl`.

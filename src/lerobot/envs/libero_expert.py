@@ -220,8 +220,17 @@ class LiberoExpert:
         self._preview_constrained_bowl = (
             perturbed_robot_start and (self.top_drawer_rim or wrapper.task.startswith(stove_bowl_task + "_"))
         ) or (self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_"))
+        self._preview_axis_grasp = not self.recovery and wrapper.task.startswith(tuple(
+            task + suffix
+            for task in (
+                "put_the_wine_bottle_on_the_rack",
+                "pick_up_the_chocolate_pudding_and_place_it_in_the_basket",
+            )
+            for suffix in ("_add_", "_level", "_moved_")
+        ))
         self._preview_carry = (
             self.approach_upright_book or self._preview_moka_carry or self._preview_constrained_bowl
+            or self._preview_axis_grasp
             or self._preview_mug_carry or self._preview_milk_carry or self._preview_carton_carry
             or self._preview_object_order
         ) or (
@@ -450,7 +459,7 @@ class LiberoExpert:
         self.rotation = nominal
 
     def _retry_carton_grasp(self, name):
-        # Try both carton axes after the normal pinch has slipped twice.
+        # Try two perpendicular pinch axes in the object frame.
         nominal = self.rotation.copy()
         obj = self.env.objects_dict[name]
         body = self.model.body(obj.root_body).id
@@ -540,6 +549,10 @@ class LiberoExpert:
             if self._held(name):
                 return
         if self._carry_grasp_profile == "carton_faces" and (self.two_small_boxes or "milk" in name):
+            yield from self._retry_carton_grasp(name)
+            if self._held(name):
+                return
+        if self._carry_grasp_profile == "axis_aligned":
             yield from self._retry_carton_grasp(name)
             if self._held(name):
                 return
@@ -815,7 +828,7 @@ class LiberoExpert:
             yield from self._move("transfer", np.r_[goal[:2], height], 82)
         if self._preview_carry and not (
             self._preview_carton_carry or self._preview_milk_carry
-            or self._preview_object_order or self._preview_constrained_bowl
+            or self._preview_object_order or self._preview_constrained_bowl or self._preview_axis_grasp
         ):
             self._transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
         if track_placement or (self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target):
@@ -1177,9 +1190,10 @@ class LiberoExpert:
                     _, carton, basket = expert.env.parsed_problem["goal_state"][0]
                     if not expert._held(carton) and expert.env._eval_predicate(("in", carton, basket)):
                         return 0.
-                if (expert._preview_object_order or expert._preview_constrained_bowl) and expert.stage in {
-                    "release", "retreat",
-                }:
+                check_release = (
+                    expert._preview_object_order or expert._preview_constrained_bowl or expert._preview_axis_grasp
+                )
+                if check_release and expert.stage in {"release", "retreat"}:
                     goals = expert.env.parsed_problem["goal_state"]
                     if all(expert.env._eval_predicate(tuple(goal)) and not expert._held(goal[1]) for goal in goals):
                         return 0.
@@ -1218,6 +1232,8 @@ class LiberoExpert:
             profiles = ("nominal", "reverse_order")
             if self.two_small_boxes:
                 profiles += ("carton_faces",)
+        elif self._preview_axis_grasp:
+            profiles = ("nominal", "axis_aligned")
         elif self.approach_upright_book:
             profiles = ("nominal", "low_hover")
         elif self._preview_constrained_bowl:
