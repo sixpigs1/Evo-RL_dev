@@ -86,10 +86,20 @@ class LiberoExpert:
         initial_pose = wrapper.task.partition("_initstate_")[2].partition("_")[0]
         perturbed_robot_start = not self.recovery and initial_pose.isdecimal() and int(initial_pose) > 0
         self.perturbed_two_pots = perturbed_robot_start and self.two_moka_pots
+        self.robot_drawer_bowl = self.perturbed_top_drawer and perturbed_robot_start
+        self.align_microwave_close = perturbed_robot_start and wrapper.task.startswith(
+            "KITCHEN_SCENE6_put_the_yellow_and_white_mug"
+        )
+        self.adapt_microwave_entry = not self.recovery and (
+            perturbed_robot_start or "_add_" in wrapper.task or "_moved_" in wrapper.task or "_level" in wrapper.task
+        ) and wrapper.task.startswith("KITCHEN_SCENE6_put_the_yellow_and_white_mug")
         self.perturbed_plate_push = perturbed_robot_start and wrapper.task.startswith(
             "push_the_plate_to_the_front_of_the_stove_"
         )
         self.settle_cookie_wrist = perturbed_robot_start and self.bowl_by_cookie_box
+        self.approach_bottom_drawer_rim = not self.recovery and wrapper.task == (
+            "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it"
+        )
         cookie_bowl_task = "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate"
         suffix = wrapper.task.removeprefix(cookie_bowl_task)
         self.approach_cookie_near_rim = (
@@ -184,7 +194,13 @@ class LiberoExpert:
         half = np.einsum("nij,nj->ni", abs(rotations), aabbs[:, 3:])
         return (centers - half).min(axis=0), (centers + half).max(axis=0)
 
-    def _grasp_near_cookie_rim(self, name):
+    def _grasp_near_bowl_rim(self, name):
+        if self.approach_bottom_drawer_rim:
+            radius, height, tilt_degrees = .048, .034, 0.
+            phase = "bottom_drawer_bowl_rim"
+        else:
+            radius, height, tilt_degrees = .052, .041, 18.
+            phase = "cookie_rim"
         nominal = PANDA_TABLETOP_ROTATION
         self.grip = -1.
         # Keep the palm behind the fingertips when reaching for the closer rim.
@@ -192,31 +208,31 @@ class LiberoExpert:
             radial = np.array([np.cos(heading), np.sin(heading), 0.])
             yaw = (heading - np.pi / 2 + np.pi / 2) % np.pi - np.pi / 2
             wrist = Rotation.from_rotvec(UP * yaw).as_matrix() @ nominal
-            tilt = np.cross(UP, radial) * np.deg2rad(18)
+            tilt = np.cross(UP, radial) * np.deg2rad(tilt_degrees)
             self.rotation = Rotation.from_rotvec(tilt).as_matrix() @ wrist
-            grasp = self.position(name) + .052 * radial + .041 * UP
+            grasp = self.position(name) + radius * radial + height * UP
             hover = grasp + .15 * UP
             if self.tcp[2] < hover[2] - .02:
-                yield from self._move("raise_cookie_rim", np.r_[self.tcp[:2], hover[2]], 28)
-            yield from self._move("approach_cookie_rim", hover, 42)
+                yield from self._move(f"raise_{phase}", np.r_[self.tcp[:2], hover[2]], 28)
+            yield from self._move(f"approach_{phase}", hover, 42)
             if np.linalg.norm(self.tcp[:2] - hover[:2]) > .04:
                 continue
-            yield from self._hold("pre_shape_cookie_rim", 1., 2)
+            yield from self._hold(f"pre_shape_{phase}", 1., 2)
             self.grip = 0.
-            yield from self._move("descend_cookie_rim", grasp, 35, .008)
+            yield from self._move(f"descend_{phase}", grasp, 35, .008)
             if np.linalg.norm(self.tcp - grasp) < .026:
-                yield from self._hold("grasp_cookie_rim", 1., 12)
+                yield from self._hold(f"grasp_{phase}", 1., 12)
                 if self._held(name):
-                    yield from self._move("lift_cookie_rim", self.tcp + .070 * UP, 22)
+                    yield from self._move(f"lift_{phase}", self.tcp + .070 * UP, 22)
                     if self._held(name):
                         return
-            yield from self._hold("release_cookie_rim", -1., 6)
-            yield from self._move("retreat_cookie_rim", self.tcp + .055 * UP, 18)
+            yield from self._hold(f"release_{phase}", -1., 6)
+            yield from self._move(f"retreat_{phase}", self.tcp + .055 * UP, 18)
         self.rotation = nominal
 
     def _grasp(self, name):
-        if self.approach_cookie_near_rim and "bowl" in name:
-            yield from self._grasp_near_cookie_rim(name)
+        if (self.approach_cookie_near_rim or self.approach_bottom_drawer_rim) and "bowl" in name:
+            yield from self._grasp_near_bowl_rim(name)
             if self._held(name):
                 return
         guarded_rim = self.top_drawer_rim and "bowl" in name
@@ -488,8 +504,47 @@ class LiberoExpert:
         offset = self.tcp - self.position(name)
         center[2] += self.position(name)[2] - self._bounds(name)[0][2] - .064
         goal = center + offset
-        yield from self._move("lower_handle_outside", goal + .14 * front, 34)
+        outside = goal + .14 * front
+        along_front = np.dot(self.tcp - outside, front)
+        if self.adapt_microwave_entry and along_front < -.025:
+            hinge = self.model.joint(self.env.get_object("microwave_1").joints[0]).id
+            angle = self.data.qpos[self.model.jnt_qposadr[hinge]]
+            if angle < -1.47:
+                # The mug leads the gripper and can overhang the oven roof.
+                # Move out before descending when the open door leaves room.
+                clearance = (.016 - along_front) * front
+                yield from self._move("clear_oven_lip_before_lowering", self.tcp + clearance, 27)
+        yield from self._move("lower_handle_outside", outside, 34)
+        if self.align_microwave_close and self._held(name) and self.tcp[2] - outside[2] > .085:
+            # The near-side door edge is in the descent lane. Use the far side
+            # of the aperture to descend, then restore the centered entry path.
+            bypass = outside + .060 * front + .065 * sideways
+            yield from self._move("move_around_microwave_door_edge", np.r_[bypass[:2], self.tcp[2]], 26)
+            yield from self._move("lower_clear_of_microwave_door", bypass, 29)
+            yield from self._move("align_with_microwave_aperture", outside + .022 * front, 22)
         yield from self._move("insert_handle_held_mug", goal, 48)
+        if (
+            self.adapt_microwave_entry and self._held(name)
+            and not self.env._eval_predicate(("in", name, target))
+            and np.linalg.norm(self.tcp - goal) > .027
+        ):
+            # Recover room to lower in front of the shell and track the live cup
+            # while re-entering. Contact can change its pose inside the fingers.
+            yield from self._move("back_out_to_clear_microwave_lip", self.tcp + .10 * front, 23)
+            if self._held(name):
+                retry_center = self.position(target) - .023 * sideways - .018 * front
+                retry_center[2] += self.position(name)[2] - self._bounds(name)[0][2] - .060
+                outside = retry_center + .175 * front
+                for stage, waypoint, steps in (
+                    ("reestablish_microwave_entry_height", outside, 28),
+                    ("reinsert_handle_held_mug", retry_center, 42),
+                ):
+                    self.stage = stage
+                    for _ in range(steps):
+                        error = waypoint - self.position(name)
+                        if np.linalg.norm(error) < .014 or not self._held(name):
+                            break
+                        yield self._action(self.tcp + np.clip(error, -.08, .08))
         yield from self._hold("release_handle_held_mug", -1., 11)
         yield from self._move("withdraw_from_mug_handle", self.tcp + .13 * front, 30)
         self.rotation = self.reset_wrist_rotation.copy()
@@ -636,6 +691,18 @@ class LiberoExpert:
 
             self.stage = "follow_above_handle"
             yield from self._follow_microwave_handle(current_handle, .065, 60, .009)
+            if self.align_microwave_close and np.linalg.norm(self.tcp - current_handle() - .065 * UP) > .095:
+                # Return via the space in front of the cavity so the wrist can
+                # adopt a top-down pose before trying the extended handle again.
+                site = self.model.site("microwave_1_heating_region").id
+                oven_frame = self.data.site_xmat[site].reshape(3, 3)
+                middle = self.data.site_xpos[site] - .30 * oven_frame[:, 1] + .17 * UP
+                self.rotation = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3).copy()
+                yield from self._move("back_to_microwave_workspace", middle, 52)
+                self.rotation = PANDA_TABLETOP_ROTATION.copy()
+                yield from self._hold("align_for_microwave_handle", -1., 32)
+                self.stage = "follow_above_handle"
+                yield from self._follow_microwave_handle(current_handle, .065, 47, .009)
             self.stage = "follow_down_to_handle"
             yield from self._follow_microwave_handle(current_handle, 0., 30, .008)
         else:
@@ -687,7 +754,7 @@ class LiberoExpert:
         self.rotation = original_rotation
         yield from self._move("retreat", self.tcp + UP * .08, 16)
 
-    def _pull_top_drawer_for_bowl(self, target):
+    def _pull_top_drawer_for_bowl(self, target, *, staged=False, mirror=False):
         site = self.model.site(target).id
         body = self.model.site_bodyid[site]
         joint = self.model.body_jntadr[body]
@@ -697,9 +764,28 @@ class LiberoExpert:
         self.rotation = np.column_stack((UP, np.cross(-outward, UP), -outward))
         self.rotation = self.rotation @ Rotation.from_euler("y", -20, degrees=True).as_matrix()
         standoff = handle + .077 * outward
-        yield from self._move("top_handle_hover", standoff + .045 * UP, 38)
+        if staged:
+            if mirror:
+                # Symmetric jaws can revisit the same handle without the original wrist roll.
+                self.rotation = self.rotation @ Rotation.from_euler("z", np.pi).as_matrix()
+            self.stage = "settle_handle_wrist"
+            waypoint = self.tcp
+            for _ in range(48 if mirror else 31):
+                wrist = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3)
+                if Rotation.from_matrix(self.rotation @ wrist.T).magnitude() < .19:
+                    break
+                yield self._action(waypoint)
+            yield from self._move("top_safe_handle_hover", standoff + .11 * UP + .04 * outward, 44)
+            yield from self._move("top_handle_hover", standoff + .045 * UP, 28)
+        else:
+            yield from self._move("top_handle_hover", standoff + .045 * UP, 38)
         yield from self._move("top_handle_lower", standoff, 17)
         yield from self._move("top_handle_reach", handle, 30)
+        reach_error = np.linalg.norm(self.tcp - handle)
+        if self.robot_drawer_bowl and not staged and reach_error > .040:
+            yield from self._hold("release_missed_top_handle", -1., 5)
+            yield from self._move("clear_missed_top_handle", self.tcp + .06 * outward + .075 * UP, 17)
+            return False
         yield from self._hold("top_handle_close", 1., 12)
         pull_goal = self.tcp + .20 * outward + .02 * UP
         self.stage = "top_handle_pull"
@@ -709,9 +795,32 @@ class LiberoExpert:
             yield self._action(pull_goal)
         yield from self._hold("top_handle_release", -1., 6)
         yield from self._move("top_handle_clear", self.tcp + .045 * outward + .08 * UP, 15)
+        return reach_error < .028
+
+    def _recover_drawer_bowl(self, name):
+        yield from self._hold("release_lost_drawer_bowl", -1., 5)
+        self.rotation = Rotation.from_rotvec(UP * .58).as_matrix() @ PANDA_TABLETOP_ROTATION
+        direction = self.rotation[:, 0]
+        grasp = self.position(name) + .053 * direction + .039 * UP
+        yield from self._move("hover_dropped_drawer_bowl", grasp + .100 * UP, 26)
+        yield from self._hold("preshape_dropped_drawer_bowl", 1., 2)
+        self.grip = 0.
+        yield from self._move("descend_dropped_drawer_bowl", grasp, 24, .007)
+        if np.linalg.norm(self.tcp - grasp) < .023:
+            yield from self._hold("recover_drawer_bowl", 1., 13)
+            yield from self._move("lift_recovered_drawer_bowl", self.tcp + .058 * UP, 17)
 
     def _fill_open_top_drawer(self, name, target):
-        yield from self._pull_top_drawer_for_bowl(target)
+        reached_handle = yield from self._pull_top_drawer_for_bowl(target)
+        site = self.model.site(target).id
+        body = self.model.site_bodyid[site]
+        address = self.model.jnt_qposadr[self.model.body_jntadr[body]]
+        if self.robot_drawer_bowl and self.data.qpos[address] > -.105:
+            self.rotation = self.reset_wrist_rotation
+            yield from self._move("clear_failed_top_handle", self.tcp + .08 * UP, 20)
+            clear = np.array([-.116, .109, 1.294]) if reached_handle else np.array([-.16, .10, 1.24])
+            yield from self._move("clear_robot_initial_pose", clear, 33)
+            yield from self._pull_top_drawer_for_bowl(target, staged=True, mirror=reached_handle)
         # Translate around the drawer front before turning the wrist down.
         # Turning earlier brings the palm over the drawer and blocks the descent.
         clear = np.array([self.tcp[0], 0.18, 1.19])
@@ -741,18 +850,52 @@ class LiberoExpert:
         yield from self._hold("bowl_preshape", 1., 2)
         self.grip = 0.
         yield from self._move("bowl_descend", grasp, 22, .006)
-        yield from self._hold("bowl_grasp", 1., 8)
-        yield from self._move("bowl_lift", self.tcp + .068 * UP, 18)
-        if not self._held(name):
-            return
+        yield from self._hold("bowl_grasp", 1., 12 if self.robot_drawer_bowl else 8)
+        if self.robot_drawer_bowl:
+            for _ in range(3):
+                yield from self._move("bowl_lift", self.tcp + .025 * UP, 11)
+        else:
+            yield from self._move("bowl_lift", self.tcp + .068 * UP, 18)
+        yield from self._place_bowl_in_top_drawer(name, target, address, forward)
 
-        # The exposed part of the moving drawer is in front of its region center.
-        destination = self.position(target) + np.array([0., forward, -0.01])
-        goal = self.tcp + destination - self.position(name)
-        entry = goal + 0.058 * UP
-        yield from self._move("lift_above_open_drawer", np.r_[self.tcp[:2], entry[2]], 24)
+    def _place_bowl_in_top_drawer(self, name, target, address, forward):
+        for attempt in range(2 if self.robot_drawer_bowl else 1):
+            if attempt or not self._held(name):
+                if not self.robot_drawer_bowl:
+                    return
+                yield from self._recover_drawer_bowl(name)
+                if not self._held(name):
+                    return
+            if self.robot_drawer_bowl:
+                opening = max(0., -self.data.qpos[address] - .115)
+                forward = max(.028, .053 - .55 * opening)
+                destination = self.position(target) + np.array([0., forward, .014])
+            else:
+                destination = self.position(target) + np.array([0., forward, -.010])
+            goal = self.tcp + destination - self.position(name)
+            entry = goal + .058 * UP
+            yield from self._move("lift_above_open_drawer", np.r_[self.tcp[:2], entry[2]], 24)
+            if not self.robot_drawer_bowl or self._held(name):
+                break
+        else:
+            return
         yield from self._move("move_above_open_drawer", entry, 34)
-        yield from self._move("place_inside_open_drawer", goal, 25)
+        opening_before_descent = self.data.qpos[address]
+        for action in self._move("place_inside_open_drawer", goal, 25):
+            if (self.robot_drawer_bowl and self.data.qpos[address] > opening_before_descent + .014
+                    and self.data.qpos[address] > -.095 and self._held(name)):
+                # Clear the lip before correcting the lateral position of the bowl.
+                yield from self._move("clear_drawer_lip", self.tcp + .045 * UP, 22)
+                site = self.model.site(target).id
+                body = self.model.site_bodyid[site]
+                joint = self.model.body_jntadr[body]
+                outward = -self.data.xaxis[joint].copy()
+                point = self.position(target) + .070 * outward + .026 * UP
+                retry = self.tcp + point - self.position(name)
+                yield from self._move("realign_above_drawer_lip", np.r_[retry[:2], self.tcp[2]], 22)
+                yield from self._move("lower_bowl_without_shutting_drawer", retry, 19)
+                break
+            yield action
         yield from self._hold("release_inside_open_drawer", -1., 9)
 
     def _plan(self):

@@ -610,14 +610,14 @@ The completed reference catalog contains 10,030 distinct official variants.
 The Robot category uses the paired result above. The remaining reference
 results use the full non-Robot sweep.
 
-| Perturbation | Reference | After cookie-rim change |
+| Perturbation | Reference | After 4090rog updates |
 | --- | ---: | ---: |
 | Background Textures | 1056 / 1076 | 1076 / 1076 |
 | Camera Viewpoints | 1557 / 1599 | 1599 / 1599 |
 | Language Instructions | 1491 / 1537 | 1537 / 1537 |
 | Light Conditions | 1111 / 1142 | 1142 / 1142 |
-| Objects Layout | 1365 / 1525 | 1365 / 1525 |
-| Robot Initial States | 1420 / 1550 | 1420 / 1550 |
+| Objects Layout | 1365 / 1525 | 1368 / 1525 |
+| Robot Initial States | 1420 / 1550 | 1443 / 1550 |
 | Sensor Noise | 1567 / 1601 | 1601 / 1601 |
 
 The camera, language, light, background, and noise variants of the
@@ -625,16 +625,34 @@ cookie-box bowl task share an official first physical state. The reference
 expert timed out in approach on all 173. The revised expert approaches the
 near rim with a tilted wrist and lifts after detecting a grasp. All 173
 passed in 118 actions on 4090rog using the official state and success
-predicate. The table substitutes those paired reruns into the reference
-catalog and uses the reference result for the other variants. The variant
+predicate. Five additional RGB rollouts reproduced the same successes.
+The table substitutes the affected cohorts into the reference catalog
+and uses the reference result for the other variants. The variant
 selector confines this change to the five listed perturbation families of
 that task. The physics-only sweep evaluates a state-feedback expert.
 
-In Original LIBERO, the bottom-drawer compound task still succeeds on 8/10
-of the locked states. The baseline reproduced the two timeouts on 4090rog.
-Contact traces show the bowl contacting both the lower drawer and the
-middle shelf after release in state 23. In state 18 the bowl eventually
-settles upright, while the drawer is still partially open at timeout.
-Trial placement offsets, live bowl centering, and an additional push
-attempt did not improve the locked result without losses, so the checked
-in planner retains the reference path for this task.
+Upper-drawer placement under Robot Initial States improved from 11/45
+to 24/45 with no regressions. The expert retries a missed handle, and
+lifts and realigns a held bowl if it catches the lip and begins closing
+the drawer. The microwave task improved from 27/42 to 37/42 in Robot
+Initial States and from 35/39 to 38/39 in Objects Layout, both with no
+regressions. It uses door opening, cup height, and grip state to choose
+a path around the oven lip and door. A 20-case check after integration
+matched success, step counts, and final stage from the paired reruns.
+The combined catalog counts 9,766 successes out of 10,030. Objects
+Layout is still below the 90% category gate.
+
+In Original LIBERO, the bottom-drawer compound task improved from 8/10
+to 10/10 in a rerun of the original locked states. A level wrist and a
+near-side rim grasp reduce the bowl tilt before placement. The locked
+states were used during development, so an additional paired validation
+excluded all 12 states seen during tuning. Across those 38 official
+states, success rose from 17/38 to 32/38, with 17 gains and two
+regressions (state indices 7 and 13). Both sets used the same order,
+per-state seeds, step cap, and official predicates. The changed run
+and the other 39 tasks' reference results total 396/400 on the locked
+matrix.
+
+Raw 4090rog results and the catalog comparison script are in
+`outputs/libero_runtime/expert-optimization`. The previous 4090 results
+used to reconstruct the comparison are under `outputs/libero_runtime`.
