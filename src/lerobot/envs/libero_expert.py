@@ -273,7 +273,48 @@ class LiberoExpert:
                 break
             yield self._action(hover)
 
+    def _grasp_reachable_bowl_rim(self, name):
+        from lerobot.envs.libero_rim_planning import rank_rim_poses
+
+        nominal = self.rotation.copy()
+        poses = rank_rim_poses(
+            self.model, self.data, self.robot.robot_model.joints, self.robot.eef_site_id,
+            self.model.body("robot0_base").id, self.position(name), self._bounds(name), PANDA_TABLETOP_ROTATION,
+        )
+        nominal_error = min(
+            pose.error for pose in poses if pose.tilt == 22. and abs(pose.bearing_offset) <= .55
+        )
+        if nominal_error < .035 or nominal_error - min(pose.error for pose in poses) < .018:
+            return
+
+        for pose in poses[:3]:
+            if pose.error > .05:
+                continue
+            self.rotation = pose.wrist
+            self.grip = -1.
+            hover = pose.contact + .14 * UP + .045 * pose.radial
+            if self.tcp[2] < hover[2] - .02:
+                yield from self._move("rise_for_reachable_rim", np.r_[self.tcp[:2], hover[2]], 27)
+            yield from self._move("approach_reachable_rim", hover, 45)
+            if np.linalg.norm(self.tcp - hover) < .043:
+                yield from self._hold("preshape_reachable_rim", 1., 2)
+                self.grip = 0.
+                yield from self._move("descend_to_reachable_rim", pose.contact, 34, .007)
+                if np.linalg.norm(self.tcp - pose.contact) < .032:
+                    yield from self._hold("pinch_reachable_rim", 1., 13)
+                    if self._held(name):
+                        yield from self._move("lift_reachable_rim", self.tcp + .075 * UP, 22)
+                        if self._held(name):
+                            return
+            yield from self._hold("release_reachable_rim", -1., 5)
+            yield from self._move("clear_reachable_rim", self.tcp + .054 * UP, 17)
+        self.rotation = nominal
+
     def _grasp_oblique_bowl_rim(self, name):
+        yield from self._grasp_reachable_bowl_rim(name)
+        if self._held(name):
+            return
+
         # Face the reachable rim and use the live bounds to locate contact.
         nominal = self.rotation.copy()
         base = self.data.xpos[self.model.body("robot0_base").id]

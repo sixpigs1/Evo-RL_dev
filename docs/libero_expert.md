@@ -763,3 +763,23 @@ were rerun on the integrated code with no paired regressions.
 This raises the catalog total to 9,871/10,030 and Objects Layout
 to 1,430/1,525. The paired rows are in
 `outputs/libero_runtime/expert-optimization/settle-compound-layout.jsonl`.
+
+### Reachability-guided rim grasp
+
+The rim planner ranks grasp poses on a separate MuJoCo data object
+using joint limits and pose residuals. It switches from the nominal
+approach only when that approach has a large residual and a candidate
+substantially improves it. The live controller still executes all
+grasp and placement motions. A check on the three newly successful
+episodes verified that planning leaves live position, velocity,
+actuation, controls and time unchanged.
+
+The integrated planner was paired on 106 layout variants. Bowl
+placement improved from 34/44 to 35/44 on the plate, 24/28 to 25/28
+on the stove, and 29/34 to 30/34 on the cabinet, with no regressions.
+Using the kinematic candidates without this gate introduced
+regressions and was discarded. The upper-drawer candidate also
+introduced a regression during transport and was left unchanged.
+The updated catalog is 9,874/10,030, with Objects Layout at 1,433/1,525.
+Raw results are in
+`outputs/libero_runtime/expert-optimization/reachable-bowl-rim-layout.jsonl`.
