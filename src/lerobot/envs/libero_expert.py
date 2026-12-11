@@ -201,9 +201,15 @@ class LiberoExpert:
         self._preview_milk_carry = perturbed_robot_start and wrapper.task.startswith(
             "pick_up_the_milk_and_place_it_in_the_basket_"
         )
-        self._preview_dual_carton = self.two_small_boxes and not self.recovery and (
-            perturbed_robot_start
-            or wrapper.task == "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket"
+        goals = self.env.parsed_problem["goal_state"]
+        paired_basket = (
+            len(goals) == 2
+            and all(len(goal) == 3 and goal[0] == "in" and "basket" in goal[2] for goal in goals)
+            and goals[0][2] == goals[1][2]
+        )
+        self._preview_object_order = (perturbed_robot_start and (paired_basket or self.mug_and_pudding)) or (
+            not self.recovery
+            and wrapper.task == "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket"
         )
         self._preview_carton_carry = any(
             predicate in {"in", "on"} and carton.startswith("cream_cheese") and "bowl" in bowl
@@ -211,15 +217,13 @@ class LiberoExpert:
             for predicate, carton, *targets in self.env.parsed_problem["goal_state"]
             for bowl in targets
         ) and not self.recovery
-        self._preview_constrained_bowl = perturbed_robot_start and (
-            self.top_drawer_rim or wrapper.task.startswith(stove_bowl_task + "_")
-        )
+        self._preview_constrained_bowl = (
+            perturbed_robot_start and (self.top_drawer_rim or wrapper.task.startswith(stove_bowl_task + "_"))
+        ) or (self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_"))
         self._preview_carry = (
             self.approach_upright_book or self._preview_moka_carry or self._preview_constrained_bowl
             or self._preview_mug_carry or self._preview_milk_carry or self._preview_carton_carry
-            or self._preview_dual_carton
-        ) or (
-            self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_")
+            or self._preview_object_order
         ) or (
             (self.approach_displaced_bowl or perturbed_robot_start)
             and wrapper.task.startswith("put_the_bowl_on_top_of_the_cabinet_")
@@ -524,7 +528,9 @@ class LiberoExpert:
             yield from self._grasp_upright_thin_object(name)
             if self._held(name):
                 return
-        oblique_grasp = self.approach_displaced_bowl or self._carry_grasp_profile in ("low_hover", "symmetric", "wide")
+        oblique_grasp = (
+            self._carry_grasp_profile == "nominal" and self.approach_displaced_bowl
+        ) or self._carry_grasp_profile in ("low_hover", "symmetric", "wide")
         if oblique_grasp and "bowl" in name:
             yield from self._grasp_oblique_bowl_rim(name)
             if self._held(name):
@@ -809,7 +815,7 @@ class LiberoExpert:
             yield from self._move("transfer", np.r_[goal[:2], height], 82)
         if self._preview_carry and not (
             self._preview_carton_carry or self._preview_milk_carry
-            or self._preview_dual_carton or self._preview_constrained_bowl
+            or self._preview_object_order or self._preview_constrained_bowl
         ):
             self._transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
         if track_placement or (self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target):
@@ -1171,7 +1177,7 @@ class LiberoExpert:
                     _, carton, basket = expert.env.parsed_problem["goal_state"][0]
                     if not expert._held(carton) and expert.env._eval_predicate(("in", carton, basket)):
                         return 0.
-                if (expert._preview_dual_carton or expert._preview_constrained_bowl) and expert.stage in {
+                if (expert._preview_object_order or expert._preview_constrained_bowl) and expert.stage in {
                     "release", "retreat",
                 }:
                     goals = expert.env.parsed_problem["goal_state"]
@@ -1208,8 +1214,10 @@ class LiberoExpert:
             profiles = ("nominal", "clear_carton", "staged_bowl_relocation")
         elif self._preview_milk_carry:
             profiles = ("nominal", "carton_faces")
-        elif self._preview_dual_carton:
-            profiles = ("nominal", "reverse_cartons", "carton_faces")
+        elif self._preview_object_order:
+            profiles = ("nominal", "reverse_order")
+            if self.two_small_boxes:
+                profiles += ("carton_faces",)
         elif self.approach_upright_book:
             profiles = ("nominal", "low_hover")
         elif self._preview_constrained_bowl:
@@ -1455,7 +1463,7 @@ class LiberoExpert:
                 return -1
             return order[goal[0]]
 
-        if self._carry_grasp_profile == "reverse_cartons":
+        if self._carry_grasp_profile == "reverse_order":
             goals.reverse()
         for _ in range(3):
             for goal in sorted(goals, key=priority):

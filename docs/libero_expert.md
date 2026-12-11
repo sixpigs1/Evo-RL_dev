@@ -1050,3 +1050,16 @@ regressions among the 83 variants. Substituting the paired results
 gives 9,965/10,030 overall and 1,541/1,550 in Robot Initial
 States. The rows are in
 `outputs/libero_runtime/expert-optimization/constrained-bowl-shadow-release.jsonl`.
+
+The tabletop bowl-to-plate layout cohort also benefits from checking
+the release. It improved from 39/44 to 40/44 without regressions.
+The cabinet and stove layout experiments reproduced their previous
+counts and retain their previous paths.
+
+Order preview is now reused for pairs sharing a basket and for the
+mug-and-pudding task. The soup-and-tomato-sauce task improved from
+40/41 to 41/41 and the mug-and-pudding task from 41/42 to 42/42.
+Two other basket-pair cohorts reproduced all 74 successes. These
+paired changes give 9,968/10,030 overall. The results are in
+`outputs/libero_runtime/expert-optimization/plate-bowl-shadow-release.jsonl`
+and `outputs/libero_runtime/expert-optimization/compound-object-shadow-order.jsonl`.
