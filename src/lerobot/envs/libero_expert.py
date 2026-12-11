@@ -184,6 +184,7 @@ class LiberoExpert:
                 if Rotation.from_matrix(PANDA_TABLETOP_ROTATION @ self.rotation.T).magnitude() > .15:
                     self.reset_wrist_rotation = PANDA_TABLETOP_ROTATION
                     self.rotation = PANDA_TABLETOP_ROTATION
+        self.relocated_containers = set()
         self.plan = self._plan()
 
     @property
@@ -633,7 +634,35 @@ class LiberoExpert:
             yield from self._move("retreat", self.tcp + UP * retreat_height, retreat_steps)
         self.rotation = nominal
 
+    def _relocate_bowl_into_workspace(self, bowl, table_height):
+        """Bring a distant movable container within the arm's placement range."""
+        origin = self.data.xpos[self.model.body("robot0_base").id]
+        reach = np.linalg.norm((self.position(bowl) - origin)[:2])
+        if bowl in self.relocated_containers or not .82 < reach < 1.10:
+            return
+        self.relocated_containers.add(bowl)
+
+        initial_wrist = self.rotation.copy()
+        yield from self._grasp_oblique_bowl_rim(bowl)
+        if self._held(bowl):
+            direction = origin - self.position(bowl)
+            direction[2] = 0.
+            direction /= np.linalg.norm(direction)
+            destination = self.tcp + .12 * direction
+            yield from self._move("relocate_container", destination, 45)
+            lower_bound, _ = self._bounds(bowl)
+            release_pose = self.tcp.copy()
+            release_pose[2] -= max(0., lower_bound[2] - table_height - .014)
+            yield from self._move("lower_container_to_support", release_pose, 36)
+            yield from self._hold("release_relocated_container", -1., 12)
+            yield from self._move("clear_relocated_container", self.tcp + .085 * UP, 25)
+        self.rotation = initial_wrist
+
     def _place(self, name, target, occupied):
+        if not self.recovery and "cream_cheese" in name and "bowl" in target and target in self.env.objects_dict:
+            table_height = self._bounds(name)[0][2]
+            yield from self._relocate_bowl_into_workspace(target, table_height)
+
         if target == "microwave_1_heating_region" and not self.recovery:
             yield from self._place_mug_by_handle(name, target)
             return

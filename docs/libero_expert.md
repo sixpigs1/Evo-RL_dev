@@ -820,3 +820,18 @@ The six complete cohorts cover 230 variants. Substituting the paired
 results into the previous catalog adds 16 successes and no losses.
 Plus now stands at 9,890/10,030, with 1,445/1,525 in Objects Layout
 and 1,490/1,550 in Robot Initial States.
+
+### Distant receiving bowls
+
+For carton-to-bowl placement, the expert checks the receiving bowl's
+distance from the robot base. When the bowl is within rim-grasp range
+but far from the normal placement workspace, it grasps the rim, brings
+the bowl closer, and sets it down before retrieving the carton. The
+motion uses the live bowl position and the official success predicate.
+
+On 4090rog, all 43 carton-to-bowl Objects Layout variants were rerun
+against the previous results. Success improved from 25/43 to 36/43,
+with 11 gains and zero regressions. Substituting the paired results
+gives 9,901/10,030 overall and 1,456/1,525 for Objects Layout.
+The run is saved in
+`outputs/libero_runtime/expert-optimization/reposition-container-layout.jsonl`.
