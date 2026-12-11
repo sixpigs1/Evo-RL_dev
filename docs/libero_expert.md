@@ -1093,3 +1093,17 @@ did not improve in the grasp trials and retain the existing path.
 The paired catalog now stands at 9,972/10,030 overall and
 1,473/1,525 in Objects Layout. Results are in
 `outputs/libero_runtime/expert-optimization/dual-moka-shadow-spacing.jsonl`.
+
+### Plate pushing with feedback
+
+If the normal route fails in a seeded plate-layout preview, the
+expert tries a tilted wrist and short forward strokes. Each stroke
+tracks the plate's measured displacement. When the plate stops
+advancing, the gripper withdraws and finds the rim again. The live
+episode executes the chosen motion and evaluates the official goal.
+
+All 46 Objects Layout variants were paired on 4090rog. Success
+improved from 36/46 to 39/46 with no regressions. The paired
+catalog is 9,975/10,030 overall and 1,476/1,525 in Objects Layout.
+The result rows are in
+`outputs/libero_runtime/expert-optimization/plate-short-stroke-push.jsonl`.

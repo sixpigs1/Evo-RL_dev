@@ -231,9 +231,14 @@ class LiberoExpert:
             )
             for suffix in ("_add_", "_level", "_moved_")
         ))
+        self._preview_plate_push = not self.recovery and wrapper.task.startswith((
+            "push_the_plate_to_the_front_of_the_stove_add_",
+            "push_the_plate_to_the_front_of_the_stove_level",
+            "push_the_plate_to_the_front_of_the_stove_moved_",
+        ))
         self._preview_carry = (
             self.approach_upright_book or self._preview_moka_carry or self._preview_constrained_bowl
-            or self._preview_axis_grasp or self._preview_dual_moka
+            or self._preview_axis_grasp or self._preview_dual_moka or self._preview_plate_push
             or self._preview_mug_carry or self._preview_milk_carry or self._preview_carton_carry
             or self._preview_object_order
         ) or (
@@ -1137,7 +1142,50 @@ class LiberoExpert:
         self.rotation = original_rotation
         yield from self._move("retreat", self.tcp + UP * .08, 22)
 
+    def _push_plate_in_short_strokes(self, name, target):
+        desired = self.position(target)
+        original_rotation = self.rotation.copy()
+        for _ in range(3):
+            center = self.position(name)
+            delta = desired - center
+            delta[2] = 0.
+            distance = np.linalg.norm(delta)
+            if distance < .01 or self.env._eval_predicate(("on", name, target)):
+                break
+            direction = delta / distance
+            lower, upper = self._bounds(name)
+            radius = (upper[:2] - lower[:2]).min() * .5
+            angle = np.arctan2(direction[1], direction[0])
+            wrist = Rotation.from_rotvec(UP * (angle - np.pi / 2)).as_matrix() @ PANDA_TABLETOP_ROTATION
+            self.rotation = Rotation.from_rotvec(np.cross(UP, direction) * np.deg2rad(28)).as_matrix() @ wrist
+            start = center - direction * radius * .87
+            start[2] = lower[2] + .007
+            self.grip = 1.
+            hover = start + .11 * UP
+            yield from self._move("hover_over_plate_contact", hover, 38)
+            yield from self._settle_grasp_wrist(hover)
+            yield from self._move("probe_plate_rim", start, 32, .005)
+            initial = self.position(name)
+            best = 0.
+            idle = 0
+            self.stage = "push_with_contact_watch"
+            for _ in range(65):
+                travelled = float(np.dot(self.position(name) - initial, direction))
+                if travelled > best + .001:
+                    best = travelled
+                    idle = 0
+                else:
+                    idle += 1
+                if idle > 18 or self.env._eval_predicate(("on", name, target)):
+                    break
+                yield self._action(start + direction * (max(0., travelled) + .031))
+            yield from self._move("clear_plate_for_next_stroke", self.tcp + .085 * UP, 16)
+        self.rotation = original_rotation
+
     def _push(self, name, target):
+        if self._carry_grasp_profile == "short_plate_strokes":
+            yield from self._push_plate_in_short_strokes(name, target)
+            return
         point = self.position(name)
         goal = self.position(target)
         direction = goal - point
@@ -1191,7 +1239,7 @@ class LiberoExpert:
                 if expert.failure:
                     return np.inf
                 _, _, done, timeout, info = shadow.step(action)
-                if expert._preview_dual_moka and done and info["is_success"]:
+                if (expert._preview_dual_moka or expert._preview_plate_push) and done and info["is_success"]:
                     return 0.
                 if expert._preview_milk_carry and expert.stage in {"release", "retreat"}:
                     _, carton, basket = expert.env.parsed_problem["goal_state"][0]
@@ -1232,6 +1280,8 @@ class LiberoExpert:
             profiles = ("nominal", "symmetric", "lid_knob", "low_lid_knob")
         elif self._preview_dual_moka:
             profiles = ("nominal", "reverse_order", "low_lid_knob", "wider_pots")
+        elif self._preview_plate_push:
+            profiles = ("nominal", "short_plate_strokes")
         elif self._preview_mug_carry:
             profiles = ("nominal", "steeper_handle")
         elif self._preview_carton_carry:
