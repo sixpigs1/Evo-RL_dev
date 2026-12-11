@@ -1158,3 +1158,16 @@ After replacing the paired rows, the Plus catalog stands at
 9,983/10,030 overall and 1,547/1,550 in Robot Initial States.
 Raw Plus rows are in
 `outputs/libero_runtime/expert-optimization/carton-bowl-axis-entry.jsonl`.
+
+The book-to-caddy planner can preview a short lateral stroke to
+clear a nearby movable obstacle from the book approach. The stroke
+uses the relative object centers and the obstacle's collision bounds,
+then the planner attempts the existing book grasp and placement.
+The preview scores the official success signal.
+
+The 48 layout variants improved from 44/48 to 46/48. All 34
+robot starts and all ten locked original episodes passed.
+After replacing the paired rows, the Plus catalog stands at
+9,985/10,030 overall and 1,483/1,525 in Objects Layout.
+Raw Plus rows are in
+`outputs/libero_runtime/expert-optimization/book-neighbor-clearance.jsonl`.

@@ -499,6 +499,33 @@ class LiberoExpert:
         self.rotation = nominal
 
     def _grasp_upright_thin_object(self, name):
+        if self._carry_grasp_profile == "clear_book_neighbor":
+            # Clear a movable neighbor before lowering the open fingers beside the book.
+            center = self.position(name)
+            obstacles = []
+            for neighbor, obj in self.env.objects_dict.items():
+                if neighbor == name or not self.model.body(obj.root_body).jntnum:
+                    continue
+                delta = self.position(neighbor) - center
+                distance = np.linalg.norm(delta[:2])
+                if .04 < distance < .13:
+                    lower, upper = self._bounds(neighbor)
+                    obstacles.append((distance, neighbor, delta, lower, upper))
+            if obstacles:
+                _, neighbor, delta, lower, upper = min(obstacles, key=lambda item: item[0])
+                normal = np.r_[delta[:2] / np.linalg.norm(delta[:2]), 0.]
+                contact = self.position(neighbor) - normal * (.5 * np.dot(upper - lower, np.abs(normal)) + .018)
+                contact[2] = upper[2] - .025
+                wrist = self.rotation.copy()
+                self.rotation = PANDA_TABLETOP_ROTATION
+                yield from self._hold("close_empty_jaws_before_clearing_book", 1., 9)
+                yield from self._move("above_clearance_stroke", contact + .14 * UP, 42)
+                yield from self._move("engage_obstacle_side", contact, 34, .009)
+                yield from self._move("push_obstacle_away_from_book", contact + .14 * normal, 45, .010)
+                yield from self._move("lift_after_clearance_stroke", self.tcp + .11 * UP, 18)
+                yield from self._hold("open_after_clearance_stroke", -1., 6)
+                self.rotation = wrist
+
         nominal = self.rotation.copy()
         geoms = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
         box = max(geoms, key=lambda geom: np.prod(self.model.geom_size[geom]))
@@ -1251,7 +1278,7 @@ class LiberoExpert:
             while True:
                 action = expert.action()
                 if carry_grasp_profile is not None:
-                    if expert._transfer_ready and not expert._preview_carton_carry:
+                    if expert._transfer_ready and not (expert._preview_carton_carry or expert.approach_upright_book):
                         return 0.
                 elif until_placement:
                     if expert._drawer_placement_ready:
@@ -1263,7 +1290,7 @@ class LiberoExpert:
                 _, _, done, timeout, info = shadow.step(action)
                 if done and info["is_success"] and (
                     expert._preview_dual_moka or expert._preview_plate_push or expert._preview_mug_carry
-                    or expert._preview_carton_carry or until_placement
+                    or expert._preview_carton_carry or expert.approach_upright_book or until_placement
                 ):
                     return 0.
                 if expert._preview_milk_carry and expert.stage in {"release", "retreat"}:
@@ -1320,7 +1347,7 @@ class LiberoExpert:
         elif self._preview_axis_grasp:
             profiles = ("nominal", "axis_aligned")
         elif self.approach_upright_book:
-            profiles = ("nominal", "low_hover")
+            profiles = ("nominal", "low_hover", "clear_book_neighbor")
         elif self._preview_constrained_bowl:
             profiles = ("nominal", "low_hover", "symmetric", "wide", "topdown", "near_rim")
         else:
