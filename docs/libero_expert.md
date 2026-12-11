@@ -1121,7 +1121,7 @@ before operating the drawer handle. The arm physically grasps,
 moves and sets down the bowl, then opens the drawer and completes
 the ordinary insertion. The 45 layout variants improved from
 39/45 to 40/45 without regressions. The paired catalog stands at
-9,978/10,030, with 1,479/1,525 in Objects Layout. Raw rows are in
+9,978/10,030, with 1,480/1,525 in Objects Layout. Raw rows are in
 `outputs/libero_runtime/expert-optimization/upper-drawer-stage-bowl.jsonl`.
 
 The microwave mug preview now evaluates door closure as well as
