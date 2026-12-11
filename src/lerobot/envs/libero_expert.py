@@ -216,7 +216,7 @@ class LiberoExpert:
         )
         self._preview_carton_carry = any(
             predicate in {"in", "on"} and carton.startswith("cream_cheese") and "bowl" in bowl
-            and bowl in self.env.objects_dict and self._bowl_needs_relocation(bowl)
+            and bowl in self.env.objects_dict and (perturbed_robot_start or self._bowl_needs_relocation(bowl))
             for predicate, carton, *targets in self.env.parsed_problem["goal_state"]
             for bowl in targets
         ) and not self.recovery
@@ -560,7 +560,7 @@ class LiberoExpert:
             yield from self._retry_carton_grasp(name)
             if self._held(name):
                 return
-        if self._carry_grasp_profile == "axis_aligned":
+        if self._carry_grasp_profile in {"axis_aligned", "axis_carton_entry"}:
             yield from self._retry_carton_grasp(name)
             if self._held(name):
                 return
@@ -845,7 +845,23 @@ class LiberoExpert:
             # Rim grasps can rotate or slip by a few millimetres while carrying.
             # Align the object in world coordinates before opening the gripper.
             goal[:2] = self.tcp[:2] + self.position(target)[:2] - self.position(name)[:2]
-        if track_placement:
+        if self._carry_grasp_profile == "axis_carton_entry" and self._held(name):
+            self.stage = "align_carton_above_bowl"
+            for _ in range(24):
+                residual = self.position(target)[:2] - self.position(name)[:2]
+                if not self._held(name) or np.linalg.norm(residual) < .012:
+                    break
+                yield self._action(self.tcp + np.r_[np.clip(residual, -.035, .035), 0.])
+            self.stage = "lower_carton_into_bowl"
+            for _ in range(30):
+                residual = self.position(target)[:2] - self.position(name)[:2]
+                bottom = self._bounds(name)[0][2]
+                rim = self._bounds(target)[1][2]
+                if not self._held(name) or (bottom < rim + .014 and np.linalg.norm(residual) < .015):
+                    break
+                offset = np.r_[np.clip(residual, -.025, .025), np.clip(rim + .010 - bottom, -.020, .015)]
+                yield self._action(self.tcp + offset)
+        elif track_placement:
             self.stage = "place"
             limit = .052 if track_cookie_placement else .03
             for _ in range(35):
@@ -1294,7 +1310,7 @@ class LiberoExpert:
         elif self._preview_mug_carry:
             profiles = ("nominal", "steeper_handle", "lift_before_handle")
         elif self._preview_carton_carry:
-            profiles = ("nominal", "clear_carton", "staged_bowl_relocation")
+            profiles = ("nominal", "clear_carton", "staged_bowl_relocation", "axis_carton_entry")
         elif self._preview_milk_carry:
             profiles = ("nominal", "carton_faces")
         elif self._preview_object_order:

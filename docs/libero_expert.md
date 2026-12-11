@@ -1145,3 +1145,16 @@ The 47 robot starts held at 46/47. After replacing these paired
 rows, the Plus catalog stands at 9,982/10,030 overall, with
 1,481/1,525 in Objects Layout. Raw rows are in
 `outputs/libero_runtime/expert-optimization/carton-bowl-full-preview.jsonl`.
+
+The carton preview also covers perturbed robot starts where the bowl
+is already within reach. It can pinch along the carton axes, then use
+measured carton and rim positions to align and lower it over the bowl.
+The arm checks that the carton remains held during alignment and
+descent. The official success signal selects the candidate path.
+
+The 47 robot starts improved from 46/47 to 47/47. The 43 layout
+variants held at 39/43, and all ten locked original states passed.
+After replacing the paired rows, the Plus catalog stands at
+9,983/10,030 overall and 1,547/1,550 in Robot Initial States.
+Raw Plus rows are in
+`outputs/libero_runtime/expert-optimization/carton-bowl-axis-entry.jsonl`.
