@@ -753,3 +753,13 @@ to 29/45. These cohorts had no paired regressions.
 The six cohorts add thirteen successes across 230 variants. With other
 catalog results carried forward, the total is 9,868/10,030, including
 1,427/1,525 for Objects Layout and 1,486/1,550 for Robot Initial States.
+
+The same wrist check qualified on three more Objects Layout cohorts.
+Using it before both oblique and ordinary bowl approaches improved
+stove placement from 23/28 to 24/28. Grasp retries in the stove and
+moka-pot compound task improved from 23/26 to 24/26. The mug and
+pudding compound task improved from 21/22 to 22/22. All 76 episodes
+were rerun on the integrated code with no paired regressions.
+This raises the catalog total to 9,871/10,030 and Objects Layout
+to 1,430/1,525. The paired rows are in
+`outputs/libero_runtime/expert-optimization/settle-compound-layout.jsonl`.

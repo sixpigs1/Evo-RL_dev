@@ -94,8 +94,16 @@ class LiberoExpert:
             or (perturbed_robot_start and wrapper.task.startswith(book_task + "_"))
         )
         stove_bowl_task = "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate"
-        self.align_bowl_grasp_wrist = not self.recovery and (
-            wrapper.task.startswith((stove_bowl_task + "_add_", stove_bowl_task + "_level"))
+        self.align_grasp_wrist = not self.recovery and (
+            wrapper.task.startswith(tuple(
+                task + suffix
+                for task in (
+                    stove_bowl_task,
+                    "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it",
+                    "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate",
+                )
+                for suffix in ("_add_", "_level")
+            ))
             or (perturbed_robot_start and wrapper.task.startswith((
                 "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate_",
                 "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_",
@@ -125,6 +133,7 @@ class LiberoExpert:
             or bottom_layout_variant
             or (perturbed_robot_start and wrapper.task.startswith(bottom_drawer_task + "_"))
         )
+        self.align_oblique_bowl_wrist = self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_stove_")
         cookie_bowl_task = "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate"
         suffix = wrapper.task.removeprefix(cookie_bowl_task)
         self.approach_cookie_near_rim = (
@@ -255,7 +264,7 @@ class LiberoExpert:
             yield from self._move(f"retreat_{phase}", self.tcp + .055 * UP, 18)
         self.rotation = nominal
 
-    def _settle_bowl_wrist(self, hover):
+    def _settle_grasp_wrist(self, hover):
         if np.linalg.norm(self.tcp - hover) > .035:
             return
         for _ in range(18):
@@ -288,6 +297,8 @@ class LiberoExpert:
             if self.tcp[2] < hover[2] - .018:
                 yield from self._move("raise_for_oblique_bowl_grasp", np.r_[self.tcp[:2], hover[2]], 27)
             yield from self._move("approach_oblique_bowl_grasp", hover, 42)
+            if self.align_oblique_bowl_wrist:
+                yield from self._settle_grasp_wrist(hover)
             if np.linalg.norm(self.tcp[:2] - hover[:2]) > .045:
                 continue
             yield from self._hold("preshape_oblique_bowl_grasp", 1., 2)
@@ -485,8 +496,8 @@ class LiberoExpert:
                 yield from self._move("clear_obstacles", np.r_[self.tcp[:2], hover[2]], 24)
             approach_steps = 32 if self.bowl_by_cookie_box else (35 if self.direct_approach else 55)
             yield from move_to_grasp("approach", hover, approach_steps, .009)
-            if self.align_bowl_grasp_wrist:
-                yield from self._settle_bowl_wrist(hover)
+            if self.align_grasp_wrist or self.align_oblique_bowl_wrist:
+                yield from self._settle_grasp_wrist(hover)
             if self.settle_cookie_wrist and np.linalg.norm(self.tcp - hover) < .038:
                 # Near the cookie box, finish turning the wrist before descending.
                 for _ in range(16):
@@ -1063,7 +1074,7 @@ class LiberoExpert:
         hover_point = grasp + hover * UP
         yield from self._move("bowl_hover", hover_point, approach_steps)
         if self.robot_drawer_bowl:
-            yield from self._settle_bowl_wrist(hover_point)
+            yield from self._settle_grasp_wrist(hover_point)
         yield from self._hold("bowl_preshape", 1., 2)
         self.grip = 0.
         yield from self._move("bowl_descend", grasp, 22, .006)
