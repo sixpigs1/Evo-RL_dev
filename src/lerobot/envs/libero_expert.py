@@ -1145,6 +1145,9 @@ class LiberoExpert:
     def _push_plate_in_short_strokes(self, name, target):
         desired = self.position(target)
         original_rotation = self.rotation.copy()
+        inner_rim = self._carry_grasp_profile == "inner_plate_strokes"
+        contact_radius = .62 if inner_rim else .87
+        contact_height = .002 if inner_rim else .007
         for _ in range(3):
             center = self.position(name)
             delta = desired - center
@@ -1158,8 +1161,8 @@ class LiberoExpert:
             angle = np.arctan2(direction[1], direction[0])
             wrist = Rotation.from_rotvec(UP * (angle - np.pi / 2)).as_matrix() @ PANDA_TABLETOP_ROTATION
             self.rotation = Rotation.from_rotvec(np.cross(UP, direction) * np.deg2rad(28)).as_matrix() @ wrist
-            start = center - direction * radius * .87
-            start[2] = lower[2] + .007
+            start = center - direction * radius * contact_radius
+            start[2] = lower[2] + contact_height
             self.grip = 1.
             hover = start + .11 * UP
             yield from self._move("hover_over_plate_contact", hover, 38)
@@ -1183,7 +1186,7 @@ class LiberoExpert:
         self.rotation = original_rotation
 
     def _push(self, name, target):
-        if self._carry_grasp_profile == "short_plate_strokes":
+        if self._carry_grasp_profile in ("short_plate_strokes", "inner_plate_strokes"):
             yield from self._push_plate_in_short_strokes(name, target)
             return
         point = self.position(name)
@@ -1281,7 +1284,7 @@ class LiberoExpert:
         elif self._preview_dual_moka:
             profiles = ("nominal", "reverse_order", "low_lid_knob", "wider_pots")
         elif self._preview_plate_push:
-            profiles = ("nominal", "short_plate_strokes")
+            profiles = ("nominal", "short_plate_strokes", "inner_plate_strokes")
         elif self._preview_mug_carry:
             profiles = ("nominal", "steeper_handle")
         elif self._preview_carton_carry:

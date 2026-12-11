@@ -1107,3 +1107,11 @@ improved from 36/46 to 39/46 with no regressions. The paired
 catalog is 9,975/10,030 overall and 1,476/1,525 in Objects Layout.
 The result rows are in
 `outputs/libero_runtime/expert-optimization/plate-short-stroke-push.jsonl`.
+
+The short-stroke preview also tries a lower contact farther inside
+the rim when the previous paths fail. This improved plate Objects
+Layout from 39/46 to 41/46 without regressions. Two prototype
+detours around the cabinet did not recover any remaining layout.
+The paired catalog now stands at 9,977/10,030 overall and
+1,478/1,525 in Objects Layout. Raw rows are in
+`outputs/libero_runtime/expert-optimization/plate-inner-stroke-push.jsonl`.
