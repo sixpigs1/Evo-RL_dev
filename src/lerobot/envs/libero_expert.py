@@ -90,6 +90,12 @@ class LiberoExpert:
             "push_the_plate_to_the_front_of_the_stove_"
         )
         self.settle_cookie_wrist = perturbed_robot_start and self.bowl_by_cookie_box
+        cookie_bowl_task = "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate"
+        suffix = wrapper.task.removeprefix(cookie_bowl_task)
+        self.approach_cookie_near_rim = (
+            self.bowl_by_cookie_box and not self.recovery and not perturbed_robot_start
+            and suffix.startswith(("_table_", "_tb_", "_view_", "_language_", "_light_"))
+        )
         self.retry_middle_drawer = perturbed_robot_start and wrapper.task.startswith(
             "open_the_middle_drawer_of_the_cabinet_"
         )
@@ -178,7 +184,41 @@ class LiberoExpert:
         half = np.einsum("nij,nj->ni", abs(rotations), aabbs[:, 3:])
         return (centers - half).min(axis=0), (centers + half).max(axis=0)
 
+    def _grasp_near_cookie_rim(self, name):
+        nominal = PANDA_TABLETOP_ROTATION
+        self.grip = -1.
+        # Keep the palm behind the fingertips when reaching for the closer rim.
+        for heading in (np.pi, np.pi - .45, np.pi + .45):
+            radial = np.array([np.cos(heading), np.sin(heading), 0.])
+            yaw = (heading - np.pi / 2 + np.pi / 2) % np.pi - np.pi / 2
+            wrist = Rotation.from_rotvec(UP * yaw).as_matrix() @ nominal
+            tilt = np.cross(UP, radial) * np.deg2rad(18)
+            self.rotation = Rotation.from_rotvec(tilt).as_matrix() @ wrist
+            grasp = self.position(name) + .052 * radial + .041 * UP
+            hover = grasp + .15 * UP
+            if self.tcp[2] < hover[2] - .02:
+                yield from self._move("raise_cookie_rim", np.r_[self.tcp[:2], hover[2]], 28)
+            yield from self._move("approach_cookie_rim", hover, 42)
+            if np.linalg.norm(self.tcp[:2] - hover[:2]) > .04:
+                continue
+            yield from self._hold("pre_shape_cookie_rim", 1., 2)
+            self.grip = 0.
+            yield from self._move("descend_cookie_rim", grasp, 35, .008)
+            if np.linalg.norm(self.tcp - grasp) < .026:
+                yield from self._hold("grasp_cookie_rim", 1., 12)
+                if self._held(name):
+                    yield from self._move("lift_cookie_rim", self.tcp + .070 * UP, 22)
+                    if self._held(name):
+                        return
+            yield from self._hold("release_cookie_rim", -1., 6)
+            yield from self._move("retreat_cookie_rim", self.tcp + .055 * UP, 18)
+        self.rotation = nominal
+
     def _grasp(self, name):
+        if self.approach_cookie_near_rim and "bowl" in name:
+            yield from self._grasp_near_cookie_rim(name)
+            if self._held(name):
+                return
         guarded_rim = self.top_drawer_rim and "bowl" in name
         move_to_grasp = self._rim_move if guarded_rim else self._move
         grasp_steps = 10

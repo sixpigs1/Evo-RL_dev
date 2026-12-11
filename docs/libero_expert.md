@@ -603,3 +603,38 @@ On the 4090, `outputs/libero_validation/plus-robustness` contains
 `robot-final-report-rows.jsonl`, and the separate full sweep for the
 other categories in `nonrobot-full-run/`. The six other category
 rates require their own full coverage before they can be accepted.
+
+### 4090rog low-performing variant review
+
+The completed reference catalog contains 10,030 distinct official variants.
+The Robot category uses the paired result above. The remaining reference
+results use the full non-Robot sweep.
+
+| Perturbation | Reference | After cookie-rim change |
+| --- | ---: | ---: |
+| Background Textures | 1056 / 1076 | 1076 / 1076 |
+| Camera Viewpoints | 1557 / 1599 | 1599 / 1599 |
+| Language Instructions | 1491 / 1537 | 1537 / 1537 |
+| Light Conditions | 1111 / 1142 | 1142 / 1142 |
+| Objects Layout | 1365 / 1525 | 1365 / 1525 |
+| Robot Initial States | 1420 / 1550 | 1420 / 1550 |
+| Sensor Noise | 1567 / 1601 | 1601 / 1601 |
+
+The camera, language, light, background, and noise variants of the
+cookie-box bowl task share an official first physical state. The reference
+expert timed out in approach on all 173. The revised expert approaches the
+near rim with a tilted wrist and lifts after detecting a grasp. All 173
+passed in 118 actions on 4090rog using the official state and success
+predicate. The table substitutes those paired reruns into the reference
+catalog and uses the reference result for the other variants. The variant
+selector confines this change to the five listed perturbation families of
+that task. The physics-only sweep evaluates a state-feedback expert.
+
+In Original LIBERO, the bottom-drawer compound task still succeeds on 8/10
+of the locked states. The baseline reproduced the two timeouts on 4090rog.
+Contact traces show the bowl contacting both the lower drawer and the
+middle shelf after release in state 23. In state 18 the bowl eventually
+settles upright, while the drawer is still partially open at timeout.
+Trial placement offsets, live bowl centering, and an additional push
+attempt did not improve the locked result without losses, so the checked
+in planner retains the reference path for this task.
