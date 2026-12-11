@@ -1123,3 +1123,15 @@ the ordinary insertion. The 45 layout variants improved from
 39/45 to 40/45 without regressions. The paired catalog stands at
 9,978/10,030, with 1,479/1,525 in Objects Layout. Raw rows are in
 `outputs/libero_runtime/expert-optimization/upper-drawer-stage-bowl.jsonl`.
+
+The microwave mug preview now evaluates door closure as well as
+insertion. When the nominal and steeper paths fail, the arm can
+lift in its measured wrist orientation before rotating and
+approaching the mug handle. The independent preview uses the same
+environment termination as the live episode.
+
+The integrated robot-start cohort improved from 38/42 to 41/42
+with no regressions, giving 9,981/10,030 overall and 1,546/1,550
+in Robot Initial States after substituting the paired rows.
+Results are in
+`outputs/libero_runtime/expert-optimization/microwave-mug-shadow-clearance.jsonl`.

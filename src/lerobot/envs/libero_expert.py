@@ -880,6 +880,11 @@ class LiberoExpert:
         grasp = self.data.xpos[body] + frame @ np.array([.06406, 0., .05598]) + .010 * UP + .004 * outward
         pregrasp = grasp + .10 * outward
         self.grip = -1.
+        if self._carry_grasp_profile == "lift_before_handle":
+            desired_wrist = self.rotation.copy()
+            self.rotation = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3).copy()
+            yield from self._move("lift_clear_before_mug", self.tcp + .11 * UP, 25)
+            self.rotation = desired_wrist
         yield from self._move("hover_mug_handle", pregrasp + .075 * UP, 38)
         yield from self._move("lower_to_mug_handle", pregrasp, 25)
         yield from self._move("reach_mug_handle", grasp, 30)
@@ -948,8 +953,6 @@ class LiberoExpert:
         yield from self._move("withdraw_from_mug_handle", self.tcp + .13 * front, 30)
         self.rotation = self.reset_wrist_rotation.copy()
         yield from self._move("clear_microwave_front", self.tcp + .085 * UP, 16)
-        if self._preview_mug_carry:
-            self._transfer_ready = self.env._eval_predicate(("in", name, target))
 
     def _insert_mug(self, name, target):
         # The cavity is accessible from its front. Lowering directly above the
@@ -1243,7 +1246,7 @@ class LiberoExpert:
                     return np.inf
                 _, _, done, timeout, info = shadow.step(action)
                 if done and info["is_success"] and (
-                    expert._preview_dual_moka or expert._preview_plate_push or until_placement
+                    expert._preview_dual_moka or expert._preview_plate_push or expert._preview_mug_carry or until_placement
                 ):
                     return 0.
                 if expert._preview_milk_carry and expert.stage in {"release", "retreat"}:
@@ -1288,7 +1291,7 @@ class LiberoExpert:
         elif self._preview_plate_push:
             profiles = ("nominal", "short_plate_strokes", "inner_plate_strokes")
         elif self._preview_mug_carry:
-            profiles = ("nominal", "steeper_handle")
+            profiles = ("nominal", "steeper_handle", "lift_before_handle")
         elif self._preview_carton_carry:
             profiles = ("nominal", "clear_carton", "staged_bowl_relocation")
         elif self._preview_milk_carry:
