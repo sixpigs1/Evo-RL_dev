@@ -889,3 +889,16 @@ six concurrent benchmark shards. Substituting the paired results
 gives 9,925/10,030 overall and 1,513/1,550 in Robot Initial States.
 The integrated rows are saved in
 `outputs/libero_runtime/expert-optimization/upper-drawer-shadow-wrist.jsonl`.
+
+For moved bowls, the planner uses the same replica mechanism to compare
+rim approaches. It keeps the original path when it can carry the bowl
+to the drawer, and otherwise tries a different bearing or a lower,
+offset hover. The preview stops once the bowl is held and the gripper
+reaches the pre-insertion waypoint. Placement and official success are
+evaluated in the live episode.
+
+The integrated run improved Objects Layout from 35/45 to 39/45 with
+no losses and reproduced 42/45 on Robot Initial States. Substituting
+the layout rows gives 9,929/10,030 overall and 1,460/1,525 in Objects
+Layout. The layout rows are saved in
+`outputs/libero_runtime/expert-optimization/upper-drawer-shadow-layout.jsonl`.
