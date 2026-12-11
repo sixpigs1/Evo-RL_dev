@@ -88,6 +88,19 @@ class LiberoExpert:
         perturbed_robot_start = not self.recovery and initial_pose.isdecimal() and int(initial_pose) > 0
         self.perturbed_two_pots = perturbed_robot_start and self.two_moka_pots
         self.retry_carton_grasp = perturbed_robot_start
+        book_task = "STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy"
+        self.approach_upright_book = not self.recovery and (
+            wrapper.task.startswith((book_task + "_add_", book_task + "_level"))
+            or (perturbed_robot_start and wrapper.task.startswith(book_task + "_"))
+        )
+        stove_bowl_task = "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate"
+        self.align_bowl_grasp_wrist = not self.recovery and (
+            wrapper.task.startswith((stove_bowl_task + "_add_", stove_bowl_task + "_level"))
+            or (perturbed_robot_start and wrapper.task.startswith((
+                "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate_",
+                "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate_",
+            )))
+        )
         self.robot_drawer_bowl = self.perturbed_top_drawer and perturbed_robot_start
         if self.robot_drawer_bowl:
             self.top_drawer_reference_wrist = self.reset_wrist_rotation
@@ -242,6 +255,15 @@ class LiberoExpert:
             yield from self._move(f"retreat_{phase}", self.tcp + .055 * UP, 18)
         self.rotation = nominal
 
+    def _settle_bowl_wrist(self, hover):
+        if np.linalg.norm(self.tcp - hover) > .035:
+            return
+        for _ in range(18):
+            wrist = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3)
+            if Rotation.from_matrix(self.rotation @ wrist.T).magnitude() < .16:
+                break
+            yield self._action(hover)
+
     def _grasp_oblique_bowl_rim(self, name):
         # Face the reachable rim and use the live bounds to locate contact.
         nominal = self.rotation.copy()
@@ -313,7 +335,50 @@ class LiberoExpert:
             yield from self._move("clear_carton", self.tcp + .07 * UP, 17)
         self.rotation = nominal
 
+    def _grasp_upright_thin_object(self, name):
+        nominal = self.rotation.copy()
+        geoms = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
+        box = max(geoms, key=lambda geom: np.prod(self.model.geom_size[geom]))
+        thickness_axis = int(np.argmin(self.model.geom_size[box]))
+        for height_fraction in (.83, .65):
+            face_normal = self.data.geom_xmat[box].reshape(3, 3)[:, thickness_axis]
+            if np.linalg.norm(face_normal[:2]) < .72:
+                break
+            angle = np.arctan2(face_normal[1], face_normal[0])
+            yaw = angle % np.pi - np.pi / 2
+            self.rotation = Rotation.from_rotvec(UP * yaw).as_matrix() @ PANDA_TABLETOP_ROTATION
+            lower, upper = self._bounds(name)
+            grasp = (lower + upper) * .5
+            grasp[2] = lower[2] + height_fraction * (upper[2] - lower[2])
+            hover = grasp + .11 * UP
+            self.grip = -1.
+            if self.tcp[2] < hover[2] - .02:
+                yield from self._move("raise_over_upright_object", np.r_[self.tcp[:2], hover[2]], 30)
+            yield from self._move("align_with_thin_faces", hover, 42)
+            for _ in range(14):
+                wrist = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3)
+                if Rotation.from_matrix(self.rotation @ wrist.T).magnitude() < .17:
+                    break
+                yield self._action(hover)
+            if np.linalg.norm(self.tcp[:2] - hover[:2]) < .042:
+                yield from self._hold("preshape_thin_object_grasp", 1., 2)
+                self.grip = 0.
+                yield from self._move("descend_to_thin_faces", grasp, 32, .006)
+                if np.linalg.norm(self.tcp - grasp) < .032:
+                    yield from self._hold("pinch_thin_faces", 1., 12)
+                    if self._held(name):
+                        yield from self._move("lift_thin_object", self.tcp + .095 * UP, 26)
+                        if self._held(name):
+                            return
+            yield from self._hold("release_thin_object", -1., 5)
+            yield from self._move("clear_thin_object", self.tcp + .07 * UP, 20)
+        self.rotation = nominal
+
     def _grasp(self, name):
+        if self.approach_upright_book and "book" in name:
+            yield from self._grasp_upright_thin_object(name)
+            if self._held(name):
+                return
         if self.approach_displaced_bowl and "bowl" in name:
             yield from self._grasp_oblique_bowl_rim(name)
             if self._held(name):
@@ -420,6 +485,8 @@ class LiberoExpert:
                 yield from self._move("clear_obstacles", np.r_[self.tcp[:2], hover[2]], 24)
             approach_steps = 32 if self.bowl_by_cookie_box else (35 if self.direct_approach else 55)
             yield from move_to_grasp("approach", hover, approach_steps, .009)
+            if self.align_bowl_grasp_wrist:
+                yield from self._settle_bowl_wrist(hover)
             if self.settle_cookie_wrist and np.linalg.norm(self.tcp - hover) < .038:
                 # Near the cookie box, finish turning the wrist before descending.
                 for _ in range(16):
@@ -993,7 +1060,10 @@ class LiberoExpert:
         direction = self.rotation[:, 0].copy()
         direction[2] = 0.
         grasp = self.position(name) + .053 * direction + .039 * UP
-        yield from self._move("bowl_hover", grasp + hover * UP, approach_steps)
+        hover_point = grasp + hover * UP
+        yield from self._move("bowl_hover", hover_point, approach_steps)
+        if self.robot_drawer_bowl:
+            yield from self._settle_bowl_wrist(hover_point)
         yield from self._hold("bowl_preshape", 1., 2)
         self.grip = 0.
         yield from self._move("bowl_descend", grasp, 22, .006)

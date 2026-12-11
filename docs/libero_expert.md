@@ -729,3 +729,27 @@ Substituting these two cohorts gives 9,855/10,030 successes overall.
 Robot Initial States is 1,476/1,550 and Objects Layout is 1,424/1,525.
 The cumulative results use the full reference catalog and the paired
 reruns of affected cohorts.
+
+### Wrist alignment and collision-box pinch
+
+Failure diagnostics captured the end-effector position and orientation
+residuals for all 175 remaining Plus failures from the prior round.
+We retained the wrist-settling behavior for bowls moved on the stove
+scene. That cohort improved from 32/34 to 34/34. Applying the same
+settling rule to several other tasks changed some previously successful
+contact trajectories, so those configurations keep their prior behavior.
+
+The book grasp now reads the thinnest axis of the book's collision box,
+aligns the jaws with the thin faces, and checks retention after lifting.
+It improved the book task from 29/34 to 34/34 under Robot Initial States
+and from 41/48 to 42/48 under Objects Layout.
+
+The same wrist alignment improved three Robot Initial States cohorts.
+Picking the bowl next to the cookie box rose from 25/27 to 26/27.
+Picking the bowl on the wooden cabinet rose from 36/42 to 39/42.
+Opening the upper drawer and placing the bowl inside rose from 28/45
+to 29/45. These cohorts had no paired regressions.
+
+The six cohorts add thirteen successes across 230 variants. With other
+catalog results carried forward, the total is 9,868/10,030, including
+1,427/1,525 for Objects Layout and 1,486/1,550 for Robot Initial States.
