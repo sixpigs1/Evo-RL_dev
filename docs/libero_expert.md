@@ -656,3 +656,21 @@ matrix.
 Raw 4090rog results and the catalog comparison script are in
 `outputs/libero_runtime/expert-optimization`. The previous 4090 results
 used to reconstruct the comparison are under `outputs/libero_runtime`.
+
+### 4090rog drawer perturbation follow-up
+
+The lower-drawer task reuses the level-wrist rim grasp for the 23
+Objects Layout variants and 44 Robot Initial States variants. The two
+cohorts improved from 6/23 and 20/44 to 23/23 and 44/44, respectively.
+The upper-drawer task routes around the open drawer before reaching a
+bowl relocated to the far side of the table. Its Objects Layout cohort
+improved from 29/45 to 35/45. All 112 cases were paired against the
+previous catalog, with 47 newly successful and no observed regressions.
+
+The original top- and bottom-drawer tasks both scored 10/10 on their
+locked states. On the merge, 16 sampled Plus cases matched success,
+step count and final stage, and three additional RGB episodes passed.
+Use the `*-drawer-*-v2.jsonl` files in
+`outputs/libero_runtime/expert-optimization` to reproduce the catalog
+update. Additional failure traces are under
+`outputs/libero_runtime/upper-next` on 4090rog.
