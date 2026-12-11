@@ -1000,3 +1000,23 @@ the integrated robot-start cohort from 42/45 to 43/45 without
 regressions. The paired catalog stands at 9,953/10,030, including
 1,529/1,550 in Robot Initial States. Raw results are in
 `outputs/libero_runtime/expert-optimization/upper-drawer-opening-preview.jsonl`.
+
+### Milk carton and fixed drawer obstructions
+
+For the milk-to-basket robot-start cohort, the carry preview now
+checks where the milk lands after release. The alternate grasp
+aligns the gripper with the carton faces. The integrated run reached
+40/40 from 37/40 without regressions. Substituting the paired results
+gives 9,956/10,030 overall and 1,532/1,550 in Robot Initial States.
+The result rows are in
+`outputs/libero_runtime/expert-optimization/milk-shadow-release.jsonl`.
+
+The four remaining middle-drawer layout failures have a fixed wine
+rack crossing the drawer's slide path. The compiled MuJoCo model
+has no root joints on the cabinet or rack. A 600-point slide sweep
+in independent physics data found 7.4 to 37.9 mm of maximum
+drawer-to-rack penetration along the way to the official opening
+range. Changes to the wrist, handle approach and pull retry did
+not remove the obstruction. These rows remain failures under the
+official scene and success predicate. Diagnostic records are in
+`outputs/libero_runtime/remaining/middle-fixture-sweep.jsonl`.

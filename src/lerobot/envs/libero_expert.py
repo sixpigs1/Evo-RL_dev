@@ -198,6 +198,9 @@ class LiberoExpert:
             "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it_"
         )
         self._preview_mug_carry = self.align_microwave_close
+        self._preview_milk_carry = perturbed_robot_start and wrapper.task.startswith(
+            "pick_up_the_milk_and_place_it_in_the_basket_"
+        )
         self._preview_carton_carry = any(
             predicate in {"in", "on"} and carton.startswith("cream_cheese") and "bowl" in bowl
             and bowl in self.env.objects_dict and self._bowl_needs_relocation(bowl)
@@ -206,7 +209,7 @@ class LiberoExpert:
         ) and not self.recovery
         self._preview_carry = (
             self.approach_upright_book or self._preview_moka_carry
-            or self._preview_mug_carry or self._preview_carton_carry
+            or self._preview_mug_carry or self._preview_milk_carry or self._preview_carton_carry
         ) or (
             self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_")
         ) or (
@@ -521,6 +524,10 @@ class LiberoExpert:
             yield from self._grasp_near_bowl_rim(name)
             if self._held(name):
                 return
+        if self._carry_grasp_profile == "carton_faces" and "milk" in name:
+            yield from self._retry_carton_grasp(name)
+            if self._held(name):
+                return
         guarded_rim = self.top_drawer_rim and "bowl" in name
         move_to_grasp = self._rim_move if guarded_rim else self._move
         grasp_steps = 10
@@ -784,7 +791,7 @@ class LiberoExpert:
                 yield action
         else:
             yield from self._move("transfer", np.r_[goal[:2], height], 82)
-        if self._preview_carry and not self._preview_carton_carry:
+        if self._preview_carry and not (self._preview_carton_carry or self._preview_milk_carry):
             self._transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
         if track_placement or (self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target):
             # Rim grasps can rotate or slip by a few millimetres while carrying.
@@ -1141,6 +1148,10 @@ class LiberoExpert:
                 if expert.failure:
                     return np.inf
                 _, _, done, timeout, _ = shadow.step(action)
+                if expert._preview_milk_carry and expert.stage in {"release", "retreat"}:
+                    _, carton, basket = expert.env.parsed_problem["goal_state"][0]
+                    if not expert._held(carton) and expert.env._eval_predicate(("in", carton, basket)):
+                        return 0.
                 if done or timeout:
                     return np.inf
         finally:
@@ -1170,6 +1181,8 @@ class LiberoExpert:
             profiles = ("nominal", "steeper_handle")
         elif self._preview_carton_carry:
             profiles = ("nominal", "clear_carton", "staged_bowl_relocation")
+        elif self._preview_milk_carry:
+            profiles = ("nominal", "carton_faces")
         elif self.approach_upright_book:
             profiles = ("nominal", "low_hover")
         else:
