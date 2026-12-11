@@ -61,6 +61,7 @@ class LiberoExpert:
         self.track_bowl_placement = on_cabinet or in_top_drawer
         self.top_drawer_rim = in_top_drawer
         top_drawer_task = "open_the_top_drawer_and_put_the_bowl_inside"
+        self.moved_drawer_bowl = wrapper.task.startswith(top_drawer_task + "_moved_level")
         self.perturbed_top_drawer = wrapper.task.startswith(top_drawer_task + "_")
         self.fill_top_drawer = wrapper.task == top_drawer_task or self.perturbed_top_drawer
         self.bowl_grasp_retry = self.bowl_approach
@@ -97,8 +98,12 @@ class LiberoExpert:
             "push_the_plate_to_the_front_of_the_stove_"
         )
         self.settle_cookie_wrist = perturbed_robot_start and self.bowl_by_cookie_box
-        self.approach_bottom_drawer_rim = not self.recovery and wrapper.task == (
-            "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it"
+        bottom_drawer_task = "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it"
+        bottom_layout_variant = wrapper.task.startswith((bottom_drawer_task + "_add_", bottom_drawer_task + "_level"))
+        self.approach_bottom_drawer_rim = not self.recovery and (
+            wrapper.task == bottom_drawer_task
+            or bottom_layout_variant
+            or (perturbed_robot_start and wrapper.task.startswith(bottom_drawer_task + "_"))
         )
         cookie_bowl_task = "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate"
         suffix = wrapper.task.removeprefix(cookie_bowl_task)
@@ -797,6 +802,40 @@ class LiberoExpert:
         yield from self._move("top_handle_clear", self.tcp + .045 * outward + .08 * UP, 15)
         return reach_error < .028
 
+    def _grasp_relocated_drawer_bowl(self, name):
+        nominal = PANDA_TABLETOP_ROTATION
+        center = self.position(name)
+        self.rotation = nominal
+        self.grip = -1.
+        outside = np.array([.085, max(.15, center[1] + .055), 1.225])
+        yield from self._move("clear_open_drawer_for_relocated_bowl", outside, 33)
+        base_yaw = np.arctan2(nominal[1, 0], nominal[0, 0])
+        for attempt, bearing in enumerate((np.pi, np.pi - .38, np.pi + .48)):
+            center = self.position(name)
+            radial = np.array([np.cos(bearing), np.sin(bearing), 0.])
+            heading = (bearing - base_yaw + np.pi / 2) % np.pi - np.pi / 2
+            wrist = Rotation.from_rotvec(UP * heading).as_matrix() @ nominal
+            tilt = np.deg2rad(20 + attempt * 12 if center[0] < .29 else 35 + attempt * 13)
+            self.rotation = Rotation.from_rotvec(np.cross(UP, radial) * tilt).as_matrix() @ wrist
+            grasp = center + (.053 if attempt == 0 else .061) * radial + .040 * UP
+            hover = grasp + .177 * UP
+            self.grip = -1.
+            if self.tcp[2] < hover[2] - .016:
+                yield from self._move("raise_for_relocated_bowl", np.r_[self.tcp[:2], hover[2]], 24)
+            yield from self._move("hover_relocated_bowl", hover, 42)
+            if np.linalg.norm(self.tcp[:2] - hover[:2]) < .044:
+                yield from self._hold("preshape_relocated_bowl", 1., 2)
+                self.grip = 0.
+                yield from self._move("descend_relocated_bowl", grasp, 32, .008)
+                if np.linalg.norm(self.tcp - grasp) < .032:
+                    yield from self._hold("grasp_relocated_bowl", 1., 14)
+                    if self._held(name):
+                        yield from self._move("lift_relocated_bowl", self.tcp + .093 * UP, 21)
+                        if self._held(name):
+                            return
+            yield from self._hold("release_relocated_bowl", -1., 5)
+            yield from self._move("retreat_relocated_bowl", self.tcp + .069 * UP, 15)
+
     def _recover_drawer_bowl(self, name):
         yield from self._hold("release_lost_drawer_bowl", -1., 5)
         self.rotation = Rotation.from_rotvec(UP * .58).as_matrix() @ PANDA_TABLETOP_ROTATION
@@ -836,6 +875,15 @@ class LiberoExpert:
                 break
             yield self._action(clear)
 
+        if self.moved_drawer_bowl and self.position(name)[0] > .17:
+            yield from self._grasp_relocated_drawer_bowl(name)
+            if self._held(name):
+                yield from self._move("lift_relocated_bowl_above_drawer", np.r_[self.tcp[:2], 1.24], 27)
+                self.rotation = Rotation.from_rotvec(UP * .62).as_matrix() @ self.reset_wrist_rotation
+                yield from self._move("carry_relocated_bowl_round_drawer", np.array([.07, .11, 1.24]), 34)
+                if self._held(name):
+                    yield from self._place_bowl_in_top_drawer(name, target, address, .049, far_bowl=True)
+            return
         # The Plus benchmark uses 30 settling steps. Approaching the rim
         # from the side gives the gripper clearance from the open drawer.
         if self.perturbed_top_drawer:
@@ -858,7 +906,7 @@ class LiberoExpert:
             yield from self._move("bowl_lift", self.tcp + .068 * UP, 18)
         yield from self._place_bowl_in_top_drawer(name, target, address, forward)
 
-    def _place_bowl_in_top_drawer(self, name, target, address, forward):
+    def _place_bowl_in_top_drawer(self, name, target, address, forward, *, far_bowl=False):
         for attempt in range(2 if self.robot_drawer_bowl else 1):
             if attempt or not self._held(name):
                 if not self.robot_drawer_bowl:
@@ -870,6 +918,8 @@ class LiberoExpert:
                 opening = max(0., -self.data.qpos[address] - .115)
                 forward = max(.028, .053 - .55 * opening)
                 destination = self.position(target) + np.array([0., forward, .014])
+            elif far_bowl:
+                destination = self.position(target) + np.array([0., forward, .014])
             else:
                 destination = self.position(target) + np.array([0., forward, -.010])
             goal = self.tcp + destination - self.position(name)
@@ -879,7 +929,7 @@ class LiberoExpert:
                 break
         else:
             return
-        yield from self._move("move_above_open_drawer", entry, 34)
+        yield from self._move("move_above_open_drawer", entry, 48 if far_bowl else 34)
         opening_before_descent = self.data.qpos[address]
         for action in self._move("place_inside_open_drawer", goal, 25):
             if (self.robot_drawer_bowl and self.data.qpos[address] > opening_before_descent + .014
