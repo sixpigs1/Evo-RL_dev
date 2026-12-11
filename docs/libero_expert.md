@@ -1199,3 +1199,18 @@ locked original states for the two tasks passed. Substituting these
 paired rows gives 9,988/10,030 overall and 1,486/1,525 in
 Objects Layout. Raw rows are in
 `outputs/libero_runtime/expert-optimization/bowl-surface-clearance-pull.jsonl`.
+
+The rack expert can pinch the body of a horizontal bottle using the
+axis of its largest collision geometry. It then aligns the bottle with
+the rack using the live object reference and collision center. For this
+candidate, the isolated preview requires the official success signal
+with the bottle released and checks that it persists after settling.
+The live environment retains the official termination behavior.
+
+Wine-rack layout variants improved from 48/49 to 49/49. All 39 robot
+starts and ten original locked states passed. The recovered layout
+also passed with RGB rendering and remained successful after release
+and 80 additional control steps in a diagnostic rollout. Replacing
+the paired rows gives 9,989/10,030 overall and 1,487/1,525 in Objects
+Layout. Raw rows are in
+`outputs/libero_runtime/expert-optimization/wine-rack-stable-release.jsonl`.

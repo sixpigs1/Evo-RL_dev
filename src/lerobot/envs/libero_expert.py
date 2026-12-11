@@ -625,7 +625,50 @@ class LiberoExpert:
             yield from self._move("clear_thin_object", self.tcp + .07 * UP, 20)
         self.rotation = nominal
 
+    def _bottle_body_geometry(self, name):
+        geoms = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
+        body = max(geoms, key=lambda geom: np.prod(self.model.geom_size[geom]))
+        axis = int(np.argmax(self.model.geom_size[body]))
+        return body, self.data.geom_xmat[body].reshape(3, 3)[:, axis].copy()
+
+    def _grasp_rack_bottle(self, name):
+        for offset in (0., -.014, .014):
+            body, axis = self._bottle_body_geometry(name)
+            grasp = self.data.geom_xpos[body] + offset * axis - .004 * UP
+            horizontal = axis.copy()
+            horizontal[2] = 0.
+            span = np.linalg.norm(horizontal)
+            heading = np.arctan2(axis[1], axis[0]) + np.pi / 2
+            if span <= .30:
+                heading = np.arctan2(self.rotation[1, 0], self.rotation[0, 0])
+            yaw = heading % np.pi - np.pi / 2
+            palm = Rotation.from_rotvec(UP * yaw).as_matrix() @ PANDA_TABLETOP_ROTATION
+            if span > .30:
+                pitch = .26 if offset <= 0. else -.26
+                palm = Rotation.from_rotvec(np.cross(UP, horizontal / span) * pitch).as_matrix() @ palm
+            self.rotation = self._nearer_symmetric_wrist(palm)
+            hover = grasp + .105 * UP
+            self.grip = -1.
+            yield from self._move("align_bottle_pinch_at_clearance", hover, 33)
+            yield from self._settle_grasp_wrist(hover)
+            yield from self._hold("preshape_bottle_body_pinch", 1., 2)
+            self.grip = 0.
+            yield from self._move("descend_to_bottle_cross_section", grasp, 30, .006)
+            if np.linalg.norm(self.tcp - grasp) < .029:
+                yield from self._hold("pinch_across_bottle_axis", 1., 12)
+                if self._held(name):
+                    yield from self._move("lift_after_bottle_axis_pinch", self.tcp + .09 * UP, 22)
+                    if self._held(name):
+                        return
+            yield from self._hold("release_missed_bottle_pinch", -1., 6)
+            yield from self._move("clear_bottle_axis_pinch", self.tcp + .08 * UP, 19)
+
     def _grasp(self, name):
+        if self._carry_grasp_profile in {"rack_bottle_x", "rack_bottle_y"} and "wine_bottle" in name:
+            yield from self._grasp_rack_bottle(name)
+            if self._held(name):
+                return
+
         if self.approach_upright_book and "book" in name:
             yield from self._grasp_upright_thin_object(name)
             if self._held(name):
@@ -932,7 +975,30 @@ class LiberoExpert:
             # Rim grasps can rotate or slip by a few millimetres while carrying.
             # Align the object in world coordinates before opening the gripper.
             goal[:2] = self.tcp[:2] + self.position(target)[:2] - self.position(name)[:2]
-        if self._carry_grasp_profile == "axis_carton_entry" and self._held(name):
+        if self._carry_grasp_profile in {"rack_bottle_x", "rack_bottle_y"} and self._held(name):
+            _, axis = self._bottle_body_geometry(name)
+            angle = np.arctan2(axis[1], axis[0])
+            target_yaw = 0. if self._carry_grasp_profile == "rack_bottle_x" else np.pi / 2
+            yaw = (target_yaw - angle + np.pi / 2) % np.pi - np.pi / 2
+            self.rotation = Rotation.from_rotvec(UP * yaw).as_matrix() @ self.rotation
+            yield from self._settle_grasp_wrist(self.tcp.copy())
+            top = self.position(target)[2]
+            self.stage = "place_bottle_by_collision_center"
+            for _ in range(44):
+                if not self._held(name):
+                    break
+                lower, upper = self._bounds(name)
+                collision_center = (lower[:2] + upper[:2]) * .5
+                # Keep the bottle reference inside the success region while
+                # accounting for the offset of its physical support footprint.
+                anchor = .10 * collision_center + .90 * self.position(name)[:2]
+                error = self.position(target)[:2] - anchor
+                dz = top + .012 - lower[2]
+                if np.linalg.norm(error) < .011 and abs(dz) < .013:
+                    break
+                correction = np.r_[np.clip(error, -.026, .026), np.clip(dz, -.018, .018)]
+                yield self._action(self.tcp + correction)
+        elif self._carry_grasp_profile == "axis_carton_entry" and self._held(name):
             self.stage = "align_carton_above_bowl"
             for _ in range(24):
                 residual = self.position(target)[:2] - self.position(name)[:2]
@@ -1350,6 +1416,15 @@ class LiberoExpert:
                 if expert.failure:
                     return np.inf
                 _, _, done, timeout, info = shadow.step(action)
+                if done and info["is_success"] and carry_grasp_profile in {"rack_bottle_x", "rack_bottle_y"}:
+                    _, name, _ = expert.env.parsed_problem["goal_state"][0]
+                    if expert._held(name):
+                        return np.inf
+                    # The wrapper has terminated; only advance the isolated
+                    # simulator to check that the released bottle stays on the rack.
+                    for _ in range(24):
+                        shadow._env.step(expert.action())
+                    return 0. if shadow._env.check_success() and not expert._held(name) else np.inf
                 if done and info["is_success"] and (
                     expert._preview_dual_moka or expert._preview_plate_push or expert._preview_mug_carry
                     or expert._preview_carton_carry or expert.approach_upright_book or expert._preview_cabinet_release or expert._preview_bowl_surface
@@ -1409,6 +1484,11 @@ class LiberoExpert:
                 profiles += ("carton_faces",)
         elif self._preview_axis_grasp:
             profiles = ("nominal", "axis_aligned")
+            if any(
+                goal[0] == "on" and "wine_bottle" in goal[1] and "wine_rack" in goal[2]
+                for goal in self.env.parsed_problem["goal_state"]
+            ):
+                profiles += ("rack_bottle_y", "rack_bottle_x")
         elif self.approach_upright_book:
             profiles = ("nominal", "low_hover", "clear_book_neighbor")
         elif self._preview_constrained_bowl:
