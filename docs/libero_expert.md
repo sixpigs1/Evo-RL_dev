@@ -902,3 +902,21 @@ no losses and reproduced 42/45 on Robot Initial States. Substituting
 the layout rows gives 9,929/10,030 overall and 1,460/1,525 in Objects
 Layout. The layout rows are saved in
 `outputs/libero_runtime/expert-optimization/upper-drawer-shadow-layout.jsonl`.
+
+### Bowl-to-plate carry previews
+
+For displaced bowls in the tabletop bowl-to-plate task, the expert
+retains the nominal rim grasp when a seeded replica can keep hold of
+the bowl and reach the transfer waypoint. Otherwise it tries a lower
+hover, a symmetric wrist pose, and a wider approach. Checking the
+initial grasp alone recovered none of the remaining cases. Checking
+the completed carry recovered four. The placement and official
+predicate still run in the live episode.
+
+The integrated rollout improved from 35/44 to 39/44 across all
+Objects Layout variants of this task with no regressions. Two robot
+starts and two layouts of the upper-drawer task also passed through
+the shared preview helper. Substituting the paired bowl-to-plate
+rows gives 9,933/10,030 overall and 1,464/1,525 in Objects Layout.
+The raw rows are in
+`outputs/libero_runtime/expert-optimization/plate-bowl-shadow-layout.jsonl`.
