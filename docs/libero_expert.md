@@ -931,3 +931,19 @@ paired against their prior results, with eight gains and no losses.
 The catalog now stands at 9,941/10,030 overall and 1,521/1,550 in
 Robot Initial States. The raw rows are in
 `outputs/libero_runtime/expert-optimization/cabinet-bowl-shadow-carry.jsonl`.
+
+### Book pickup and carry previews
+
+For upright books, the shared carry preview tries a lower hover and
+a higher pinch point if the nominal approach cannot bring the book
+to the caddy while maintaining the grasp. The preview uses the live
+object geometry and transfer error. The live episode executes the
+selected path and checks the official placement predicate.
+
+On 4090rog, all 82 book layout and robot-start variants were rerun.
+Objects Layout improved from 42/48 to 44/48 and Robot Initial States
+remained at 34/34. There were no regressions. The shared bowl and
+drawer preview paths also passed three smoke cases. Substituting the
+paired rows gives 9,943/10,030 overall and 1,466/1,525 in Objects Layout.
+The raw rows are in
+`outputs/libero_runtime/expert-optimization/book-shadow-carry.jsonl`.

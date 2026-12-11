@@ -186,14 +186,14 @@ class LiberoExpert:
                     self.rotation = PANDA_TABLETOP_ROTATION
         self.relocated_containers = set()
         self._wrapper = wrapper
-        self._preview_drawer_paths = preview_drawer_paths
+        self._preview_paths = preview_drawer_paths
         self._alternate_drawer_wrist = False
         self._drawer_descent_error = None
         self._drawer_placement_ready = False
         self._drawer_grasp_profile = 0
-        self._bowl_rim_profile = "nominal"
-        self._bowl_transfer_ready = False
-        self._preview_bowl_placement = (
+        self._carry_grasp_profile = "nominal"
+        self._transfer_ready = False
+        self._preview_carry = self.approach_upright_book or (
             self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_")
         ) or (
             (self.approach_displaced_bowl or perturbed_robot_start)
@@ -375,9 +375,9 @@ class LiberoExpert:
         # Face the reachable rim and use the live bounds to locate contact.
         nominal = self.rotation.copy()
         base = self.data.xpos[self.model.body("robot0_base").id]
-        shifts = (.85, -.85, 0.) if self._bowl_rim_profile == "wide" else (0., .55, -.55)
-        tilt_degrees = 30. if self._bowl_rim_profile == "wide" else 22.
-        contact_depth = .015 if self._bowl_rim_profile == "wide" else .010
+        shifts = (.85, -.85, 0.) if self._carry_grasp_profile == "wide" else (0., .55, -.55)
+        tilt_degrees = 30. if self._carry_grasp_profile == "wide" else 22.
+        contact_depth = .015 if self._carry_grasp_profile == "wide" else .010
         for shift in shifts:
             center = self.position(name)
             toward_base = base - center
@@ -391,11 +391,11 @@ class LiberoExpert:
             wrist = Rotation.from_rotvec(UP * yaw).as_matrix() @ PANDA_TABLETOP_ROTATION
             tilt = Rotation.from_rotvec(np.cross(UP, radial) * np.deg2rad(tilt_degrees)).as_matrix()
             self.rotation = tilt @ wrist
-            if self._bowl_rim_profile == "symmetric":
+            if self._carry_grasp_profile == "symmetric":
                 self.rotation = self._nearer_symmetric_wrist(self.rotation)
             contact = center + radius * radial
             contact[2] = upper[2] - contact_depth
-            if self._bowl_rim_profile == "low_hover":
+            if self._carry_grasp_profile == "low_hover":
                 hover = contact + .085 * UP + .018 * radial
             else:
                 hover = contact + .13 * UP + .045 * radial
@@ -457,7 +457,10 @@ class LiberoExpert:
         geoms = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
         box = max(geoms, key=lambda geom: np.prod(self.model.geom_size[geom]))
         thickness_axis = int(np.argmin(self.model.geom_size[box]))
-        for height_fraction in (.83, .65):
+        low_hover = self._carry_grasp_profile == "low_hover"
+        height_fractions = (.87, .72) if low_hover else (.83, .65)
+        hover_height = .07 if low_hover else .11
+        for height_fraction in height_fractions:
             face_normal = self.data.geom_xmat[box].reshape(3, 3)[:, thickness_axis]
             if np.linalg.norm(face_normal[:2]) < .72:
                 break
@@ -467,7 +470,7 @@ class LiberoExpert:
             lower, upper = self._bounds(name)
             grasp = (lower + upper) * .5
             grasp[2] = lower[2] + height_fraction * (upper[2] - lower[2])
-            hover = grasp + .11 * UP
+            hover = grasp + hover_height * UP
             self.grip = -1.
             if self.tcp[2] < hover[2] - .02:
                 yield from self._move("raise_over_upright_object", np.r_[self.tcp[:2], hover[2]], 30)
@@ -496,7 +499,7 @@ class LiberoExpert:
             yield from self._grasp_upright_thin_object(name)
             if self._held(name):
                 return
-        if (self.approach_displaced_bowl or self._bowl_rim_profile != "nominal") and "bowl" in name:
+        if (self.approach_displaced_bowl or self._carry_grasp_profile != "nominal") and "bowl" in name:
             yield from self._grasp_oblique_bowl_rim(name)
             if self._held(name):
                 return
@@ -749,8 +752,8 @@ class LiberoExpert:
                 yield action
         else:
             yield from self._move("transfer", np.r_[goal[:2], height], 82)
-        if self._preview_bowl_placement:
-            self._bowl_transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
+        if self._preview_carry:
+            self._transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
         if track_placement or (self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target):
             # Rim grasps can rotate or slip by a few millimetres while carrying.
             # Align the object in world coordinates before opening the gripper.
@@ -1072,7 +1075,7 @@ class LiberoExpert:
         yield from self._move("retreat", self.tcp + UP * .08, 16)
 
     def _preview_expert_path(
-        self, *, alternate_wrist=False, grasp_profile=0, until_placement=False, bowl_rim_profile=None,
+        self, *, alternate_wrist=False, grasp_profile=0, until_placement=False, carry_grasp_profile=None,
     ):
         shadow = self._wrapper.make_planning_env()
         if shadow is None:
@@ -1085,12 +1088,12 @@ class LiberoExpert:
                 return None
             expert._alternate_drawer_wrist = alternate_wrist
             expert._drawer_grasp_profile = grasp_profile
-            if bowl_rim_profile is not None:
-                expert._bowl_rim_profile = bowl_rim_profile
+            if carry_grasp_profile is not None:
+                expert._carry_grasp_profile = carry_grasp_profile
             while True:
                 action = expert.action()
-                if bowl_rim_profile is not None:
-                    if expert._bowl_transfer_ready:
+                if carry_grasp_profile is not None:
+                    if expert._transfer_ready:
                         return 0.
                 elif until_placement:
                     if expert._drawer_placement_ready:
@@ -1122,9 +1125,12 @@ class LiberoExpert:
                 return profile
         return 0
 
-    def _preview_bowl_rim_grasp(self):
-        for profile in ("nominal", "low_hover", "symmetric", "wide"):
-            error = self._preview_expert_path(bowl_rim_profile=profile)
+    def _preview_carry_grasp(self):
+        profiles = ("nominal", "low_hover")
+        if not self.approach_upright_book:
+            profiles += ("symmetric", "wide")
+        for profile in profiles:
+            error = self._preview_expert_path(carry_grasp_profile=profile)
             if error is None:
                 break
             if error == 0.:
@@ -1343,17 +1349,17 @@ class LiberoExpert:
     def _plan(self):
         goals = [tuple(goal) for goal in self.env.parsed_problem["goal_state"]]
         if self.fill_top_drawer and not self.recovery:
-            if self.robot_drawer_bowl and self._preview_drawer_paths:
+            if self.robot_drawer_bowl and self._preview_paths:
                 self._alternate_drawer_wrist = self._preview_top_drawer_wrist()
             _, name, target = goals[0]
-            if self.moved_drawer_bowl and self._preview_drawer_paths:
+            if self.moved_drawer_bowl and self._preview_paths:
                 self._drawer_grasp_profile = self._preview_top_drawer_grasp()
             yield from self._fill_open_top_drawer(name, target)
             if not self.env._check_success():
                 self.failure = self.stage
             return
-        if self._preview_bowl_placement and self._preview_drawer_paths:
-            self._bowl_rim_profile = self._preview_bowl_rim_grasp()
+        if self._preview_carry and self._preview_paths:
+            self._carry_grasp_profile = self._preview_carry_grasp()
         initial = self.env.parsed_problem["initial_state"]
         order = {"turnon": 0, "open": 1, "in": 2, "on": 2, "close": 3, "turnoff": 3}
         def priority(goal):
