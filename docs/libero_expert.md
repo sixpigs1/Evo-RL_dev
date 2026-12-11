@@ -1186,3 +1186,16 @@ After replacing the paired rows, the Plus catalog stands at
 9,987/10,030 overall and 1,485/1,525 in Objects Layout.
 Raw Plus rows are in
 `outputs/libero_runtime/expert-optimization/cabinet-bowl-collision-ranking.jsonl`.
+
+For bowls displaced near plate or stove obstacles, the planner
+can score alternate pull directions against the nearby collision
+bounds. It can pull on the inner wall, then use the existing rim
+grasp and place skills. The selected candidate must satisfy the
+official success predicate in the full preview.
+
+The stove layout cohort improved from 25/28 to 26/28. The plate
+layouts held at 40/44 and the 75 robot starts all passed. All twenty
+locked original states for the two tasks passed. Substituting these
+paired rows gives 9,988/10,030 overall and 1,486/1,525 in
+Objects Layout. Raw rows are in
+`outputs/libero_runtime/expert-optimization/bowl-surface-clearance-pull.jsonl`.

@@ -239,7 +239,11 @@ class LiberoExpert:
         self._preview_cabinet_release = (self.approach_displaced_bowl or perturbed_robot_start) and any(
             goal[0] == "on" and "bowl" in goal[1] and "cabinet" in goal[2] for goal in goals
         ) and not self.recovery
-        self._preview_carry = (
+        self._preview_bowl_surface = self.approach_displaced_bowl and any(
+            goal[0] == "on" and "bowl" in goal[1] and ("plate" in goal[2] or "stove" in goal[2])
+            for goal in goals
+        )
+        self._preview_carry = self._preview_bowl_surface or (
             self.approach_upright_book or self._preview_moka_carry or self._preview_constrained_bowl
             or self._preview_axis_grasp or self._preview_dual_moka or self._preview_plate_push
             or self._preview_mug_carry or self._preview_milk_carry or self._preview_carton_carry
@@ -421,6 +425,27 @@ class LiberoExpert:
             yield from self._move("clear_reachable_rim", self.tcp + .054 * UP, 17)
         self.rotation = nominal
 
+    def _select_bowl_pull_direction(self, name, center, toward_base):
+        lower, upper = self._bounds(name)
+        radius = .5 * min((upper - lower)[:2])
+        neighbors = [self._bounds(other) for other in self.env.objects_dict if other != name]
+        nearby = [
+            (low[:2], high[:2]) for low, high in neighbors
+            if np.linalg.norm((low[:2] + high[:2]) * .5 - center[:2]) < .32
+        ]
+
+        def clearance(direction):
+            points = center[:2] + np.linspace(.05, .15, 4)[:, None] * direction[:2]
+            gaps = [
+                float(np.linalg.norm(np.maximum(np.maximum(low - point, point - high), 0.))) - radius
+                for low, high in nearby for point in points
+            ]
+            return min(gaps, default=.12) + .04 * np.dot(direction, toward_base)
+
+        angles = (0., -.55, .55, -1.05, 1.05, -1.5, 1.5)
+        directions = [Rotation.from_rotvec(UP * angle).apply(toward_base) for angle in angles]
+        return max(directions, key=clearance)
+
     def _grasp_oblique_bowl_rim(self, name):
         if self._carry_grasp_profile == "recenter_bowl":
             base = self.data.xpos[self.model.body("robot0_base").id]
@@ -428,6 +453,8 @@ class LiberoExpert:
             direction = base - center
             direction[2] = 0.
             direction /= np.linalg.norm(direction)
+            if self._preview_bowl_surface:
+                direction = self._select_bowl_pull_direction(name, center, direction)
             lower, upper = self._bounds(name)
             z = max(lower[2] + .022, upper[2] - .024)
             probe = np.r_[center[:2] + .014 * direction[:2], z]
@@ -1312,7 +1339,7 @@ class LiberoExpert:
                 action = expert.action()
                 if carry_grasp_profile is not None:
                     if expert._transfer_ready and not (
-                        expert._preview_carton_carry or expert.approach_upright_book or expert._preview_cabinet_release
+                        expert._preview_carton_carry or expert.approach_upright_book or expert._preview_cabinet_release or expert._preview_bowl_surface
                     ):
                         return 0.
                 elif until_placement:
@@ -1325,7 +1352,7 @@ class LiberoExpert:
                 _, _, done, timeout, info = shadow.step(action)
                 if done and info["is_success"] and (
                     expert._preview_dual_moka or expert._preview_plate_push or expert._preview_mug_carry
-                    or expert._preview_carton_carry or expert.approach_upright_book or expert._preview_cabinet_release
+                    or expert._preview_carton_carry or expert.approach_upright_book or expert._preview_cabinet_release or expert._preview_bowl_surface
                     or until_placement
                 ):
                     return 0.
@@ -1390,6 +1417,8 @@ class LiberoExpert:
             profiles = ("nominal", "low_hover", "symmetric", "wide")
             if self._preview_cabinet_release:
                 profiles += ("collision_symmetric_rim", "collision_wide_rim", "recenter_bowl")
+        if self._preview_bowl_surface:
+            profiles += ("collision_symmetric_rim", "collision_wide_rim", "recenter_bowl")
         for profile in profiles:
             error = self._preview_expert_path(carry_grasp_profile=profile)
             if error is None:
