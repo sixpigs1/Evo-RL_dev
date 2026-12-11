@@ -1020,3 +1020,18 @@ range. Changes to the wrist, handle approach and pull retry did
 not remove the obstruction. These rows remain failures under the
 official scene and success predicate. Diagnostic records are in
 `outputs/libero_runtime/remaining/middle-fixture-sweep.jsonl`.
+
+### Dual-carton order and grasp previews
+
+The dual-carton expert previews the usual order, the reverse order,
+and a face-aligned grasp. The live task uses the first path whose
+preview leaves both cartons in the basket and out of the gripper.
+This preserves the normal action stream and official task evaluation.
+
+The integrated run improved all 35 Plus robot-start variants from
+32/35 to 35/35, with no regressions. On original LIBERO, the ten
+locked episodes stayed at 10/10 and the other 40 official states
+improved from 31/40 to 39/40 without regressions. The resulting
+Plus catalog is 9,959/10,030 overall and 1,535/1,550 in Robot
+Initial States. The Plus rows are in
+`outputs/libero_runtime/expert-optimization/dual-carton-shadow-order.jsonl`.
