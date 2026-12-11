@@ -708,3 +708,24 @@ All 106 variants were paired, with 33 gains and no regressions.
 Substituting this cohort into the previous catalog gives
 9,850/10,030 overall and 1,424/1,525 for Objects Layout. The raw
 cohort is in `outputs/libero_runtime/expert-optimization/oblique-bowl-layout.jsonl`.
+
+### Retry after loss of grip or wrist misalignment
+
+Carton grasps now retry using the box's live axes after two unsuccessful
+ordinary attempts under a perturbed robot start. Four tasks that manipulate
+cream cheese were tested across their 160 Robot Initial States variants.
+Success rose from 152/160 to 156/160, with no paired regressions. The
+bowl task improved from 43/47 to 46/47. Selecting a new grasp before the
+ordinary approach had caused regressions, so retries now use the
+observed failure.
+
+For the middle drawer, the approaching wrist settles at the handle hover
+point before descending. This improved 32/43 to 33/43 with no paired
+regressions. Four integrated spot checks matched success, step count
+and final stage. Wider opening offsets tested on the same failures did
+not help.
+
+Substituting these two cohorts gives 9,855/10,030 successes overall.
+Robot Initial States is 1,476/1,550 and Objects Layout is 1,424/1,525.
+The cumulative results use the full reference catalog and the paired
+reruns of affected cohorts.

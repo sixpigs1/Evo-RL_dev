@@ -87,6 +87,7 @@ class LiberoExpert:
         initial_pose = wrapper.task.partition("_initstate_")[2].partition("_")[0]
         perturbed_robot_start = not self.recovery and initial_pose.isdecimal() and int(initial_pose) > 0
         self.perturbed_two_pots = perturbed_robot_start and self.two_moka_pots
+        self.retry_carton_grasp = perturbed_robot_start
         self.robot_drawer_bowl = self.perturbed_top_drawer and perturbed_robot_start
         if self.robot_drawer_bowl:
             self.top_drawer_reference_wrist = self.reset_wrist_rotation
@@ -280,6 +281,38 @@ class LiberoExpert:
             yield from self._move("clear_bowl_rim", self.tcp + .06 * UP, 18)
         self.rotation = nominal
 
+    def _retry_carton_grasp(self, name):
+        # Try both carton axes after the normal pinch has slipped twice.
+        nominal = self.rotation.copy()
+        obj = self.env.objects_dict[name]
+        body = self.model.body(obj.root_body).id
+        for offset in (0., np.pi / 2):
+            direction = self.data.xmat[body].reshape(3, 3)[:, 0]
+            angle = np.arctan2(direction[1], direction[0]) + offset
+            yaw = angle % np.pi - np.pi / 2
+            self.rotation = Rotation.from_rotvec(UP * yaw).as_matrix() @ PANDA_TABLETOP_ROTATION
+            lower, upper = self._bounds(name)
+            grasp = (lower + upper) * .5
+            grasp[2] = lower[2] + .65 * (upper[2] - lower[2])
+            hover = grasp + .115 * UP
+            self.grip = -1.
+            if self.tcp[2] < hover[2] - .02:
+                yield from self._move("raise_above_carton", np.r_[self.tcp[:2], hover[2]], 25)
+            yield from self._move("approach_carton", hover, 43)
+            if np.linalg.norm(self.tcp[:2] - hover[:2]) < .042:
+                yield from self._hold("preshape_carton", 1., 2)
+                self.grip = 0.
+                yield from self._move("descend_to_carton", grasp, 29, .007)
+                if np.linalg.norm(self.tcp - grasp) < .034:
+                    yield from self._hold("grasp_carton", 1., 13)
+                    if self._held(name):
+                        yield from self._move("lift_carton", self.tcp + .09 * UP, 23)
+                        if self._held(name):
+                            return
+            yield from self._hold("release_carton", -1., 5)
+            yield from self._move("clear_carton", self.tcp + .07 * UP, 17)
+        self.rotation = nominal
+
     def _grasp(self, name):
         if self.approach_displaced_bowl and "bowl" in name:
             yield from self._grasp_oblique_bowl_rim(name)
@@ -438,6 +471,10 @@ class LiberoExpert:
                 elif self.short_rim_lift and "bowl" in name:
                     lift = .055
                 yield from self._move("lift", self.tcp + UP * lift)
+                if self._held(name):
+                    return
+            if attempt == 1 and self.retry_carton_grasp and "cream_cheese" in name:
+                yield from self._retry_carton_grasp(name)
                 if self._held(name):
                     return
             yield from self._hold("release_failed_grasp", -1., 6)
@@ -735,6 +772,15 @@ class LiberoExpert:
                 approach_steps = 45
             self.rotation = frame
             yield from self._move("approach_handle", approach + UP * .07, approach_steps)
+            if opening and self.retry_middle_drawer:
+                # Let the gripper face the bar before lowering into the fixture.
+                hover = approach + .07 * UP
+                self.stage = "settle_slide_wrist"
+                for _ in range(23):
+                    wrist = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3)
+                    if Rotation.from_matrix(self.rotation @ wrist.T).magnitude() < .17:
+                        break
+                    yield self._action(hover)
             yield from self._move("lower_to_handle", approach, 25)
         closing_microwave = predicate == "close" and name == "microwave_1"
         if closing_microwave:
