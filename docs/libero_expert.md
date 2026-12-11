@@ -1115,3 +1115,11 @@ detours around the cabinet did not recover any remaining layout.
 The paired catalog now stands at 9,977/10,030 overall and
 1,478/1,525 in Objects Layout. Raw rows are in
 `outputs/libero_runtime/expert-optimization/plate-inner-stroke-push.jsonl`.
+
+For a far bowl, the upper-drawer planner can also stage it closer
+before operating the drawer handle. The arm physically grasps,
+moves and sets down the bowl, then opens the drawer and completes
+the ordinary insertion. The 45 layout variants improved from
+39/45 to 40/45 without regressions. The paired catalog stands at
+9,978/10,030, with 1,479/1,525 in Objects Layout. Raw rows are in
+`outputs/libero_runtime/expert-optimization/upper-drawer-stage-bowl.jsonl`.

@@ -1242,7 +1242,9 @@ class LiberoExpert:
                 if expert.failure:
                     return np.inf
                 _, _, done, timeout, info = shadow.step(action)
-                if (expert._preview_dual_moka or expert._preview_plate_push) and done and info["is_success"]:
+                if done and info["is_success"] and (
+                    expert._preview_dual_moka or expert._preview_plate_push or until_placement
+                ):
                     return 0.
                 if expert._preview_milk_carry and expert.stage in {"release", "retreat"}:
                     _, carton, basket = expert.env.parsed_problem["goal_state"][0]
@@ -1270,7 +1272,7 @@ class LiberoExpert:
 
     def _preview_top_drawer_grasp(self):
         # Keep the nominal grasp if it can carry the bowl to the open drawer.
-        for profile in (0, 1, 2):
+        for profile in (0, 1, 2, 3):
             error = self._preview_expert_path(grasp_profile=profile, until_placement=True)
             if error is None:
                 break
@@ -1408,7 +1410,25 @@ class LiberoExpert:
             yield from self._hold("recover_drawer_bowl", 1., 13)
             yield from self._move("lift_recovered_drawer_bowl", self.tcp + .058 * UP, 17)
 
+    def _stage_bowl_before_opening_drawer(self, name):
+        nominal = self.rotation.copy()
+        lower, _ = self._bounds(name)
+        yield from self._grasp_oblique_bowl_rim(name)
+        if self._held(name):
+            origin = self.data.xpos[self.model.body("robot0_base").id]
+            direction = origin - self.position(name)
+            direction[2] = 0.
+            direction /= np.linalg.norm(direction)
+            yield from self._move("bring_bowl_inward_before_opening", self.tcp + .16 * direction, 48)
+            height = self._bounds(name)[0][2] - lower[2]
+            yield from self._move("set_bowl_down_before_opening", self.tcp - max(0., height - .008) * UP, 35)
+            yield from self._hold("release_staged_bowl", -1., 10)
+            yield from self._move("clear_staged_bowl", self.tcp + .11 * UP, 28)
+        self.rotation = nominal
+
     def _fill_open_top_drawer(self, name, target):
+        if self._drawer_grasp_profile == 3 and self.position(name)[0] > .17:
+            yield from self._stage_bowl_before_opening_drawer(name)
         reached_handle = yield from self._pull_top_drawer_for_bowl(target)
         site = self.model.site(target).id
         body = self.model.site_bodyid[site]
