@@ -947,3 +947,17 @@ drawer preview paths also passed three smoke cases. Substituting the
 paired rows gives 9,943/10,030 overall and 1,466/1,525 in Objects Layout.
 The raw rows are in
 `outputs/libero_runtime/expert-optimization/book-shadow-carry.jsonl`.
+
+### Moka pot carry previews
+
+The stove-and-moka expert previews the standard lid pinch and then
+tries a symmetric wrist, the modeled knob center, and a lower hover
+over the knob if required. It chooses the first candidate that
+retains the pot at the transfer waypoint. Stove operation, placement
+and success are executed and evaluated in the live episode.
+
+All 44 robot-start variants passed in the integrated 4090rog run,
+from 38/44 with six gains and no losses. The paired catalog stands
+at 9,949/10,030 overall and 1,527/1,550 in Robot Initial States.
+The result rows are in
+`outputs/libero_runtime/expert-optimization/moka-shadow-carry.jsonl`.

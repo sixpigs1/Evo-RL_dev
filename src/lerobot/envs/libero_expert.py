@@ -193,7 +193,10 @@ class LiberoExpert:
         self._drawer_grasp_profile = 0
         self._carry_grasp_profile = "nominal"
         self._transfer_ready = False
-        self._preview_carry = self.approach_upright_book or (
+        self._preview_moka_carry = perturbed_robot_start and wrapper.task.startswith(
+            "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it_"
+        )
+        self._preview_carry = self.approach_upright_book or self._preview_moka_carry or (
             self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_")
         ) or (
             (self.approach_displaced_bowl or perturbed_robot_start)
@@ -567,7 +570,9 @@ class LiberoExpert:
             elif lid_grasp:
                 point[:2] = (low[:2] + high[:2]) * .5
                 point[2] = low[2] + (high[2] - low[2]) * .80
-                if self.perturbed_two_pots and second_pot and attempt >= 1:
+                if self._carry_grasp_profile in ("lid_knob", "low_lid_knob") or (
+                    self.perturbed_two_pots and second_pot and attempt >= 1
+                ):
                     # Locate the lid knob in the pot's live frame. Whole-pot
                     # bounds include the offset handle and spout.
                     geoms = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
@@ -599,8 +604,13 @@ class LiberoExpert:
                 self.rotation = Rotation.from_rotvec(UP * (heading + .35)).as_matrix() @ nominal
                 point[:2] = (low[:2] + high[:2]) * .5
                 point[2] = low[2] + (high[2] - low[2]) * .58
+            if lid_grasp and self._carry_grasp_profile in ("symmetric", "low_lid_knob"):
+                self.rotation = self._nearer_symmetric_wrist(self.rotation)
             self.grip = -1.
-            hover = point + UP * (bowl_approach[2] if "bowl" in name else .085)
+            hover_height = bowl_approach[2] if "bowl" in name else .085
+            if lid_grasp and self._carry_grasp_profile == "low_lid_knob":
+                hover_height = .045
+            hover = point + UP * hover_height
             if (not self.direct_approach or box_grasp) and self.tcp[2] < hover[2] - .025:
                 yield from self._move("clear_obstacles", np.r_[self.tcp[:2], hover[2]], 24)
             approach_steps = 32 if self.bowl_by_cookie_box else (35 if self.direct_approach else 55)
@@ -1126,9 +1136,12 @@ class LiberoExpert:
         return 0
 
     def _preview_carry_grasp(self):
-        profiles = ("nominal", "low_hover")
-        if not self.approach_upright_book:
-            profiles += ("symmetric", "wide")
+        if self._preview_moka_carry:
+            profiles = ("nominal", "symmetric", "lid_knob", "low_lid_knob")
+        elif self.approach_upright_book:
+            profiles = ("nominal", "low_hover")
+        else:
+            profiles = ("nominal", "low_hover", "symmetric", "wide")
         for profile in profiles:
             error = self._preview_expert_path(carry_grasp_profile=profile)
             if error is None:
