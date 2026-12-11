@@ -783,3 +783,19 @@ introduced a regression during transport and was left unchanged.
 The updated catalog is 9,874/10,030, with Objects Layout at 1,433/1,525.
 Raw results are in
 `outputs/libero_runtime/expert-optimization/reachable-bowl-rim-layout.jsonl`.
+
+### Original LIBERO locked matrix
+
+The full 4090rog reference run at `d007513` reproduced 396/400 on the
+locked original states. The four failures were the table-center,
+cookie-box and cabinet bowl tasks, and the dual-carton basket task.
+The three bowl tasks now reuse the geometry-based rim grasp. The
+dual-carton task ends an approach when the position error remains over
+5 cm and stops improving, leaving time for a different grasp attempt.
+
+All four updated tasks reproduced 10/10 through the ordinary original
+benchmark command. Substituting the 40 rerun rows into the full
+reference matrix gives 400/400. The three bowl tasks also improved
+from 103/120 to 120/120 across their other official states in a
+separate paired run. These are the four original suites covered by
+this project. LIBERO-Plus has its own catalog and success count.

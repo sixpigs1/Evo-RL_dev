@@ -123,9 +123,17 @@ class LiberoExpert:
             "push_the_plate_to_the_front_of_the_stove_"
         )
         self.settle_cookie_wrist = perturbed_robot_start and self.bowl_by_cookie_box
-        self.approach_displaced_bowl = not self.recovery and wrapper.task.startswith((
+        use_oblique_rim = wrapper.task in (
+            "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
+            "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate",
+            "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate",
+        ) or (wrapper.task.startswith((
             "put_the_bowl_on_top_of_the_cabinet_", "put_the_bowl_on_the_plate_", "put_the_bowl_on_the_stove_",
-        )) and ("_moved_" in wrapper.task or "_add_" in wrapper.task)
+        )) and ("_moved_" in wrapper.task or "_add_" in wrapper.task))
+        self.approach_displaced_bowl = not self.recovery and use_oblique_rim
+        self.stop_blocked_grasp = not self.recovery and wrapper.task == (
+            "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket"
+        )
         bottom_drawer_task = "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it"
         bottom_layout_variant = wrapper.task.startswith((bottom_drawer_task + "_add_", bottom_drawer_task + "_level"))
         self.approach_bottom_drawer_rim = not self.recovery and (
@@ -187,9 +195,23 @@ class LiberoExpert:
 
     def _move(self, stage, goal, steps=35, tolerance=.009):
         self.stage = stage
+        watch_progress = self.stop_blocked_grasp and stage in {
+            "approach", "descend", "reach_handle", "descend_to_bowl_rim",
+        }
+        best_error = np.inf
+        stalled_steps = 0
         for _ in range(steps):
-            if np.linalg.norm(self.tcp - goal) < tolerance and np.linalg.norm(self.previous) < .2:
+            error = np.linalg.norm(self.tcp - goal)
+            if error < tolerance and np.linalg.norm(self.previous) < .2:
                 return
+            if watch_progress:
+                if error < best_error - .0015:
+                    best_error = error
+                    stalled_steps = 0
+                else:
+                    stalled_steps += 1
+                    if stalled_steps >= 12 and error > .050:
+                        return
             yield self._action(goal)
 
     def _rim_move(self, stage, goal, steps, tolerance):
