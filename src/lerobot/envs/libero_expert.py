@@ -297,6 +297,16 @@ class LiberoExpert:
             yield from self._move(f"retreat_{phase}", self.tcp + .055 * UP, 18)
         self.rotation = nominal
 
+    def _nearer_symmetric_wrist(self, nominal):
+        """Choose the shorter wrist turn for the same parallel-jaw pinch axis."""
+        actual = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3)
+        symmetric = nominal @ Rotation.from_euler("z", np.pi).as_matrix()
+        nominal_turn = Rotation.from_matrix(nominal @ actual.T).magnitude()
+        symmetric_turn = Rotation.from_matrix(symmetric @ actual.T).magnitude()
+        if symmetric_turn + .20 < nominal_turn:
+            return symmetric
+        return nominal
+
     def _settle_grasp_wrist(self, hover):
         if np.linalg.norm(self.tcp - hover) > .035:
             return
@@ -951,6 +961,8 @@ class LiberoExpert:
                 frame = frame @ Rotation.from_euler("z", 180, degrees=True).as_matrix()
                 approach_steps = 45
             self.rotation = frame
+            if opening and self.retry_middle_drawer and self.middle_drawer_attempts == 1:
+                self.rotation = self._nearer_symmetric_wrist(frame)
             yield from self._move("approach_handle", approach + UP * .07, approach_steps)
             if opening and self.retry_middle_drawer:
                 # Let the gripper face the bar before lowering into the fixture.
@@ -1175,14 +1187,7 @@ class LiberoExpert:
         grasp = self.position(name) + .053 * direction + .039 * UP
         hover_point = grasp + hover * UP
         if self.robot_drawer_bowl:
-            # The jaws share the same grasp axis after a half turn. Prefer the
-            # smaller wrist rotation from the posture left by the drawer pull.
-            actual = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3)
-            symmetric = self.rotation @ Rotation.from_euler("z", np.pi).as_matrix()
-            nominal_turn = Rotation.from_matrix(self.rotation @ actual.T).magnitude()
-            symmetric_turn = Rotation.from_matrix(symmetric @ actual.T).magnitude()
-            if symmetric_turn + .20 < nominal_turn:
-                self.rotation = symmetric
+            self.rotation = self._nearer_symmetric_wrist(self.rotation)
         yield from self._move("bowl_hover", hover_point, approach_steps)
         if self.robot_drawer_bowl:
             yield from self._settle_grasp_wrist(hover_point)

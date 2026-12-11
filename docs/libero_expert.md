@@ -850,3 +850,13 @@ The integrated planner reached 34/45 on this robot-start cohort, from
 results gives 9,906/10,030 overall and 1,495/1,550 in Robot Initial
 States. Results are saved in
 `outputs/libero_runtime/expert-optimization/upper-drawer-symmetric-wrist.jsonl`.
+
+### Reusing wrist symmetry for the middle drawer handle
+
+The first middle-drawer handle approach now shares the measured-posture
+wrist selection used for the upper-drawer bowl grasp. The middle-drawer
+robot-start cohort improved from 33/43 to 43/43 without regressions.
+The same integrated run reproduced 34/45 on the upper-drawer cohort.
+Substituting the new middle-drawer rows gives 9,916/10,030 overall and
+1,505/1,550 in Robot Initial States. Results are saved in
+`outputs/libero_runtime/expert-optimization/middle-drawer-symmetric-wrist.jsonl`.
