@@ -19,7 +19,7 @@ BOWL_APPROACH_PROFILES = {
 
 
 class LiberoExpert:
-    def __init__(self, wrapper, *, previous_action=None):
+    def __init__(self, wrapper, *, previous_action=None, preview_drawer_wrist=True):
         if wrapper.control_mode != "relative":
             raise ValueError("LIBERO expert uses relative OSC_POSE actions")
         self.env = wrapper._env.env
@@ -185,6 +185,10 @@ class LiberoExpert:
                     self.reset_wrist_rotation = PANDA_TABLETOP_ROTATION
                     self.rotation = PANDA_TABLETOP_ROTATION
         self.relocated_containers = set()
+        self._wrapper = wrapper
+        self._preview_drawer_wrist = preview_drawer_wrist
+        self._alternate_drawer_wrist = False
+        self._drawer_descent_error = None
         self.plan = self._plan()
 
     @property
@@ -1047,6 +1051,32 @@ class LiberoExpert:
         self.rotation = original_rotation
         yield from self._move("retreat", self.tcp + UP * .08, 16)
 
+    def _preview_top_drawer_wrist(self):
+        scores = []
+        for alternate in (False, True):
+            shadow = self._wrapper.make_planning_env()
+            if shadow is None:
+                return False
+            try:
+                expert = LiberoExpert(shadow, preview_drawer_wrist=False)
+                # Reset replicas must agree before their kinematic scores are comparable.
+                fields = ("qpos", "qvel", "act", "ctrl", "qacc_warmstart")
+                if not all(np.array_equal(getattr(self.data, k), getattr(expert.data, k)) for k in fields):
+                    return False
+                expert._alternate_drawer_wrist = alternate
+                while True:
+                    action = expert.action()
+                    if expert._drawer_descent_error is not None or expert.failure:
+                        break
+                    _, _, done, timeout, _ = shadow.step(action)
+                    if done or timeout:
+                        break
+                error = expert._drawer_descent_error
+                scores.append(error if error is not None else np.inf)
+            finally:
+                shadow.close()
+        return scores[1] < scores[0]
+
     def _pull_top_drawer_for_bowl(self, target, *, staged=False, mirror=False):
         site = self.model.site(target).id
         body = self.model.site_bodyid[site]
@@ -1071,6 +1101,8 @@ class LiberoExpert:
             yield from self._move("top_safe_handle_hover", standoff + .11 * UP + .04 * outward, 44)
             yield from self._move("top_handle_hover", standoff + .045 * UP, 28)
         else:
+            if self._alternate_drawer_wrist:
+                self.rotation = self._nearer_symmetric_wrist(self.rotation)
             yield from self._move("top_handle_hover", standoff + .045 * UP, 38)
         yield from self._move("top_handle_lower", standoff, 17)
         yield from self._move("top_handle_reach", handle, 30)
@@ -1195,6 +1227,7 @@ class LiberoExpert:
         yield from self._hold("bowl_preshape", 1., 2)
         self.grip = 0.
         yield from self._move("bowl_descend", grasp, 22, .006)
+        self._drawer_descent_error = float(np.linalg.norm(self.tcp - grasp))
         yield from self._hold("bowl_grasp", 1., 12 if self.robot_drawer_bowl else 8)
         if self.robot_drawer_bowl:
             for _ in range(3):
@@ -1249,6 +1282,8 @@ class LiberoExpert:
     def _plan(self):
         goals = [tuple(goal) for goal in self.env.parsed_problem["goal_state"]]
         if self.fill_top_drawer and not self.recovery:
+            if self.robot_drawer_bowl and self._preview_drawer_wrist:
+                self._alternate_drawer_wrist = self._preview_top_drawer_wrist()
             _, name, target = goals[0]
             yield from self._fill_open_top_drawer(name, target)
             if not self.env._check_success():

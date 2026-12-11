@@ -868,3 +868,24 @@ variants reached 264/268. Objects Layout improved from 39/44 to 40/44
 with no regressions across the complete task catalog. Substituting the
 paired rows gives 9,917/10,030 overall. The Plus rows are saved in
 `outputs/libero_runtime/expert-optimization/middle-drawer-all-symmetric-wrist.jsonl`.
+
+### Physics previews for the upper drawer wrist
+
+A seeded upper-drawer robot-start reset can create two independent
+headless replicas. The state expert previews the two parallel-jaw
+handle orientations through the first bowl descent and keeps the
+trajectory with the lower TCP position error. The live episode stays
+at its initial state during preview. It executes the chosen trajectory
+through normal actions and uses the official success predicate.
+Resets without a reproducible initial state and manual takeover retain
+the ordinary expert path.
+
+The integrated 4090rog run reached 42/45 from 34/45 with eight gains
+and zero regressions. Both choices also passed one RGB smoke case.
+In a separate paired diagnostic the position, velocity and control
+vectors matched exactly at reset and at the selected bowl descent
+in all 45 episodes. Median planning overhead was 6.8 seconds with
+six concurrent benchmark shards. Substituting the paired results
+gives 9,925/10,030 overall and 1,513/1,550 in Robot Initial States.
+The integrated rows are saved in
+`outputs/libero_runtime/expert-optimization/upper-drawer-shadow-wrist.jsonl`.

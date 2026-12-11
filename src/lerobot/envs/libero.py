@@ -141,6 +141,9 @@ class LiberoEnv(gym.Env):
     ):
         super().__init__()
         self.task_id = task_id
+        self._task_suite = task_suite
+        self._task_suite_name = task_suite_name
+        self._plus = plus
         self.obs_type = obs_type
         self.render_mode = render_mode
         self.observation_width = observation_width
@@ -364,8 +367,34 @@ class LiberoEnv(gym.Env):
         if not self.autoreset:
             eef_site = self._env.robots[0].eef_site_id
             self._reset_wrist_rotation = self._env.env.sim.data.site_xmat[eef_site].reshape(3, 3).copy()
+        self._reset_seed = seed
+        self._reset_state_index = index
         info = {"is_success": False, "init_state_index": index}
         return observation, info
+
+    def make_planning_env(self):
+        """Open a headless replica of the current reset for expert lookahead."""
+        if self._needs_reset or self._elapsed or self._reset_seed is None or self._reset_state_index is None:
+            return None
+        random_state = np.random.get_state()
+        shadow = None
+        try:
+            shadow = LiberoEnv(
+                self._task_suite, self.task_id, self._task_suite_name,
+                episode_length=self._max_episode_steps, num_steps_wait=self.num_steps_wait,
+                control_mode=self.control_mode, autoreset=False, camera_obs=False, plus=self._plus,
+                cached_init_states=self._init_states,
+            )
+            if getattr(shadow._env, "noise", 0):
+                shadow._env.noise = 0
+            shadow.reset(seed=self._reset_seed, options={"init_state_index": self._reset_state_index})
+        except Exception:
+            if shadow is not None:
+                shadow.close()
+            raise
+        finally:
+            np.random.set_state(random_state)
+        return shadow
 
     def step(self, action: np.ndarray) -> tuple[RobotObservation, float, bool, bool, dict[str, Any]]:
         if action.ndim != 1:
