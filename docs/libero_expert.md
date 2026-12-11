@@ -920,3 +920,14 @@ the shared preview helper. Substituting the paired bowl-to-plate
 rows gives 9,933/10,030 overall and 1,464/1,525 in Objects Layout.
 The raw rows are in
 `outputs/libero_runtime/expert-optimization/plate-bowl-shadow-layout.jsonl`.
+
+The tabletop bowl-to-cabinet task now shares the carry preview for
+robot-start and object-layout variations. When the standard grasp
+cannot reach the transfer waypoint with the bowl, the preview can
+try the same oblique rim approaches used for the tabletop plate.
+The integrated 4090rog run improved Robot Initial States from 35/43
+to 43/43. Objects Layout reproduced 30/34. All 77 variants were
+paired against their prior results, with eight gains and no losses.
+The catalog now stands at 9,941/10,030 overall and 1,521/1,550 in
+Robot Initial States. The raw rows are in
+`outputs/libero_runtime/expert-optimization/cabinet-bowl-shadow-carry.jsonl`.

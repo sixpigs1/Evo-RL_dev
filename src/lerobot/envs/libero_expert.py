@@ -193,7 +193,12 @@ class LiberoExpert:
         self._drawer_grasp_profile = 0
         self._bowl_rim_profile = "nominal"
         self._bowl_transfer_ready = False
-        self._preview_plate_bowl = self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_")
+        self._preview_bowl_placement = (
+            self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_")
+        ) or (
+            (self.approach_displaced_bowl or perturbed_robot_start)
+            and wrapper.task.startswith("put_the_bowl_on_top_of_the_cabinet_")
+        )
         self.plan = self._plan()
 
     @property
@@ -491,7 +496,7 @@ class LiberoExpert:
             yield from self._grasp_upright_thin_object(name)
             if self._held(name):
                 return
-        if self.approach_displaced_bowl and "bowl" in name:
+        if (self.approach_displaced_bowl or self._bowl_rim_profile != "nominal") and "bowl" in name:
             yield from self._grasp_oblique_bowl_rim(name)
             if self._held(name):
                 return
@@ -744,7 +749,7 @@ class LiberoExpert:
                 yield action
         else:
             yield from self._move("transfer", np.r_[goal[:2], height], 82)
-        if self._preview_plate_bowl:
+        if self._preview_bowl_placement:
             self._bowl_transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
         if track_placement or (self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target):
             # Rim grasps can rotate or slip by a few millimetres while carrying.
@@ -1347,7 +1352,7 @@ class LiberoExpert:
             if not self.env._check_success():
                 self.failure = self.stage
             return
-        if self._preview_plate_bowl and self._preview_drawer_paths:
+        if self._preview_bowl_placement and self._preview_drawer_paths:
             self._bowl_rim_profile = self._preview_bowl_rim_grasp()
         initial = self.env.parsed_problem["initial_state"]
         order = {"turnon": 0, "open": 1, "in": 2, "on": 2, "close": 3, "turnoff": 3}
