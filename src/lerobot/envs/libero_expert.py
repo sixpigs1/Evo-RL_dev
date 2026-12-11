@@ -211,8 +211,11 @@ class LiberoExpert:
             for predicate, carton, *targets in self.env.parsed_problem["goal_state"]
             for bowl in targets
         ) and not self.recovery
+        self._preview_constrained_bowl = perturbed_robot_start and (
+            self.top_drawer_rim or wrapper.task.startswith(stove_bowl_task + "_")
+        )
         self._preview_carry = (
-            self.approach_upright_book or self._preview_moka_carry
+            self.approach_upright_book or self._preview_moka_carry or self._preview_constrained_bowl
             or self._preview_mug_carry or self._preview_milk_carry or self._preview_carton_carry
             or self._preview_dual_carton
         ) or (
@@ -521,7 +524,8 @@ class LiberoExpert:
             yield from self._grasp_upright_thin_object(name)
             if self._held(name):
                 return
-        if (self.approach_displaced_bowl or self._carry_grasp_profile != "nominal") and "bowl" in name:
+        oblique_grasp = self.approach_displaced_bowl or self._carry_grasp_profile in ("low_hover", "symmetric", "wide")
+        if oblique_grasp and "bowl" in name:
             yield from self._grasp_oblique_bowl_rim(name)
             if self._held(name):
                 return
@@ -543,6 +547,13 @@ class LiberoExpert:
             grasp_steps = 12
         rim_grasp = self.cup_rim_grasps and "mug" in name
         second_pot = self.two_moka_pots and name.endswith("_2")
+        if "bowl" in name:
+            if self._carry_grasp_profile == "near_rim":
+                yield from self._grasp_near_bowl_rim(name)
+                if self._held(name):
+                    return
+            elif self._carry_grasp_profile == "topdown":
+                self.rotation = PANDA_TABLETOP_ROTATION.copy()
         use_reset_wrist = self.two_small_boxes or rim_grasp or second_pot
         nominal = self.reset_wrist_rotation.copy() if use_reset_wrist else self.rotation.copy()
         if self.recovery and self.wide_rim_grasp and "bowl" in name:
@@ -796,7 +807,10 @@ class LiberoExpert:
                 yield action
         else:
             yield from self._move("transfer", np.r_[goal[:2], height], 82)
-        if self._preview_carry and not (self._preview_carton_carry or self._preview_milk_carry or self._preview_dual_carton):
+        if self._preview_carry and not (
+            self._preview_carton_carry or self._preview_milk_carry
+            or self._preview_dual_carton or self._preview_constrained_bowl
+        ):
             self._transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
         if track_placement or (self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target):
             # Rim grasps can rotate or slip by a few millimetres while carrying.
@@ -1157,7 +1171,9 @@ class LiberoExpert:
                     _, carton, basket = expert.env.parsed_problem["goal_state"][0]
                     if not expert._held(carton) and expert.env._eval_predicate(("in", carton, basket)):
                         return 0.
-                if expert._preview_dual_carton and expert.stage in {"release", "retreat"}:
+                if (expert._preview_dual_carton or expert._preview_constrained_bowl) and expert.stage in {
+                    "release", "retreat",
+                }:
                     goals = expert.env.parsed_problem["goal_state"]
                     if all(expert.env._eval_predicate(tuple(goal)) and not expert._held(goal[1]) for goal in goals):
                         return 0.
@@ -1196,6 +1212,8 @@ class LiberoExpert:
             profiles = ("nominal", "reverse_cartons", "carton_faces")
         elif self.approach_upright_book:
             profiles = ("nominal", "low_hover")
+        elif self._preview_constrained_bowl:
+            profiles = ("nominal", "low_hover", "symmetric", "wide", "topdown", "near_rim")
         else:
             profiles = ("nominal", "low_hover", "symmetric", "wide")
         for profile in profiles:

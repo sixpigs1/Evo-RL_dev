@@ -1035,3 +1035,18 @@ improved from 31/40 to 39/40 without regressions. The resulting
 Plus catalog is 9,959/10,030 overall and 1,535/1,550 in Robot
 Initial States. The Plus rows are in
 `outputs/libero_runtime/expert-optimization/dual-carton-shadow-order.jsonl`.
+
+### Bowl pickup from the stove and drawer
+
+The stove and top-drawer bowl pickup tasks reuse the rim grasp
+profiles, the tabletop wrist pose, and the near-rim grasp. Their
+preview checks that the bowl reaches the plate and is released
+before choosing a grasp. Stopping at the transfer waypoint alone
+would miss failures in the final placement.
+
+On 4090rog, the robot-start cohorts improved from 40/43 to 43/43
+for the stove and from 37/40 to 40/40 for the drawer, with no
+regressions among the 83 variants. Substituting the paired results
+gives 9,965/10,030 overall and 1,541/1,550 in Robot Initial
+States. The rows are in
+`outputs/libero_runtime/expert-optimization/constrained-bowl-shadow-release.jsonl`.
