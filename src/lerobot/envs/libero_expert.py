@@ -88,6 +88,9 @@ class LiberoExpert:
         perturbed_robot_start = not self.recovery and initial_pose.isdecimal() and int(initial_pose) > 0
         self.perturbed_two_pots = perturbed_robot_start and self.two_moka_pots
         self.robot_drawer_bowl = self.perturbed_top_drawer and perturbed_robot_start
+        if self.robot_drawer_bowl:
+            self.top_drawer_reference_wrist = self.reset_wrist_rotation
+            self.reset_wrist_rotation = PANDA_TABLETOP_ROTATION
         self.align_microwave_close = perturbed_robot_start and wrapper.task.startswith(
             "KITCHEN_SCENE6_put_the_yellow_and_white_mug"
         )
@@ -860,6 +863,10 @@ class LiberoExpert:
             clear = np.array([-.116, .109, 1.294]) if reached_handle else np.array([-.16, .10, 1.24])
             yield from self._move("clear_robot_initial_pose", clear, 33)
             yield from self._pull_top_drawer_for_bowl(target, staged=True, mirror=reached_handle)
+        if self.robot_drawer_bowl and self.data.qpos[address] <= -.145:
+            # With the drawer fully extended, use the calibrated grasp pose
+            # to keep the palm clear of the drawer while picking up the bowl.
+            self.reset_wrist_rotation = self.top_drawer_reference_wrist
         # Translate around the drawer front before turning the wrist down.
         # Turning earlier brings the palm over the drawer and blocks the descent.
         clear = np.array([self.tcp[0], 0.18, 1.19])
@@ -931,8 +938,9 @@ class LiberoExpert:
             return
         yield from self._move("move_above_open_drawer", entry, 48 if far_bowl else 34)
         opening_before_descent = self.data.qpos[address]
+        closure_tolerance = .007 if opening_before_descent > -.090 else .014
         for action in self._move("place_inside_open_drawer", goal, 25):
-            if (self.robot_drawer_bowl and self.data.qpos[address] > opening_before_descent + .014
+            if (self.robot_drawer_bowl and self.data.qpos[address] > opening_before_descent + closure_tolerance
                     and self.data.qpos[address] > -.095 and self._held(name)):
                 # Clear the lip before correcting the lateral position of the bowl.
                 yield from self._move("clear_drawer_lip", self.tcp + .045 * UP, 22)

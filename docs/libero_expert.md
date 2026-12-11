@@ -674,3 +674,18 @@ Use the `*-drawer-*-v2.jsonl` files in
 `outputs/libero_runtime/expert-optimization` to reproduce the catalog
 update. Additional failure traces are under
 `outputs/libero_runtime/upper-next` on 4090rog.
+
+For the upper drawer's Robot Initial States cohort, using the standard
+Panda frame to recover the handle approach improved 24/45 to 28/45
+with no regressions when paired with two guards. The expert uses the
+calibrated wrist to pick up the bowl when the drawer is fully extended,
+and corrects the descent sooner when the drawer is already narrow.
+Using the standard frame throughout reached 30/45 but regressed two
+previously successful cases, so the guarded version was selected.
+
+With the 157 affected variants replaced in the previous catalog, Plus
+now has 9,817 successes across 10,030 official variants. The 51 net
+gains bring Objects Layout to 1,391/1,525 and Robot Initial States to
+1,471/1,550. All seven categories meet the 90% gate. Seventeen upper
+drawer Robot Initial States variants and ten upper drawer layout
+variants still fail.
