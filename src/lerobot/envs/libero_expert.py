@@ -197,6 +197,9 @@ class LiberoExpert:
         self._preview_moka_carry = perturbed_robot_start and wrapper.task.startswith(
             "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it_"
         )
+        self._preview_dual_moka = self.two_moka_pots and not self.recovery and any(
+            marker in wrapper.task for marker in ("_add_", "_level", "_moved_")
+        )
         self._preview_mug_carry = self.align_microwave_close
         self._preview_milk_carry = perturbed_robot_start and wrapper.task.startswith(
             "pick_up_the_milk_and_place_it_in_the_basket_"
@@ -230,7 +233,7 @@ class LiberoExpert:
         ))
         self._preview_carry = (
             self.approach_upright_book or self._preview_moka_carry or self._preview_constrained_bowl
-            or self._preview_axis_grasp
+            or self._preview_axis_grasp or self._preview_dual_moka
             or self._preview_mug_carry or self._preview_milk_carry or self._preview_carton_carry
             or self._preview_object_order
         ) or (
@@ -791,7 +794,8 @@ class LiberoExpert:
         if self.two_moka_pots and "cook_region" in target:
             # Separate the pots across the cooking surface, perpendicular to
             # the front-to-back direction of the placement approach.
-            goal[0] += -.035 if name.endswith("_1") else .035
+            spacing = .055 if self._carry_grasp_profile == "wider_pots" else .035
+            goal[0] += -spacing if name.endswith("_1") else spacing
         if "basket" in target:
             goal[0] += (-.026 if occupied == 0 else .042)
             goal[2] += .045
@@ -829,6 +833,7 @@ class LiberoExpert:
         if self._preview_carry and not (
             self._preview_carton_carry or self._preview_milk_carry
             or self._preview_object_order or self._preview_constrained_bowl or self._preview_axis_grasp
+            or self._preview_dual_moka
         ):
             self._transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
         if track_placement or (self.recovery and self.wide_rim_grasp and "bowl" in name and "plate" in target):
@@ -1185,13 +1190,16 @@ class LiberoExpert:
                     return expert._drawer_descent_error + .15 * expert._drawer_opening_shortfall
                 if expert.failure:
                     return np.inf
-                _, _, done, timeout, _ = shadow.step(action)
+                _, _, done, timeout, info = shadow.step(action)
+                if expert._preview_dual_moka and done and info["is_success"]:
+                    return 0.
                 if expert._preview_milk_carry and expert.stage in {"release", "retreat"}:
                     _, carton, basket = expert.env.parsed_problem["goal_state"][0]
                     if not expert._held(carton) and expert.env._eval_predicate(("in", carton, basket)):
                         return 0.
                 check_release = (
                     expert._preview_object_order or expert._preview_constrained_bowl or expert._preview_axis_grasp
+                    or expert._preview_dual_moka
                 )
                 if check_release and expert.stage in {"release", "retreat"}:
                     goals = expert.env.parsed_problem["goal_state"]
@@ -1222,6 +1230,8 @@ class LiberoExpert:
     def _preview_carry_grasp(self):
         if self._preview_moka_carry:
             profiles = ("nominal", "symmetric", "lid_knob", "low_lid_knob")
+        elif self._preview_dual_moka:
+            profiles = ("nominal", "reverse_order", "low_lid_knob", "wider_pots")
         elif self._preview_mug_carry:
             profiles = ("nominal", "steeper_handle")
         elif self._preview_carton_carry:

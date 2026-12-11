@@ -1077,3 +1077,19 @@ The cream-cheese-to-basket experiment reproduced 26/27 and retains
 its prior path. The paired catalog is 9,970/10,030 overall and
 1,471/1,525 in Objects Layout. The changed rows are in
 `outputs/libero_runtime/expert-optimization/wine-pudding-shadow-grasp.jsonl`.
+
+### Dual moka pot spacing
+
+For moved dual-moka layouts, the preview can reverse the placement
+order, use a low lid-knob grasp, or increase the spacing across the
+stove. It retains a nominal rollout that reaches the environment's
+success termination, including early success when the second pot
+is still in fingertip contact. The live episode executes the
+selected actions and evaluates the same official predicate.
+
+The 25 dual-moka Objects Layout variants improved from 22/25 to
+24/25 without regressions. The two unsuccessful single-pot layouts
+did not improve in the grasp trials and retain the existing path.
+The paired catalog now stands at 9,972/10,030 overall and
+1,473/1,525 in Objects Layout. Results are in
+`outputs/libero_runtime/expert-optimization/dual-moka-shadow-spacing.jsonl`.
