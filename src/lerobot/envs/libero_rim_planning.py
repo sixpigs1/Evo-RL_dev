@@ -19,7 +19,7 @@ class RimPose:
 
 
 def rank_rim_poses(
-    model, data, joint_names, site, base_body, center, bounds, wrist_down
+    model, data, joint_names, site, base_body, center, bounds, wrist_down, *, ignored_contact_geoms=None
 ):
     """Rank poses by joint-limited IK error and estimated travel from the current posture."""
     shadow = mujoco.MjData(model)
@@ -54,8 +54,18 @@ def rank_rim_poses(
             )
         return np.linalg.norm(position) + .08 * np.linalg.norm(orientation)
 
+    offsets = (0., .55, -.55, 1., -1.)
+    robot_geom = None
+    if ignored_contact_geoms is not None:
+        robot_bodies = [
+            i for i in range(model.nbody)
+            if model.body(i).name.startswith(("robot0_link", "gripper0_"))
+        ]
+        robot_geom = np.isin(model.geom_bodyid, robot_bodies)
+        offsets += (1.45, -1.45)
+
     candidates = []
-    for offset in (0., .55, -.55, 1., -1.):
+    for offset in offsets:
         angle = bearing + offset
         radial = np.array([np.cos(angle), np.sin(angle), 0.])
         yaw = angle % np.pi - np.pi / 2
@@ -67,5 +77,15 @@ def rank_rim_poses(
             shadow.qpos[q_ids] = initial
             error = pose_error(contact, wrist)
             score = error + .009 * np.linalg.norm(shadow.qpos[q_ids] - initial) + .003 * abs(offset)
+            if robot_geom is not None and error <= .055:
+                mujoco.mj_kinematics(model, shadow)
+                mujoco.mj_collision(model, shadow)
+                for collision in shadow.contact:
+                    first, second = map(int, collision.geom)
+                    if robot_geom[first] == robot_geom[second]:
+                        continue
+                    obstacle = second if robot_geom[first] else first
+                    if obstacle not in ignored_contact_geoms and collision.dist < -.0005:
+                        score += .08 + 3 * min(.04, -collision.dist)
             candidates.append(RimPose(score, error, wrist, contact, radial, tilt, offset))
     return sorted(candidates, key=lambda pose: pose.score)

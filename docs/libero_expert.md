@@ -1171,3 +1171,18 @@ After replacing the paired rows, the Plus catalog stands at
 9,985/10,030 overall and 1,483/1,525 in Objects Layout.
 Raw Plus rows are in
 `outputs/libero_runtime/expert-optimization/book-neighbor-clearance.jsonl`.
+
+The cabinet bowl planner can rank symmetric and wide rim approaches
+using contacts in a separate MuJoCo state. The ranking penalizes
+penetration into the table or neighboring objects and allows contact
+with the target bowl. A separate candidate can pull the bowl closer
+using its inner wall before retrying a rim grasp. The planner previews
+the full trajectory and uses the official success signal.
+
+The Plus layout cohort improved from 30/34 to 32/34, all 43
+robot starts passed, and all ten original locked states passed.
+The two recovered layouts also passed with RGB rendering enabled.
+After replacing the paired rows, the Plus catalog stands at
+9,987/10,030 overall and 1,485/1,525 in Objects Layout.
+Raw Plus rows are in
+`outputs/libero_runtime/expert-optimization/cabinet-bowl-collision-ranking.jsonl`.
