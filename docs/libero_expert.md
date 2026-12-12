@@ -1519,3 +1519,40 @@ combines the full run before the last fallback with final-code reruns of the
 four previously difficult layouts. The paired catalog contains
 10,004/10,030 successes. Raw results are in
 `outputs/libero_runtime/expert-optimization/plate-final-corrective-stroke.jsonl`.
+
+### Remaining layout failures
+
+A physics-only rerun at `e377089` loaded all 26 remaining official Plus
+layouts and reproduced all 26 failures. The paired catalog passes
+10,004/10,030 cases (99.74%). Objects Layout passes 1,499/1,525 (98.30%).
+The other six perturbation categories pass every official case: Robot
+Initial States 1,550/1,550, Camera Viewpoints 1,599/1,599, Sensor Noise
+1,601/1,601, Language Instructions 1,537/1,537, Light Conditions
+1,142/1,142, and Background Textures 1,076/1,076. The upper-drawer bowl
+task passes 41/45 object layouts and 320/324 cases across all seven
+categories.
+
+| Cases | Finding |
+|---:|---|
+| 7 | During the official reset, a required object moved out of reach before the expert sent its first command. Its nearest collision bounds were 1.512–4.094 m from the shoulder, against a conservative 1.145 m bound for the moving arm geometry. |
+| 4 | A fixed wine rack blocked the middle drawer. Contact appeared within the first 22 mm of travel, and the farthest measured opening was 19.9 mm. The official goal requires 140 mm. |
+| 15 | Four bowls for the upper drawer, four bowls for the plate, one bowl for the stove, two bowls for the cabinet top, two cheese placements, and two books remained unresolved. |
+
+For distant bowls, closing the jaws at poses picked by a joint-space
+contact search did not establish a stable grasp through the standard
+7D controller. Pulling a bowl with a grasped bottle moved it about 31 mm
+horizontally in the best tested case, with no task completions. For the
+books, a shadow-state search found poses with both pads in contact.
+Commands through the standard controller using those poses, object-relative
+tracking, aperture adjustment, and collision-screened approaches yielded
+no completions. These experiments leave the 15 outcomes unresolved.
+
+The 26 cases remain in the official denominator. The exact rerun and the
+reset and drawer contact traces are under `outputs/libero_runtime/expert-optimization/`
+on 4090rog in `final-residual-layouts-e377089.jsonl`,
+`moving-arm-reset-reach.jsonl`, `middle-drawer-fixed-obstructions.jsonl`,
+and `middle-drawer-contact-trace.jsonl`.
+
+At the same code revision, the original LIBERO regression passed all
+400 locked states, ten per task across all 40 tasks. The episode results
+are in `outputs/libero_runtime/expert-optimization/final-original-e377089.jsonl`.
