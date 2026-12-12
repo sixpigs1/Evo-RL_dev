@@ -1286,3 +1286,17 @@ benchmark, including all 39 object layouts and all 42 robot starts,
 with no paired regression. The overall paired catalog is now
 9,993/10,030. Raw rows are in
 `outputs/libero_runtime/expert-optimization/microwave-deep-seat.jsonl`.
+
+For a relocated bowl, the forearm can push the open drawer shut
+during the grasp. An additional preview moves the bowl to a clear
+spot with the drawer shut, pulls the handle with the mirrored wrist,
+and then regrips the bowl for placement. The preview tests the
+original placement first and requires settled release before
+selecting the new path.
+
+The 45 Plus object layouts for this task improved from 40 to 41
+successes, with no regression. The recovered layout passed with RGB
+enabled and the released bowl remained in the drawer after 80
+diagnostic steps. All ten locked original states passed. The paired
+catalog is now 9,994/10,030. Raw rows are in
+`outputs/libero_runtime/expert-optimization/top-drawer-stage-before-opening.jsonl`.

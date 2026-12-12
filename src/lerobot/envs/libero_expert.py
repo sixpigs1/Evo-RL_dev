@@ -1473,10 +1473,10 @@ class LiberoExpert:
                     return np.inf
                 _, _, done, timeout, info = shadow.step(action)
                 if done and info["is_success"] and full_drawer_rollout:
-                    if not mirror_regrasp:
+                    if not mirror_regrasp and grasp_profile != 4:
                         return 0.
                     _, name, _ = expert.env.parsed_problem["goal_state"][0]
-                    for _ in range(24):
+                    for _ in range(60 if grasp_profile == 4 else 24):
                         shadow._env.step(expert.action())
                     return 0. if shadow._env.check_success() and not expert._held(name) else np.inf
                 if done and info["is_success"] and carry_grasp_profile in {"microwave_door_clearance", "microwave_deep_seat"}:
@@ -1525,13 +1525,21 @@ class LiberoExpert:
 
     def _preview_top_drawer_grasp(self):
         # Keep the nominal grasp if it can carry the bowl to the open drawer.
+        selected = 0
         for profile in (0, 1, 2, 3):
             error = self._preview_expert_path(grasp_profile=profile, until_placement=True)
             if error is None:
-                break
+                return selected
             if error == 0.:
-                return profile
-        return 0
+                selected = profile
+                break
+        _, bowl, _ = self.env.parsed_problem["goal_state"][0]
+        if self.position(bowl)[0] > .17:
+            outcome = self._preview_expert_path(grasp_profile=selected, full_drawer_rollout=True)
+            if outcome is not None and outcome != 0.:
+                if self._preview_expert_path(grasp_profile=4, full_drawer_rollout=True) == 0.:
+                    return 4
+        return selected
 
     def _preview_carry_grasp(self):
         if self._preview_moka_carry:
@@ -1693,7 +1701,44 @@ class LiberoExpert:
             yield from self._move("clear_staged_bowl", self.tcp + .11 * UP, 28)
         self.rotation = nominal
 
+    def _fill_drawer_after_staging_bowl(self, name, target):
+        # Grasp the relocated bowl with the drawer closed so the forearm can
+        # pass through the space the extended drawer would occupy.
+        self._drawer_grasp_profile = 2
+        wrist = self.rotation.copy()
+        rest, _ = self._bounds(name)
+        site = self.model.site(target).id
+        body = self.model.site_bodyid[site]
+        joint = self.model.body_jntadr[body]
+        address = self.model.jnt_qposadr[joint]
+        outward = -self.data.xaxis[joint].copy()
+        left = np.cross(UP, outward)
+        staging = self.position(target) + .350 * outward + .106 * left
+        yield from self._grasp_relocated_drawer_bowl(name)
+        if not self._held(name):
+            return
+        travel = staging - self.position(name)
+        travel[2] = .035
+        yield from self._move("stage_bowl_before_opening", self.tcp + travel, 44)
+        lower, _ = self._bounds(name)
+        yield from self._move("seat_staged_bowl_on_table", self.tcp - max(0., lower[2] - rest[2] - .008) * UP, 30)
+        yield from self._hold("release_staged_bowl", -1., 10)
+        yield from self._move("clear_staged_bowl_before_opening", self.tcp + .13 * UP, 24)
+        self.rotation = wrist
+        self._drawer_mirror_regrasp = True
+        yield from self._pull_top_drawer_for_bowl(target)
+        self._drawer_mirror_regrasp = False
+        if self.data.qpos[address] > -.085:
+            return
+        self.rotation = wrist
+        yield from self._grasp_relocated_drawer_bowl(name)
+        if self._held(name):
+            yield from self._place_bowl_in_top_drawer(name, target, address, .035)
+
     def _fill_open_top_drawer(self, name, target):
+        if self._drawer_grasp_profile == 4:
+            yield from self._fill_drawer_after_staging_bowl(name, target)
+            return
         if self._drawer_grasp_profile == 3 and self.position(name)[0] > .17:
             yield from self._stage_bowl_before_opening_drawer(name)
         reached_handle = yield from self._pull_top_drawer_for_bowl(target)
