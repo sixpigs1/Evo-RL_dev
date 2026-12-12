@@ -1314,10 +1314,10 @@ steps. The paired catalog is now 9,995/10,030. Raw rows are in
 
 ### Official layouts that eject objects during reset
 
-Four remaining layouts have overlapping collision bodies in the
-official initial state. During the standard 30 settling steps,
-before the expert receives its first observation, each target goes
-to the floor. The minimum distance from the Panda base to the
+Five remaining layouts have overlapping collision bodies in the
+official initial state. During the standard 30 settling steps, a
+required object or basket slides or falls out of reach before the
+expert receives its first observation. The minimum distance from the Panda base to the
 target's collision AABB was compared against a conservative 1.496 m
 bound on any robot collision geom. The bound sums link translations,
 joint-anchor excursions and the gripper's full prismatic travel.
@@ -1328,8 +1328,48 @@ joint-anchor excursions and the gripper's full prismatic travel.
 | libero_goal | 2168 | Receiving bowl | Plate | 2.485 m |
 | libero_10 | 1954 | Moka pot | Frying pan | 2.105 m |
 | libero_10 | 1959 | Moka pot | Frying pan | 2.181 m |
+| libero_object | 2168 | Salad dressing basket | Alphabet soup carton | 1.787 m |
 
-All four contribute to the official failure count. Reset contacts,
+All five contribute to the official failure count. Reset contacts,
 distance bounds and sampled poses are recorded in
 `outputs/libero_runtime/expert-optimization/layout-reset-overlaps.jsonl`
 and `outputs/libero_runtime/expert-optimization/layout-reset-positions.jsonl`.
+The basket contact and reach trace is in
+`outputs/libero_runtime/expert-optimization/basket-reset-obstructions.jsonl`.
+
+### Fixed obstructions in the middle-drawer layouts
+
+The official middle-drawer predicate requires a joint position below
+−140 mm. Four layouts place the fixed wine rack inside the drawer's
+slide path. Three runs first contact the rack before 23 mm of travel
+and stop near that contact. The remaining layout starts with the
+drawer pinched against its own cabinet base and the rack. A geometry
+sweep on a separate MuJoCo state identified these fixed obstructions.
+
+| Official ID | Most open joint reached in rollout | First joint position with fixed overlap | Deepest rack overlap on slide path |
+|---|---:|---:|---:|
+| 1921 | −6.8 mm | −6.8 mm | 24.8 mm |
+| 1923 | −1.6 mm | −3.5 mm | 21.2 mm |
+| 1926 | −19.9 mm | −21.9 mm | 7.4 mm |
+| 1931 | +15.3 mm | +15.2 mm | 37.8 mm |
+
+The rack and cabinet base have no joints. The geometry sweep leaves
+the official initial state and runtime untouched. Raw results are in
+`outputs/libero_runtime/expert-optimization/middle-drawer-fixed-obstructions.jsonl`
+and `outputs/libero_runtime/expert-optimization/middle-drawer-contact-trace.jsonl`.
+
+### Low carton beside a taller movable object
+
+The cream-cheese basket preview can clear a taller nearby object
+along the tabletop and then pinch the carton across its narrow
+faces. The alternate path must release the carton and retain the
+official success predicate after settling. This task's preview
+accepts absolute reset-state round-off of at most 1e-11. The
+measured RGB versus headless difference was below 1e-12.
+
+The 27 Plus layouts improved from 26 to 27 successes. The recovered
+case passed the ordinary RGB entry point and stayed in the basket
+after release and 80 diagnostic steps. All 10 locked original states
+passed. The paired catalog now contains 9,996/10,030 successes.
+Raw rows are in
+`outputs/libero_runtime/expert-optimization/low-carton-neighbor-clearance.jsonl`.

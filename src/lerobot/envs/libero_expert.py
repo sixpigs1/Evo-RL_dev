@@ -225,14 +225,19 @@ class LiberoExpert:
         self._preview_constrained_bowl = (
             perturbed_robot_start and (self.top_drawer_rim or wrapper.task.startswith(stove_bowl_task + "_"))
         ) or (self.approach_displaced_bowl and wrapper.task.startswith("put_the_bowl_on_the_plate_"))
-        self._preview_axis_grasp = not self.recovery and wrapper.task.startswith(tuple(
+        self._preview_low_carton = not self.recovery and wrapper.task.startswith((
+            "pick_up_the_cream_cheese_and_place_it_in_the_basket_add_",
+            "pick_up_the_cream_cheese_and_place_it_in_the_basket_level",
+            "pick_up_the_cream_cheese_and_place_it_in_the_basket_moved_",
+        ))
+        self._preview_axis_grasp = self._preview_low_carton or (not self.recovery and wrapper.task.startswith(tuple(
             task + suffix
             for task in (
                 "put_the_wine_bottle_on_the_rack",
                 "pick_up_the_chocolate_pudding_and_place_it_in_the_basket",
             )
             for suffix in ("_add_", "_level", "_moved_")
-        ))
+        )))
         self._preview_plate_push = not self.recovery and wrapper.task.startswith((
             "push_the_plate_to_the_front_of_the_stove_add_",
             "push_the_plate_to_the_front_of_the_stove_level",
@@ -665,7 +670,41 @@ class LiberoExpert:
             yield from self._hold("release_missed_bottle_pinch", -1., 6)
             yield from self._move("clear_bottle_axis_pinch", self.tcp + .08 * UP, 19)
 
+    def _clear_neighbor_of_low_carton(self, name):
+        center = self.position(name)
+        obstacles = []
+        for other, obj in self.env.objects_dict.items():
+            if other == name or not self.model.body(obj.root_body).jntnum:
+                continue
+            lower, upper = self._bounds(other)
+            distance = np.linalg.norm(self.position(other)[:2] - center[:2])
+            if upper[2] > center[2] + .04 and .025 < distance < .13:
+                obstacles.append((distance, other, lower, upper))
+        if not obstacles:
+            return
+        _, other, lower, upper = min(obstacles, key=lambda candidate: candidate[0])
+        radial = self.position(other) - center
+        heading = np.arctan2(radial[1], radial[0]) - .52
+        outward = np.array([np.cos(heading), np.sin(heading), 0.])
+        width = .5 * np.dot(upper - lower, np.abs(outward))
+        contact = (lower + upper) * .5 - (width + .016) * outward
+        contact[2] = lower[2] + .60 * (upper[2] - lower[2])
+        wrist = self.rotation.copy()
+        self.rotation = PANDA_TABLETOP_ROTATION.copy()
+        yield from self._hold("close_empty_jaws_for_clearance", 1., 8)
+        yield from self._move("approach_neighbor_for_carton_clearance", contact + .14 * UP, 44)
+        yield from self._move("contact_neighbor_above_carton", contact, 35)
+        yield from self._move("push_neighbor_away_from_carton", contact + .135 * outward, 42)
+        yield from self._move("retreat_from_cleared_neighbor", self.tcp + .10 * UP, 22)
+        yield from self._hold("open_after_neighbor_clearance", -1., 7)
+        self.rotation = wrist
+
     def _grasp(self, name):
+        if self._carry_grasp_profile == "clear_low_carton_neighbor" and "cream_cheese" in name:
+            yield from self._clear_neighbor_of_low_carton(name)
+            yield from self._retry_carton_grasp(name)
+            if self._held(name):
+                return
         if self._carry_grasp_profile in {"rack_bottle_x", "rack_bottle_y"} and "wine_bottle" in name:
             yield from self._grasp_rack_bottle(name)
             if self._held(name):
@@ -1451,7 +1490,14 @@ class LiberoExpert:
             expert = LiberoExpert(shadow, preview_drawer_paths=False)
             # Reset replicas must agree before their kinematic scores are comparable.
             fields = ("qpos", "qvel", "act", "ctrl", "qacc_warmstart")
-            if not all(np.array_equal(getattr(self.data, k), getattr(expert.data, k)) for k in fields):
+            states = [(getattr(self.data, field), getattr(expert.data, field)) for field in fields]
+            # The RGB and headless loaders can differ by round-off in the
+            # contact warm start after reset, even for identical initial states.
+            if self._preview_low_carton:
+                matches = all(np.allclose(live, replica, rtol=0., atol=1e-11) for live, replica in states)
+            else:
+                matches = all(np.array_equal(live, replica) for live, replica in states)
+            if not matches:
                 return None
             expert._alternate_drawer_wrist = alternate_wrist
             expert._drawer_grasp_profile = grasp_profile
@@ -1486,7 +1532,7 @@ class LiberoExpert:
                     for _ in range(60):
                         shadow._env.step(expert.action())
                     return 0. if shadow._env.check_success() and not expert._held(mug) else np.inf
-                if done and info["is_success"] and carry_grasp_profile == "tilted_carton_direct":
+                if done and info["is_success"] and carry_grasp_profile in {"tilted_carton_direct", "clear_low_carton_neighbor"}:
                     _, carton, _ = expert.env.parsed_problem["goal_state"][0]
                     for _ in range(60):
                         shadow._env.step(expert.action())
@@ -1575,6 +1621,8 @@ class LiberoExpert:
             profiles = ("nominal", "reverse_order")
             if self.two_small_boxes:
                 profiles += ("carton_faces",)
+        elif self._preview_low_carton:
+            profiles = ("nominal", "clear_low_carton_neighbor")
         elif self._preview_axis_grasp:
             profiles = ("nominal", "axis_aligned")
             if any(
