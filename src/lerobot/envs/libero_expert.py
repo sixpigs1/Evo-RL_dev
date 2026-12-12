@@ -202,7 +202,7 @@ class LiberoExpert:
         self._preview_dual_moka = self.two_moka_pots and not self.recovery and any(
             marker in wrapper.task for marker in ("_add_", "_level", "_moved_")
         )
-        self._preview_mug_carry = self.align_microwave_close
+        self._preview_mug_carry = self.adapt_microwave_entry
         self._preview_milk_carry = perturbed_robot_start and wrapper.task.startswith(
             "pick_up_the_milk_and_place_it_in_the_basket_"
         )
@@ -1072,7 +1072,7 @@ class LiberoExpert:
             yield from self._move("lift_clear_before_mug", self.tcp + .11 * UP, 25)
             self.rotation = desired_wrist
         hover = pregrasp + .075 * UP
-        if self._carry_grasp_profile == "microwave_door_clearance":
+        if self._carry_grasp_profile in {"microwave_door_clearance", "microwave_deep_seat"}:
             site = self.model.site(target).id
             front = -self.data.site_xmat[site].reshape(3, 3)[:, 1]
             if np.dot(self.tcp - self.position(target), front) < .46:
@@ -1099,7 +1099,10 @@ class LiberoExpert:
         azimuth = np.arctan2(front[1], front[0]) - np.arctan2(outward[1], outward[0])
         self.rotation = Rotation.from_rotvec(UP * azimuth).as_matrix() @ self.rotation
         self.rotation = Rotation.from_rotvec(sideways * np.deg2rad(tilt_degrees)).as_matrix() @ self.rotation
-        center = self.position(target) - .040 * sideways - .025 * front
+        # Seat the cup farther from the swing of the closing door when
+        # the standard entry leaves it near the front of the cavity.
+        inset = .050 if self._carry_grasp_profile == "microwave_deep_seat" else .025
+        center = self.position(target) - .040 * sideways - inset * front
         hover = center + .175 * front
         hover[2] = max(self.tcp[2], center[2] + .12)
         yield from self._move("carry_handle_to_microwave", hover, 54)
@@ -1358,7 +1361,7 @@ class LiberoExpert:
         self.rotation = original_rotation
         yield from self._move("retreat", self.tcp + UP * .08, 22)
         if (
-            closing_microwave and self._carry_grasp_profile == "microwave_door_clearance"
+            closing_microwave and self._carry_grasp_profile in {"microwave_door_clearance", "microwave_deep_seat"}
             and self.data.qpos[self.model.jnt_qposadr[joint]] > -.5
             and not self.env._eval_predicate((predicate, name))
         ):
@@ -1476,7 +1479,7 @@ class LiberoExpert:
                     for _ in range(24):
                         shadow._env.step(expert.action())
                     return 0. if shadow._env.check_success() and not expert._held(name) else np.inf
-                if done and info["is_success"] and carry_grasp_profile == "microwave_door_clearance":
+                if done and info["is_success"] and carry_grasp_profile in {"microwave_door_clearance", "microwave_deep_seat"}:
                     _, mug, _ = next(goal for goal in expert.env.parsed_problem["goal_state"] if goal[0] == "in")
                     for _ in range(60):
                         shadow._env.step(expert.action())
@@ -1538,7 +1541,10 @@ class LiberoExpert:
         elif self._preview_plate_push:
             profiles = ("nominal", "short_plate_strokes", "inner_plate_strokes")
         elif self._preview_mug_carry:
-            profiles = ("nominal", "steeper_handle", "lift_before_handle", "microwave_door_clearance")
+            profiles = ("nominal",)
+            if self.align_microwave_close:
+                profiles += ("steeper_handle", "lift_before_handle")
+            profiles += ("microwave_door_clearance", "microwave_deep_seat")
         elif self._preview_carton_carry:
             profiles = ("nominal", "tilted_clear_carton", "clear_carton", "staged_bowl_relocation", "axis_carton_entry")
         elif self._preview_milk_carry:

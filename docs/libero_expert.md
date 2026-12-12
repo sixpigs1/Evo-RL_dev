@@ -1274,3 +1274,15 @@ additional diagnostic actions. All ten locked original states
 passed. The paired catalog contains 9,992/10,030 successes and all
 1,550 Robot Initial States pass. Raw rows are in
 `outputs/libero_runtime/expert-optimization/microwave-door-clearance.jsonl`.
+
+The microwave preview now also covers changed fixture layouts. If the
+nominal and door-clearance paths fail the release-and-settle check,
+a deeper placement leaves more room for the door to swing shut.
+The remaining layout passed with RGB enabled and remained closed with
+the released mug inside after 80 additional diagnostic steps.
+
+All 278 official Plus variants for this task passed in the state
+benchmark, including all 39 object layouts and all 42 robot starts,
+with no paired regression. The overall paired catalog is now
+9,993/10,030. Raw rows are in
+`outputs/libero_runtime/expert-optimization/microwave-deep-seat.jsonl`.
