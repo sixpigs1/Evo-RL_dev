@@ -1437,3 +1437,33 @@ ink carton and the desk caddy. A lateral push moved the carton by 63 to
 Direct pinches aligned to the collision geometry and paired-pad pose
 searches also failed to produce a complete rollout. The diagnostic traces
 are under `outputs/libero_runtime/remaining/book-closed-loop`.
+
+### Sliding tableware clear before placement
+
+The plate-push expert previews a low rim pinch when direct pushing stalls.
+It slides the plate diagonally at constant tool height to clear the fixture,
+releases it, then finishes with short pushes. The recovered layout passed
+both RGB and physics-only runs in 437 control steps and remained in the
+goal after 80 additional diagnostic steps. The 46 affected Plus layouts
+improved from 41 to 42 successes, with no regression. All ten locked
+original states passed.
+
+The bowl-placement expert previews a similar recovery for displaced bowls.
+The pose search ranks the rim on the arm-facing side and tilts the wrist to
+reach it. The expert unloads the table contact slightly, draws the bowl
+diagonally into reach, releases it, and replans the grasp from the new
+position. The preview verifies a released object remains in the goal after
+settling.
+
+Both RGB and physics-only runs recovered the stove placement in 286
+control steps. The bowl stayed on the stove and clear of the jaws after
+80 additional diagnostic steps. Each of the original bowl-on-stove and
+bowl-on-plate tasks passed its ten locked states.
+
+The 28 bowl-on-stove layouts improved from 26 to 27 successes, and the
+44 bowl-on-plate layouts stayed at 40 successes. There were no regressions
+among the 72 layouts. The previous sideways moka-pot recovery also passed
+with the updated pose search. The paired Plus catalog now has
+10,000/10,030 successes. Raw results are in
+`outputs/libero_runtime/expert-optimization/plate-rim-slide.jsonl`
+and `outputs/libero_runtime/expert-optimization/bowl-rim-slide.jsonl`.

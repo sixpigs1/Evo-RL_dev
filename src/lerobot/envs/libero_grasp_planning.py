@@ -9,6 +9,7 @@ from scipy.spatial.transform import Rotation
 
 def rank_parallel_jaw_grasps(
     model, data, joint_names, finger_joints, pad_geoms, site, target_geoms, points, tabletop_rotation,
+    *, tilt=None,
 ):
     """Rank top-down grasps by IK reach, obstacle clearance and paired pad contact.
 
@@ -84,20 +85,28 @@ def rank_parallel_jaw_grasps(
     up = np.array([0., 0., 1.])
     angles = np.linspace(-np.pi, np.pi, 12, endpoint=False)
     candidates = []
+    if tilt is None:
+        terminal_tolerance, approach_tolerance, contact_tolerance = .0075, .018, .007
+    else:
+        terminal_tolerance, approach_tolerance, contact_tolerance = .015, .025, .012
     for point, yaw in product(points, angles):
         wrist = Rotation.from_rotvec(yaw * up).as_matrix() @ tabletop_rotation
-        hover = point - .090 * wrist[:, 2]
+        if tilt is None:
+            hover = point - .090 * wrist[:, 2]
+        else:
+            wrist = tilt @ wrist
+            hover = point - .085 * wrist[:, 2] + .040 * up
         shadow.qpos[q_indices] = initial_joints
         shadow.qpos[fingers] = [.039, -.039]
         terminal_error = solve_pose(point, wrist)
-        if terminal_error > .0075 or not clear_of_obstacles():
+        if terminal_error > terminal_tolerance or not clear_of_obstacles():
             continue
         contact_error = pad_contact_error()
-        if contact_error > .007:
+        if contact_error > contact_tolerance:
             continue
         shadow.qpos[fingers] = [.039, -.039]
         approach_error = solve_pose(hover, wrist)
-        if approach_error > .018 or not clear_of_obstacles():
+        if approach_error > approach_tolerance or not clear_of_obstacles():
             continue
         travel = np.linalg.norm(shadow.qpos[q_indices] - initial_joints)
         score = contact_error + terminal_error + .35 * approach_error + .001 * travel

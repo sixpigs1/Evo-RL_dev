@@ -764,7 +764,81 @@ class LiberoExpert:
         yield from self._hold("release_staged_pot", -1., 12)
         yield from self._move("retreat_from_staged_pot", self.tcp + .090 * UP, 23)
 
+    def _rank_tableware_rim_grasps(self, name, *, toward_base=None):
+        from lerobot.envs.libero_grasp_planning import rank_parallel_jaw_grasps
+
+        center = self.position(name)
+        lower, upper = self._bounds(name)
+        radius = .5 * min((upper - lower)[:2])
+        points = []
+        angles = np.linspace(0., 2. * np.pi, 16, endpoint=False)
+        for angle, fraction, depth in product(angles, (.78, 1.), (.007, .016, .024)):
+            point = center + radius * fraction * np.array([np.cos(angle), np.sin(angle), 0.])
+            if toward_base is not None and np.dot(point[:2] - center[:2], toward_base[:2]) <= 0.:
+                continue
+            point[2] = upper[2] - depth
+            points.append(point)
+
+        gripper = self.robot.gripper
+        pads = [gripper.important_geoms[f"{side}_fingerpad"][0] for side in ("left", "right")]
+        tilt = None
+        if toward_base is not None:
+            tilt = Rotation.from_rotvec(.46 * np.cross(UP, toward_base)).as_matrix()
+        return rank_parallel_jaw_grasps(
+            self.model, self.data, self.robot.robot_model.joints, gripper.joints,
+            pads, self.robot.eef_site_id, self.env.objects_dict[name].contact_geoms,
+            points, PANDA_TABLETOP_ROTATION, tilt=tilt,
+        )
+
+    def _slide_bowl_into_workspace(self, name):
+        toward_base = self.data.xpos[self.model.body("robot0_base").id] - self.position(name)
+        toward_base[2] = 0.
+        distance = np.linalg.norm(toward_base)
+        if distance < .01:
+            return False
+        toward_base /= distance
+        poses = self._rank_tableware_rim_grasps(name, toward_base=toward_base)
+        if not poses:
+            return False
+
+        _, point, hover, self.rotation = poses[0]
+        point = point - .007 * UP
+        self.grip = -1.
+        yield from self._move("hover_at_outer_bowl_rim", hover, 46)
+        yield from self._settle_grasp_wrist(hover)
+        yield from self._hold("preshape_outer_bowl_rim", 1., 2)
+        self.grip = 0.
+        yield from self._move("descend_to_outer_bowl_rim", point, 42, .004)
+        self.stage = "pinch_outer_bowl_rim"
+        self.grip = 1.
+        for _ in range(20):
+            yield self._action(point)
+            if self._held(name):
+                break
+        if not self._held(name):
+            yield from self._hold("release_outer_bowl_rim", -1., 6)
+            return False
+
+        initial = self.position(name)
+        # Unload the support slightly and slide obliquely to clear the
+        # approach corridor before planning a new grasp from the live pose.
+        height = self.tcp[2] + .008
+        direction = Rotation.from_rotvec(-.50 * UP).apply(toward_base)
+        self.stage = "slide_bowl_into_workspace"
+        for _ in range(65):
+            if np.dot(self.position(name) - initial, direction) > .085:
+                break
+            yield self._action(np.r_[self.tcp[:2] + .016 * direction[:2], height])
+        yield from self._hold("release_slid_bowl", -1., 9)
+        yield from self._move("clear_slid_bowl", self.tcp + .085 * UP, 24)
+        self.rotation = PANDA_TABLETOP_ROTATION.copy()
+        return True
+
     def _grasp(self, name):
+        if self._carry_grasp_profile == "slide_bowl_rim" and "bowl" in name:
+            slid = yield from self._slide_bowl_into_workspace(name)
+            if not slid:
+                return
         if self._carry_grasp_profile == "tipped_pot_grasp" and name.startswith("moka_pot"):
             body = self.model.body(self.env.objects_dict[name].root_body).id
             if abs(self.data.xmat[body].reshape(3, 3)[2, 2]) < .55:
@@ -789,7 +863,7 @@ class LiberoExpert:
             if self._held(name):
                 return
         oblique_grasp = (
-            self._carry_grasp_profile == "nominal" and self.approach_displaced_bowl
+            self._carry_grasp_profile in {"nominal", "slide_bowl_rim"} and self.approach_displaced_bowl
         ) or self._carry_grasp_profile in (
             "low_hover", "symmetric", "wide", "collision_symmetric_rim", "collision_wide_rim", "recenter_bowl"
         )
@@ -1525,7 +1599,45 @@ class LiberoExpert:
             yield from self._move("clear_plate_for_next_stroke", self.tcp + .085 * UP, 16)
         self.rotation = original_rotation
 
+    def _slide_plate_clear(self, name, target, *, heading_offset):
+        poses = self._rank_tableware_rim_grasps(name)
+        if not poses:
+            return
+
+        wrist = self.rotation.copy()
+        # Sample a close alternative to the highest-ranked pinch. The pose
+        # rank estimates static contact before the plate moves in the jaws.
+        _, point, hover, self.rotation = poses[min(2, len(poses) - 1)]
+        self.grip = -1.
+        yield from self._move("approach_plate_rim", hover, 46)
+        yield from self._settle_grasp_wrist(hover)
+        yield from self._move("descend_to_plate_rim", point, 42, .004)
+        yield from self._hold("grasp_plate_rim", 1., 18)
+        if self._held(name):
+            initial = self.position(name)
+            direction = self.position(target) - initial
+            direction[2] = 0.
+            distance = np.linalg.norm(direction)
+            if distance > .01:
+                direction = Rotation.from_rotvec(UP * heading_offset).apply(direction / distance)
+                height = self.tcp[2]
+                self.stage = "slide_plate_clear_of_obstruction"
+                for _ in range(72):
+                    if np.dot(self.position(name) - initial, direction) > .11:
+                        break
+                    yield self._action(np.r_[self.tcp[:2] + .020 * direction[:2], height])
+            yield from self._hold("release_extracted_plate", -1., 10)
+            yield from self._move("clear_extracted_plate", self.tcp + .085 * UP, 26)
+        else:
+            yield from self._hold("release_failed_plate_grasp", -1., 6)
+        self.rotation = wrist
+
     def _push(self, name, target):
+        if self._carry_grasp_profile in {"slide_plate_right", "slide_plate_left"}:
+            heading_offset = -.65 if self._carry_grasp_profile == "slide_plate_right" else .65
+            yield from self._slide_plate_clear(name, target, heading_offset=heading_offset)
+            yield from self._push_plate_in_short_strokes(name, target)
+            return
         if self._carry_grasp_profile in ("short_plate_strokes", "inner_plate_strokes"):
             yield from self._push_plate_in_short_strokes(name, target)
             return
@@ -1561,13 +1673,17 @@ class LiberoExpert:
         if shadow is None:
             return None
         try:
+            slide_tableware = carry_grasp_profile in {"slide_plate_right", "slide_plate_left", "slide_bowl_rim"}
             expert = LiberoExpert(shadow, preview_drawer_paths=False)
             # Reset replicas must agree before their kinematic scores are comparable.
             fields = ("qpos", "qvel", "act", "ctrl", "qacc_warmstart")
             states = [(getattr(self.data, field), getattr(expert.data, field)) for field in fields]
             # The RGB and headless loaders can differ by round-off in the
             # contact warm start after reset, even for identical initial states.
-            if self._preview_low_carton or self._preview_pair_carton_layout or carry_grasp_profile == "tipped_pot_grasp":
+            if (
+                self._preview_low_carton or self._preview_pair_carton_layout
+                or carry_grasp_profile == "tipped_pot_grasp" or slide_tableware
+            ):
                 matches = all(np.allclose(live, replica, rtol=0., atol=1e-11) for live, replica in states)
             else:
                 matches = all(np.array_equal(live, replica) for live, replica in states)
@@ -1606,9 +1722,9 @@ class LiberoExpert:
                     for _ in range(60):
                         shadow._env.step(expert.action())
                     return 0. if shadow._env.check_success() and not expert._held(mug) else np.inf
-                if done and info["is_success"] and carry_grasp_profile in {
+                if done and info["is_success"] and (slide_tableware or carry_grasp_profile in {
                     "tilted_carton_direct", "clear_low_carton_neighbor", "clear_carton_pair", "tipped_pot_grasp",
-                }:
+                }):
                     objects = [
                         goal[1] for goal in expert.env.parsed_problem["goal_state"]
                         if goal[0] in {"on", "in"}
@@ -1679,7 +1795,7 @@ class LiberoExpert:
         elif self._preview_dual_moka:
             profiles = ("nominal", "reverse_order", "low_lid_knob", "wider_pots", "tipped_pot_grasp")
         elif self._preview_plate_push:
-            profiles = ("nominal", "short_plate_strokes", "inner_plate_strokes")
+            profiles = ("nominal", "short_plate_strokes", "inner_plate_strokes", "slide_plate_right", "slide_plate_left")
         elif self._preview_mug_carry:
             profiles = ("nominal",)
             if self.align_microwave_close:
@@ -1721,6 +1837,8 @@ class LiberoExpert:
                 profiles += ("collision_symmetric_rim", "collision_wide_rim", "recenter_bowl")
         if self._preview_bowl_surface:
             profiles += ("collision_symmetric_rim", "collision_wide_rim", "recenter_bowl")
+            if self._wrapper.task.startswith(("put_the_bowl_on_the_plate_", "put_the_bowl_on_the_stove_")):
+                profiles += ("slide_bowl_rim",)
         for profile in profiles:
             error = self._preview_expert_path(carry_grasp_profile=profile)
             if error is None:
