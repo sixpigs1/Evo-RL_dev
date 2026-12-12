@@ -1373,3 +1373,39 @@ after release and 80 diagnostic steps. All 10 locked original states
 passed. The paired catalog now contains 9,996/10,030 successes.
 Raw rows are in
 `outputs/libero_runtime/expert-optimization/low-carton-neighbor-clearance.jsonl`.
+
+### Clearance before placing both cartons in the basket
+
+The paired cream-cheese and butter task now previews clearing a
+taller neighbor from the cheese carton before picking up the two
+targets. The clearance step excludes both goal objects from its
+obstacle candidates. The checked rollout releases both cartons and
+verifies they stay in the basket after settling.
+
+The 34 Plus object layouts passed, improving from 33/34. The original
+task passed all ten locked states. The shared single-carton clearance
+path also passed all 27 layout cases. The recovered pair passed RGB
+verification and both cartons stayed in the basket after 80 additional
+diagnostic steps. The paired catalog is now 9,997/10,030. Raw Plus rows
+are in `outputs/libero_runtime/expert-optimization/paired-carton-neighbor-clearance.jsonl`.
+
+### Two additional bowls ejected during reset
+
+A reach check centred at the Panda's fixed first joint sums the
+distances between successive arm joint anchors, full finger-joint
+travel, and collision-geometry radii. Excluding the stationary
+pedestal gives a conservative 1.145 m bound for moving collision
+geometry in these scenes. The seven reset-ejection cases all
+exceed this bound after the standard reset.
+
+| Suite | Official ID | Initial overlap | Nearest distance to first joint after reset |
+|---|---:|---|---:|
+| libero_spatial | 1882 | Bowl and middle drawer | 1.512 m |
+| libero_spatial | 1901 | Bowl and plate | 1.523 m |
+
+Both bowls contact the floor after 30 no-op settling actions, before
+expert control. They remain in the official denominator. The reach,
+reset pose and contact traces are under
+`outputs/libero_runtime/expert-optimization/moving-arm-reset-reach.jsonl`,
+`outputs/libero_runtime/expert-optimization/floor-bowl-reset-positions.jsonl`
+and `outputs/libero_runtime/expert-optimization/floor-bowl-reset-contacts.jsonl`.

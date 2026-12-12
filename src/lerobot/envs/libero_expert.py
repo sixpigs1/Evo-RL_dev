@@ -212,7 +212,14 @@ class LiberoExpert:
             and all(len(goal) == 3 and goal[0] == "in" and "basket" in goal[2] for goal in goals)
             and goals[0][2] == goals[1][2]
         )
-        self._preview_object_order = (perturbed_robot_start and (paired_basket or self.mug_and_pudding)) or (
+        self._preview_pair_carton_layout = not self.recovery and wrapper.task.startswith((
+            "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket_add_",
+            "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket_level",
+            "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket_moved_",
+        ))
+        self._preview_object_order = self._preview_pair_carton_layout or (
+            perturbed_robot_start and (paired_basket or self.mug_and_pudding)
+        ) or (
             not self.recovery
             and wrapper.task == "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket"
         )
@@ -670,11 +677,12 @@ class LiberoExpert:
             yield from self._hold("release_missed_bottle_pinch", -1., 6)
             yield from self._move("clear_bottle_axis_pinch", self.tcp + .08 * UP, 19)
 
-    def _clear_neighbor_of_low_carton(self, name):
+    def _clear_neighbor_of_low_carton(self, name, heading_offset):
         center = self.position(name)
+        protected = {goal[1] for goal in self.env.parsed_problem["goal_state"]}
         obstacles = []
         for other, obj in self.env.objects_dict.items():
-            if other == name or not self.model.body(obj.root_body).jntnum:
+            if other == name or other in protected or not self.model.body(obj.root_body).jntnum:
                 continue
             lower, upper = self._bounds(other)
             distance = np.linalg.norm(self.position(other)[:2] - center[:2])
@@ -684,7 +692,7 @@ class LiberoExpert:
             return
         _, other, lower, upper = min(obstacles, key=lambda candidate: candidate[0])
         radial = self.position(other) - center
-        heading = np.arctan2(radial[1], radial[0]) - .52
+        heading = np.arctan2(radial[1], radial[0]) + heading_offset
         outward = np.array([np.cos(heading), np.sin(heading), 0.])
         width = .5 * np.dot(upper - lower, np.abs(outward))
         contact = (lower + upper) * .5 - (width + .016) * outward
@@ -700,8 +708,9 @@ class LiberoExpert:
         self.rotation = wrist
 
     def _grasp(self, name):
-        if self._carry_grasp_profile == "clear_low_carton_neighbor" and "cream_cheese" in name:
-            yield from self._clear_neighbor_of_low_carton(name)
+        if self._carry_grasp_profile in {"clear_low_carton_neighbor", "clear_carton_pair"} and "cream_cheese" in name:
+            heading_offset = .85 if self._carry_grasp_profile == "clear_carton_pair" else -.52
+            yield from self._clear_neighbor_of_low_carton(name, heading_offset)
             yield from self._retry_carton_grasp(name)
             if self._held(name):
                 return
@@ -1493,7 +1502,7 @@ class LiberoExpert:
             states = [(getattr(self.data, field), getattr(expert.data, field)) for field in fields]
             # The RGB and headless loaders can differ by round-off in the
             # contact warm start after reset, even for identical initial states.
-            if self._preview_low_carton:
+            if self._preview_low_carton or self._preview_pair_carton_layout:
                 matches = all(np.allclose(live, replica, rtol=0., atol=1e-11) for live, replica in states)
             else:
                 matches = all(np.array_equal(live, replica) for live, replica in states)
@@ -1532,11 +1541,13 @@ class LiberoExpert:
                     for _ in range(60):
                         shadow._env.step(expert.action())
                     return 0. if shadow._env.check_success() and not expert._held(mug) else np.inf
-                if done and info["is_success"] and carry_grasp_profile in {"tilted_carton_direct", "clear_low_carton_neighbor"}:
-                    _, carton, _ = expert.env.parsed_problem["goal_state"][0]
+                if done and info["is_success"] and carry_grasp_profile in {
+                    "tilted_carton_direct", "clear_low_carton_neighbor", "clear_carton_pair",
+                }:
+                    objects = [goal[1] for goal in expert.env.parsed_problem["goal_state"]]
                     for _ in range(60):
                         shadow._env.step(expert.action())
-                    return 0. if shadow._env.check_success() and not expert._held(carton) else np.inf
+                    return 0. if shadow._env.check_success() and not any(expert._held(name) for name in objects) else np.inf
                 if done and info["is_success"] and carry_grasp_profile in {"rack_bottle_x", "rack_bottle_y", "tilted_clear_carton"}:
                     _, name, _ = expert.env.parsed_problem["goal_state"][0]
                     if expert._held(name):
@@ -1621,6 +1632,8 @@ class LiberoExpert:
             profiles = ("nominal", "reverse_order")
             if self.two_small_boxes:
                 profiles += ("carton_faces",)
+            if self._preview_pair_carton_layout:
+                profiles += ("clear_carton_pair",)
         elif self._preview_low_carton:
             profiles = ("nominal", "clear_low_carton_neighbor")
         elif self._preview_axis_grasp:
