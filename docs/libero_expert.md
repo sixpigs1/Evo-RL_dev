@@ -1467,3 +1467,19 @@ with the updated pose search. The paired Plus catalog now has
 10,000/10,030 successes. Raw results are in
 `outputs/libero_runtime/expert-optimization/plate-rim-slide.jsonl`
 and `outputs/libero_runtime/expert-optimization/bowl-rim-slide.jsonl`.
+
+### Oblique rim clearance for shallow plates
+
+When the existing plate paths fail, the expert previews an oblique rim
+pinch. It tilts the wrist so the pads meet the thin rim, then slides the
+plate on its support and finishes with short pushes. A second path
+uses a wider angle and longer slide to clear the obstruction.
+Both paths must release the plate and retain the official predicate
+after settling before the expert selects them.
+
+The 46 affected Plus layouts improved from 42 to 44 successes with no
+regression. The recovered layouts completed in 566 and 441 control steps
+in both RGB and physics-only mode. Both plates remained in the target
+after 80 diagnostic steps. The original task passed all ten locked states.
+The paired Plus catalog now contains 10,002/10,030 successes. Raw results
+are in `outputs/libero_runtime/expert-optimization/oblique-plate-rim-clearance.jsonl`.

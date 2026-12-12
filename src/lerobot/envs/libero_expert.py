@@ -764,7 +764,7 @@ class LiberoExpert:
         yield from self._hold("release_staged_pot", -1., 12)
         yield from self._move("retreat_from_staged_pot", self.tcp + .090 * UP, 23)
 
-    def _rank_tableware_rim_grasps(self, name, *, toward_base=None):
+    def _rank_tableware_rim_grasps(self, name, *, toward_base=None, plate_tilt=None):
         from lerobot.envs.libero_grasp_planning import rank_parallel_jaw_grasps
 
         center = self.position(name)
@@ -772,7 +772,10 @@ class LiberoExpert:
         radius = .5 * min((upper - lower)[:2])
         points = []
         angles = np.linspace(0., 2. * np.pi, 16, endpoint=False)
-        for angle, fraction, depth in product(angles, (.78, 1.), (.007, .016, .024)):
+        fractions, depths = (.78, 1.), (.007, .016, .024)
+        if plate_tilt is not None:
+            fractions, depths = (.65, .81, 1.), (.006, .014, .022)
+        for angle, fraction, depth in product(angles, fractions, depths):
             point = center + radius * fraction * np.array([np.cos(angle), np.sin(angle), 0.])
             if toward_base is not None and np.dot(point[:2] - center[:2], toward_base[:2]) <= 0.:
                 continue
@@ -781,7 +784,7 @@ class LiberoExpert:
 
         gripper = self.robot.gripper
         pads = [gripper.important_geoms[f"{side}_fingerpad"][0] for side in ("left", "right")]
-        tilt = None
+        tilt = plate_tilt
         if toward_base is not None:
             tilt = Rotation.from_rotvec(.46 * np.cross(UP, toward_base)).as_matrix()
         return rank_parallel_jaw_grasps(
@@ -1632,7 +1635,59 @@ class LiberoExpert:
             yield from self._hold("release_failed_plate_grasp", -1., 6)
         self.rotation = wrist
 
+    def _slide_plate_with_oblique_rim_pinch(self, name, target, *, wider_clearance):
+        direction = self.position(target) - self.position(name)
+        direction[2] = 0.
+        distance = np.linalg.norm(direction)
+        if distance < .01:
+            return
+        direction /= distance
+        pitch, tilt_heading, pose_rank = (.38, 0., 0) if wider_clearance else (.55, .8, 1)
+        tilt_axis = Rotation.from_rotvec(UP * tilt_heading).apply(direction)
+        tilt = Rotation.from_rotvec(np.cross(UP, tilt_axis) * pitch).as_matrix()
+        poses = self._rank_tableware_rim_grasps(name, plate_tilt=tilt)
+        if not poses:
+            return
+
+        wrist = self.rotation.copy()
+        _, point, hover, self.rotation = poses[min(pose_rank, len(poses) - 1)]
+        point = point - .003 * UP
+        self.grip = -1.
+        yield from self._move("hover_for_oblique_plate_grasp", hover, 50)
+        yield from self._settle_grasp_wrist(hover)
+        yield from self._hold("preshape_oblique_plate_grasp", 1., 2)
+        self.grip = 0.
+        yield from self._move("approach_oblique_plate_grasp", point, 45, .004)
+        self.grip = 1.
+        self.stage = "pinch_oblique_plate_rim"
+        for _ in range(20):
+            yield self._action(point)
+            if self._held(name):
+                break
+        if self._held(name):
+            initial = self.position(name)
+            heading, travel, max_steps = (-.82, .160, 110) if wider_clearance else (-.65, .110, 66)
+            pull = Rotation.from_rotvec(UP * heading).apply(direction)
+            height = self.tcp[2] + .003
+            self.stage = "slide_plate_along_table"
+            for _ in range(max_steps):
+                if np.dot(self.position(name) - initial, pull) > travel:
+                    break
+                yield self._action(np.r_[self.tcp[:2] + .020 * pull[:2], height])
+        yield from self._hold("release_oblique_plate_rim", -1., 10)
+        yield from self._move("clear_oblique_plate_rim", self.tcp + .09 * UP, 24)
+        self.rotation = wrist
+
     def _push(self, name, target):
+        if self._carry_grasp_profile in {"slide_plate_oblique", "slide_plate_wide_clearance"}:
+            yield from self._slide_plate_with_oblique_rim_pinch(
+                name, target, wider_clearance=self._carry_grasp_profile == "slide_plate_wide_clearance",
+            )
+            for _ in range(2):
+                if self.env._eval_predicate(("on", name, target)):
+                    break
+                yield from self._push_plate_in_short_strokes(name, target)
+            return
         if self._carry_grasp_profile in {"slide_plate_right", "slide_plate_left"}:
             heading_offset = -.65 if self._carry_grasp_profile == "slide_plate_right" else .65
             yield from self._slide_plate_clear(name, target, heading_offset=heading_offset)
@@ -1673,7 +1728,9 @@ class LiberoExpert:
         if shadow is None:
             return None
         try:
-            slide_tableware = carry_grasp_profile in {"slide_plate_right", "slide_plate_left", "slide_bowl_rim"}
+            slide_tableware = carry_grasp_profile in {
+                "slide_plate_right", "slide_plate_left", "slide_plate_oblique", "slide_plate_wide_clearance", "slide_bowl_rim",
+            }
             expert = LiberoExpert(shadow, preview_drawer_paths=False)
             # Reset replicas must agree before their kinematic scores are comparable.
             fields = ("qpos", "qvel", "act", "ctrl", "qacc_warmstart")
@@ -1795,7 +1852,10 @@ class LiberoExpert:
         elif self._preview_dual_moka:
             profiles = ("nominal", "reverse_order", "low_lid_knob", "wider_pots", "tipped_pot_grasp")
         elif self._preview_plate_push:
-            profiles = ("nominal", "short_plate_strokes", "inner_plate_strokes", "slide_plate_right", "slide_plate_left")
+            profiles = (
+                "nominal", "short_plate_strokes", "inner_plate_strokes",
+                "slide_plate_right", "slide_plate_left", "slide_plate_oblique", "slide_plate_wide_clearance",
+            )
         elif self._preview_mug_carry:
             profiles = ("nominal",)
             if self.align_microwave_close:
