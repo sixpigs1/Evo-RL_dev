@@ -1071,7 +1071,21 @@ class LiberoExpert:
             self.rotation = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3).copy()
             yield from self._move("lift_clear_before_mug", self.tcp + .11 * UP, 25)
             self.rotation = desired_wrist
-        yield from self._move("hover_mug_handle", pregrasp + .075 * UP, 38)
+        hover = pregrasp + .075 * UP
+        if self._carry_grasp_profile == "microwave_door_clearance":
+            site = self.model.site(target).id
+            front = -self.data.site_xmat[site].reshape(3, 3)[:, 1]
+            if np.dot(self.tcp - self.position(target), front) < .46:
+                # Keep the current wrist while retreating beyond the door swing.
+                desired_wrist = self.rotation.copy()
+                self.rotation = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3).copy()
+                yield from self._move("back_away_from_microwave_door", self.tcp + .16 * front, 37)
+                clear = hover.copy()
+                clear[2] = max(hover[2], self.tcp[2])
+                yield from self._move("cross_in_front_of_microwave_door", clear, 46)
+                self.rotation = desired_wrist
+                yield from self._move("turn_above_mug_grasp", clear, 27)
+        yield from self._move("hover_mug_handle", hover, 38)
         yield from self._move("lower_to_mug_handle", pregrasp, 25)
         yield from self._move("reach_mug_handle", grasp, 30)
         yield from self._hold("grip_mug_handle", 1., 13)
@@ -1172,6 +1186,19 @@ class LiberoExpert:
             if np.linalg.norm(self.tcp - goal) < tolerance and np.linalg.norm(self.previous) < .2:
                 return
             yield self._action(goal)
+
+    def _seat_microwave_door(self, joint):
+        site = self.model.site("microwave_1_heating_region").id
+        frame = self.data.site_xmat[site].reshape(3, 3)
+        front, up = -frame[:, 1], frame[:, 2]
+        # Apply pressure to the panel away from its hinge and handle.
+        panel = self.data.xanchor[joint] + .20 * frame[:, 0] + .02 * up
+        outside = panel + .145 * front
+        self.rotation = np.column_stack((np.cross(-front, up), -up, -front))
+        yield from self._hold("close_empty_fingers_for_door_push", 1., 9)
+        yield from self._move("reach_in_front_of_microwave_panel", outside, 40)
+        yield from self._move("push_microwave_panel_closed", panel - .055 * front, 38)
+        yield from self._move("back_off_closed_microwave_panel", outside, 24)
 
     def _articulate(self, predicate, name):
         state = self.env.object_states_dict[name]
@@ -1330,6 +1357,12 @@ class LiberoExpert:
             yield from self._move("back_from_handle", self.tcp + direction * .07, 20)
         self.rotation = original_rotation
         yield from self._move("retreat", self.tcp + UP * .08, 22)
+        if (
+            closing_microwave and self._carry_grasp_profile == "microwave_door_clearance"
+            and self.data.qpos[self.model.jnt_qposadr[joint]] > -.5
+            and not self.env._eval_predicate((predicate, name))
+        ):
+            yield from self._seat_microwave_door(joint)
 
     def _push_plate_in_short_strokes(self, name, target):
         desired = self.position(target)
@@ -1443,6 +1476,11 @@ class LiberoExpert:
                     for _ in range(24):
                         shadow._env.step(expert.action())
                     return 0. if shadow._env.check_success() and not expert._held(name) else np.inf
+                if done and info["is_success"] and carry_grasp_profile == "microwave_door_clearance":
+                    _, mug, _ = next(goal for goal in expert.env.parsed_problem["goal_state"] if goal[0] == "in")
+                    for _ in range(60):
+                        shadow._env.step(expert.action())
+                    return 0. if shadow._env.check_success() and not expert._held(mug) else np.inf
                 if done and info["is_success"] and carry_grasp_profile in {"rack_bottle_x", "rack_bottle_y", "tilted_clear_carton"}:
                     _, name, _ = expert.env.parsed_problem["goal_state"][0]
                     if expert._held(name):
@@ -1500,7 +1538,7 @@ class LiberoExpert:
         elif self._preview_plate_push:
             profiles = ("nominal", "short_plate_strokes", "inner_plate_strokes")
         elif self._preview_mug_carry:
-            profiles = ("nominal", "steeper_handle", "lift_before_handle")
+            profiles = ("nominal", "steeper_handle", "lift_before_handle", "microwave_door_clearance")
         elif self._preview_carton_carry:
             profiles = ("nominal", "tilted_clear_carton", "clear_carton", "staged_bowl_relocation", "axis_carton_entry")
         elif self._preview_milk_carry:

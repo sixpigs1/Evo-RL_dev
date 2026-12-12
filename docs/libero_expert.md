@@ -1257,3 +1257,20 @@ diagnostic steps. All 10 original locked states passed. The paired
 catalog is now 9,991/10,030 overall and 1,549/1,550 in Robot Initial
 States. Raw rows are in
 `outputs/libero_runtime/expert-optimization/top-drawer-clearance-path.jsonl`.
+
+For the microwave mug task, initial arm motion can inadvertently
+swing the open door into the transfer path. The additional preview
+candidate retreats from the door before crossing to the mug. If the
+handle motion leaves the door almost closed after insertion, it
+finishes with a push against the panel and withdraws. The planning
+rollout only selects the candidate if the cup stays in the oven and
+the door remains shut after withdrawal.
+
+The task passed all 42 Plus Robot Initial States, one more than the
+previous revision. All 39 Objects Layout variants were rerun, with
+38 successes and no regression. The saved candidate also passed RGB
+verification, with the cup released and the door closed after 80
+additional diagnostic actions. All ten locked original states
+passed. The paired catalog contains 9,992/10,030 successes and all
+1,550 Robot Initial States pass. Raw rows are in
+`outputs/libero_runtime/expert-optimization/microwave-door-clearance.jsonl`.
