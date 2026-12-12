@@ -1227,3 +1227,17 @@ transient layout success remained successful with RGB enabled after
 release and 80 extra diagnostic steps. All ten original locked states
 passed. Raw Plus rows are in
 `outputs/libero_runtime/expert-optimization/carton-bowl-stable-release.jsonl`.
+
+For the top-drawer bowl task, the expert now tries a mirrored handle
+wrist and a live bowl-rim regrasp when the original path fails in the
+planning simulator. The alternative must pass official success after
+release and settling before it is selected. It uses the live cabinet
+and bowl poses and shares the existing action limits and smoothing.
+
+The 45 Plus Robot Initial States for this task went from 43 to 44
+successes with no regression. The recovered case also passed with
+RGB enabled and remained successful after release and 80 additional
+diagnostic steps. All 10 locked original states passed. Replacing the
+paired rows gives 9,990/10,030 overall and 1,548/1,550 in Robot Initial
+States. Raw rows are in
+`outputs/libero_runtime/expert-optimization/top-drawer-mirror-regrasp.jsonl`.

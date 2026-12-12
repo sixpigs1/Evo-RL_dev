@@ -192,6 +192,7 @@ class LiberoExpert:
         self._drawer_opening_shortfall = 0.
         self._drawer_placement_ready = False
         self._drawer_grasp_profile = 0
+        self._drawer_mirror_regrasp = False
         self._carry_grasp_profile = "nominal"
         self._transfer_ready = False
         self._preview_moka_carry = perturbed_robot_start and wrapper.task.startswith(
@@ -1402,6 +1403,7 @@ class LiberoExpert:
 
     def _preview_expert_path(
         self, *, alternate_wrist=False, grasp_profile=0, until_placement=False, carry_grasp_profile=None,
+        full_drawer_rollout=False, mirror_regrasp=False,
     ):
         shadow = self._wrapper.make_planning_env()
         if shadow is None:
@@ -1414,6 +1416,7 @@ class LiberoExpert:
                 return None
             expert._alternate_drawer_wrist = alternate_wrist
             expert._drawer_grasp_profile = grasp_profile
+            expert._drawer_mirror_regrasp = mirror_regrasp
             if carry_grasp_profile is not None:
                 expert._carry_grasp_profile = carry_grasp_profile
             while True:
@@ -1426,11 +1429,18 @@ class LiberoExpert:
                 elif until_placement:
                     if expert._drawer_placement_ready:
                         return 0.
-                elif expert._drawer_descent_error is not None:
+                elif not full_drawer_rollout and expert._drawer_descent_error is not None:
                     return expert._drawer_descent_error + .15 * expert._drawer_opening_shortfall
                 if expert.failure:
                     return np.inf
                 _, _, done, timeout, info = shadow.step(action)
+                if done and info["is_success"] and full_drawer_rollout:
+                    if not mirror_regrasp:
+                        return 0.
+                    _, name, _ = expert.env.parsed_problem["goal_state"][0]
+                    for _ in range(24):
+                        shadow._env.step(expert.action())
+                    return 0. if shadow._env.check_success() and not expert._held(name) else np.inf
                 if done and info["is_success"] and carry_grasp_profile in {"rack_bottle_x", "rack_bottle_y", "tilted_clear_carton"}:
                     _, name, _ = expert.env.parsed_problem["goal_state"][0]
                     if expert._held(name):
@@ -1530,6 +1540,8 @@ class LiberoExpert:
         outward = -self.data.xaxis[joint].copy()
         handle = self.position(target) + .112 * outward + np.array([.020, 0., .005])
         self.rotation = np.column_stack((UP, np.cross(-outward, UP), -outward))
+        if self._drawer_mirror_regrasp:
+            self.rotation = self.rotation @ Rotation.from_euler("z", np.pi).as_matrix()
         self.rotation = self.rotation @ Rotation.from_euler("y", -20, degrees=True).as_matrix()
         standoff = handle + .077 * outward
         if staged:
@@ -1546,7 +1558,7 @@ class LiberoExpert:
             yield from self._move("top_safe_handle_hover", standoff + .11 * UP + .04 * outward, 44)
             yield from self._move("top_handle_hover", standoff + .045 * UP, 28)
         else:
-            if self._alternate_drawer_wrist:
+            if self._alternate_drawer_wrist and not self._drawer_mirror_regrasp:
                 self.rotation = self._nearer_symmetric_wrist(self.rotation)
             yield from self._move("top_handle_hover", standoff + .045 * UP, 38)
         yield from self._move("top_handle_lower", standoff, 17)
@@ -1703,6 +1715,8 @@ class LiberoExpert:
                 yield from self._move("bowl_lift", self.tcp + .025 * UP, 11)
         else:
             yield from self._move("bowl_lift", self.tcp + .068 * UP, 18)
+        if self._drawer_mirror_regrasp and not self._held(name):
+            yield from self._grasp_oblique_bowl_rim(name)
         yield from self._place_bowl_in_top_drawer(name, target, address, forward)
 
     def _place_bowl_in_top_drawer(self, name, target, address, forward, *, far_bowl=False):
@@ -1755,6 +1769,13 @@ class LiberoExpert:
         if self.fill_top_drawer and not self.recovery:
             if self.robot_drawer_bowl and self._preview_paths:
                 self._alternate_drawer_wrist = self._preview_top_drawer_wrist()
+                baseline = self._preview_expert_path(
+                    alternate_wrist=self._alternate_drawer_wrist, full_drawer_rollout=True,
+                )
+                if baseline is not None and baseline != 0.:
+                    self._drawer_mirror_regrasp = self._preview_expert_path(
+                        alternate_wrist=self._alternate_drawer_wrist, full_drawer_rollout=True, mirror_regrasp=True,
+                    ) == 0.
             _, name, target = goals[0]
             if self.moved_drawer_bowl and self._preview_paths:
                 self._drawer_grasp_profile = self._preview_top_drawer_grasp()
