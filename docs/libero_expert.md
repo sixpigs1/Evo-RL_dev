@@ -1300,3 +1300,36 @@ enabled and the released bowl remained in the drawer after 80
 diagnostic steps. All ten locked original states passed. The paired
 catalog is now 9,994/10,030. Raw rows are in
 `outputs/libero_runtime/expert-optimization/top-drawer-stage-before-opening.jsonl`.
+
+The carton task now previews a tilted placement with the bowl left
+in its original position when the relocation candidates fail. A
+separate rollout confirms the carton has been released and remains
+inside after settling.
+
+The 43 Plus object layouts improved from 39 to 40 successes. All 47
+robot starts and all ten original locked states passed. The recovered
+layout also passed with RGB enabled after release and 80 diagnostic
+steps. The paired catalog is now 9,995/10,030. Raw rows are in
+`outputs/libero_runtime/expert-optimization/carton-without-bowl-relocation.jsonl`.
+
+### Official layouts that eject objects during reset
+
+Four remaining layouts have overlapping collision bodies in the
+official initial state. During the standard 30 settling steps,
+before the expert receives its first observation, each target goes
+to the floor. The minimum distance from the Panda base to the
+target's collision AABB was compared against a conservative 1.496 m
+bound on any robot collision geom. The bound sums link translations,
+joint-anchor excursions and the gripper's full prismatic travel.
+
+| Suite | Official ID | Target | Initial overlap | Nearest distance after reset |
+|---|---:|---|---|---:|
+| libero_object | 1976 | Chocolate pudding | Alphabet soup carton | 4.083 m |
+| libero_goal | 2168 | Receiving bowl | Plate | 2.485 m |
+| libero_10 | 1954 | Moka pot | Frying pan | 2.105 m |
+| libero_10 | 1959 | Moka pot | Frying pan | 2.181 m |
+
+All four contribute to the official failure count. Reset contacts,
+distance bounds and sampled poses are recorded in
+`outputs/libero_runtime/expert-optimization/layout-reset-overlaps.jsonl`
+and `outputs/libero_runtime/expert-optimization/layout-reset-positions.jsonl`.

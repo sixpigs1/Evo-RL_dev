@@ -879,6 +879,8 @@ class LiberoExpert:
 
     def _relocate_bowl_into_workspace(self, bowl, table_height, *, carton):
         """Bring a distant movable container within the arm's placement range."""
+        if self._carry_grasp_profile == "tilted_carton_direct":
+            return
         if bowl in self.relocated_containers or not self._bowl_needs_relocation(bowl):
             return
         self.relocated_containers.add(bowl)
@@ -973,7 +975,7 @@ class LiberoExpert:
             or self._preview_dual_moka
         ):
             self._transfer_ready = self._held(name) and np.linalg.norm(self.tcp[:2] - goal[:2]) < .035
-        tilted_carton = self._carry_grasp_profile == "tilted_clear_carton"
+        tilted_carton = self._carry_grasp_profile in {"tilted_clear_carton", "tilted_carton_direct"}
         if tilted_carton and self._held(name):
             geoms = [self.model.geom(geom).id for geom in self.env.objects_dict[name].contact_geoms]
             body = max(geoms, key=lambda geom: np.prod(self.model.geom_size[geom]))
@@ -1484,6 +1486,11 @@ class LiberoExpert:
                     for _ in range(60):
                         shadow._env.step(expert.action())
                     return 0. if shadow._env.check_success() and not expert._held(mug) else np.inf
+                if done and info["is_success"] and carry_grasp_profile == "tilted_carton_direct":
+                    _, carton, _ = expert.env.parsed_problem["goal_state"][0]
+                    for _ in range(60):
+                        shadow._env.step(expert.action())
+                    return 0. if shadow._env.check_success() and not expert._held(carton) else np.inf
                 if done and info["is_success"] and carry_grasp_profile in {"rack_bottle_x", "rack_bottle_y", "tilted_clear_carton"}:
                     _, name, _ = expert.env.parsed_problem["goal_state"][0]
                     if expert._held(name):
@@ -1555,6 +1562,13 @@ class LiberoExpert:
             profiles += ("microwave_door_clearance", "microwave_deep_seat")
         elif self._preview_carton_carry:
             profiles = ("nominal", "tilted_clear_carton", "clear_carton", "staged_bowl_relocation", "axis_carton_entry")
+            if any(
+                target in self.env.objects_dict and self._bowl_needs_relocation(target)
+                for predicate, carton, *targets in self.env.parsed_problem["goal_state"]
+                for target in targets
+                if predicate in {"in", "on"} and carton.startswith("cream_cheese") and "bowl" in target
+            ):
+                profiles += ("tilted_carton_direct",)
         elif self._preview_milk_carry:
             profiles = ("nominal", "carton_faces")
         elif self._preview_object_order:
