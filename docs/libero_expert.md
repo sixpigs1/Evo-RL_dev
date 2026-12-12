@@ -1556,3 +1556,26 @@ and `middle-drawer-contact-trace.jsonl`.
 At the same code revision, the original LIBERO regression passed all
 400 locked states, ten per task across all 40 tasks. The episode results
 are in `outputs/libero_runtime/expert-optimization/final-original-e377089.jsonl`.
+
+## Shared planning regression check against 19ad470
+
+Plate pushing, paired carton placement and microwave entry now select planning
+alternatives using task goals and scene state across both benchmarks. Random
+resets can use the preview environment after state matching. Other skills
+still include perturbation-specific conditions.
+
+| Original task | Official (50), before → after | Random (50), before → after |
+| --- | --- | --- |
+| Plate to stove front | 44 → 48 | 35 → 47 |
+| Cream cheese and butter to basket | 49 → 50 | 38 → 50 |
+| Mug into microwave and close | 41 → 47 | 43 → 48 |
+
+Initial state hashes matched for all official cases and both non-microwave
+random sets. Microwave official cases 30, 34 and 36 regressed while nine
+recovered. Only one microwave random reset matched, so compare independent
+rates for that column. The 300 trials cover the planning changes during
+development. The final wrist gate was spot checked separately.
+Plus smoke checks passed 21/21 (one per task and perturbation type) and
+3/3 with RGB for robot starts. These checks do not measure perception
+robustness or update the full benchmark scores. Local run artifacts on
+4090rog are under outputs/libero_runtime/generalization.ambnTH/.

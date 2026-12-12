@@ -115,14 +115,13 @@ class LiberoExpert:
         if self.robot_drawer_bowl:
             self.top_drawer_reference_wrist = self.reset_wrist_rotation
             self.reset_wrist_rotation = PANDA_TABLETOP_ROTATION
-        self.align_microwave_close = perturbed_robot_start and wrapper.task.startswith(
-            "KITCHEN_SCENE6_put_the_yellow_and_white_mug"
+        goals = self.env.parsed_problem["goal_state"]
+        self._preview_mug_carry = not self.recovery and any(
+            goal[0] == "in" and goal[1].startswith("white_yellow_mug_")
+            and goal[2].endswith("_heating_region") for goal in goals
         )
-        self.adapt_microwave_entry = not self.recovery and (
-            perturbed_robot_start or "_add_" in wrapper.task or "_moved_" in wrapper.task or "_level" in wrapper.task
-        ) and wrapper.task.startswith("KITCHEN_SCENE6_put_the_yellow_and_white_mug")
-        self.perturbed_plate_push = perturbed_robot_start and wrapper.task.startswith(
-            "push_the_plate_to_the_front_of_the_stove_"
+        self._closing_microwave = self._preview_mug_carry and any(
+            goal[0] == "close" and goal[1].startswith("microwave_") for goal in goals
         )
         self.settle_cookie_wrist = perturbed_robot_start and self.bowl_by_cookie_box
         table_center_bowl = "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate"
@@ -168,7 +167,6 @@ class LiberoExpert:
             ("put_the_bowl_on_the_plate_", "put_the_bowl_on_the_stove_")
         )
         if perturbed_robot_start:
-            goals = self.env.parsed_problem["goal_state"]
             tabletop_placement = all(
                 goal[0] in {"in", "on"}
                 and any(surface in goal[-1] for surface in ("plate", "basket", "caddy"))
@@ -204,26 +202,17 @@ class LiberoExpert:
         self._preview_dual_moka = self.two_moka_pots and not self.recovery and any(
             marker in wrapper.task for marker in ("_add_", "_level", "_moved_")
         )
-        self._preview_mug_carry = self.adapt_microwave_entry
         self._preview_milk_carry = perturbed_robot_start and wrapper.task.startswith(
             "pick_up_the_milk_and_place_it_in_the_basket_"
         )
-        goals = self.env.parsed_problem["goal_state"]
         paired_basket = (
             len(goals) == 2
             and all(len(goal) == 3 and goal[0] == "in" and "basket" in goal[2] for goal in goals)
             and goals[0][2] == goals[1][2]
         )
-        self._preview_pair_carton_layout = not self.recovery and wrapper.task.startswith((
-            "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket_add_",
-            "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket_level",
-            "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket_moved_",
-        ))
+        self._preview_pair_carton_layout = not self.recovery and paired_basket and self.two_small_boxes
         self._preview_object_order = self._preview_pair_carton_layout or (
             perturbed_robot_start and (paired_basket or self.mug_and_pudding)
-        ) or (
-            not self.recovery
-            and wrapper.task == "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket"
         )
         self._preview_carton_carry = any(
             predicate in {"in", "on"} and carton.startswith("cream_cheese") and "bowl" in bowl
@@ -247,11 +236,9 @@ class LiberoExpert:
             )
             for suffix in ("_add_", "_level", "_moved_")
         )))
-        self._preview_plate_push = not self.recovery and wrapper.task.startswith((
-            "push_the_plate_to_the_front_of_the_stove_add_",
-            "push_the_plate_to_the_front_of_the_stove_level",
-            "push_the_plate_to_the_front_of_the_stove_moved_",
-        ))
+        self._preview_plate_push = not self.recovery and any(
+            self._is_plate_push(goal) for goal in goals
+        )
         self._preview_cabinet_release = (self.approach_displaced_bowl or perturbed_robot_start) and any(
             goal[0] == "on" and "bowl" in goal[1] and "cabinet" in goal[2] for goal in goals
         ) and not self.recovery
@@ -1242,6 +1229,10 @@ class LiberoExpert:
         retreat_height, retreat_steps = (.14, 26) if self.two_small_boxes else (.085, 22)
         yield from self._move("retreat", self.tcp + UP * retreat_height, retreat_steps)
 
+    @property
+    def _use_mug_clearance(self):
+        return self._preview_mug_carry and self._carry_grasp_profile != "direct_mug_entry"
+
     def _place_mug_by_handle(self, name, target):
         mug = self.env.objects_dict[name]
         body = self.model.body(mug.root_body).id
@@ -1305,7 +1296,7 @@ class LiberoExpert:
         goal = center + offset
         outside = goal + .14 * front
         along_front = np.dot(self.tcp - outside, front)
-        if self.adapt_microwave_entry and along_front < -.025:
+        if self._use_mug_clearance and along_front < -.025:
             hinge = self.model.joint(self.env.get_object("microwave_1").joints[0]).id
             angle = self.data.qpos[self.model.jnt_qposadr[hinge]]
             if angle < -1.47:
@@ -1314,7 +1305,7 @@ class LiberoExpert:
                 clearance = (.016 - along_front) * front
                 yield from self._move("clear_oven_lip_before_lowering", self.tcp + clearance, 27)
         yield from self._move("lower_handle_outside", outside, 34)
-        if self.align_microwave_close and self._held(name) and self.tcp[2] - outside[2] > .085:
+        if self._closing_microwave and self._use_mug_clearance and self._held(name) and self.tcp[2] - outside[2] > .085:
             # The near-side door edge is in the descent lane. Use the far side
             # of the aperture to descend, then restore the centered entry path.
             bypass = outside + .060 * front + .065 * sideways
@@ -1323,7 +1314,7 @@ class LiberoExpert:
             yield from self._move("align_with_microwave_aperture", outside + .022 * front, 22)
         yield from self._move("insert_handle_held_mug", goal, 48)
         if (
-            self.adapt_microwave_entry and self._held(name)
+            self._use_mug_clearance and self._held(name)
             and not self.env._eval_predicate(("in", name, target))
             and np.linalg.norm(self.tcp - goal) > .027
         ):
@@ -1515,7 +1506,7 @@ class LiberoExpert:
 
             self.stage = "follow_above_handle"
             yield from self._follow_microwave_handle(current_handle, .065, 60, .009)
-            if self.align_microwave_close and np.linalg.norm(self.tcp - current_handle() - .065 * UP) > .095:
+            if self._closing_microwave and self._use_mug_clearance and np.linalg.norm(self.tcp - current_handle() - .065 * UP) > .095:
                 # Return via the space in front of the cavity so the wrist can
                 # adopt a top-down pose before trying the extended handle again.
                 site = self.model.site("microwave_1_heating_region").id
@@ -1766,15 +1757,22 @@ class LiberoExpert:
         original_rotation = self.rotation.copy()
         # Approach above adjacent objects, then contact the inside of the plate rim
         # with the narrow face of the closed gripper.
-        wrist = PANDA_TABLETOP_ROTATION if self.perturbed_plate_push else original_rotation
+        wrist = original_rotation
+        if not self.recovery and Rotation.from_matrix(PANDA_TABLETOP_ROTATION @ wrist.T).magnitude() > .15:
+            wrist = PANDA_TABLETOP_ROTATION
         self.rotation = Rotation.from_rotvec(UP * (np.pi / 2)).as_matrix() @ wrist
         self.grip = 1.
-        point -= direction * .050
-        point[2] = low[2] + .008
+        # A shallow pass can skim over the rim. Approach closer to the
+        # outer edge and keep contact through the receiving region.
+        low_sweep = self._carry_grasp_profile == "low_rim_sweep"
+        radius = .070 if low_sweep else .050
+        point -= direction * radius
+        point[2] = low[2] + (.002 if low_sweep else .008)
         hover = np.r_[point[:2], max(self.tcp[2], high[2] + .22)]
         yield from self._move("approach_push", hover, 64)
         yield from self._move("lower_to_push", point, 38, .005)
-        yield from self._move("push", point + direction * (separation + .055), 85)
+        travel = separation + (radius + .065 if low_sweep else .055)
+        yield from self._move("push", point + direction * travel, 85)
         self.rotation = original_rotation
         yield from self._move("retreat", self.tcp + UP * .08, 16)
 
@@ -1905,6 +1903,13 @@ class LiberoExpert:
                     return 4
         return selected
 
+    @staticmethod
+    def _is_plate_push(goal):
+        return (
+            len(goal) == 3 and goal[0] == "on"
+            and goal[1].startswith("plate_") and goal[2].endswith("_stove_front_region")
+        )
+
     def _preview_carry_grasp(self):
         if self._preview_moka_carry:
             profiles = ("nominal", "symmetric", "lid_knob", "low_lid_knob")
@@ -1912,13 +1917,13 @@ class LiberoExpert:
             profiles = ("nominal", "reverse_order", "low_lid_knob", "wider_pots", "tipped_pot_grasp")
         elif self._preview_plate_push:
             profiles = (
-                "nominal", "short_plate_strokes", "inner_plate_strokes",
+                "nominal", "low_rim_sweep", "short_plate_strokes", "inner_plate_strokes",
                 "slide_plate_right", "slide_plate_left", "slide_plate_oblique", "slide_plate_wide_clearance",
                 "slide_plate_regrasp", "slide_plate_low_finish",
             )
         elif self._preview_mug_carry:
-            profiles = ("nominal",)
-            if self.align_microwave_close:
+            profiles = ("nominal", "direct_mug_entry")
+            if self._closing_microwave:
                 profiles += ("steeper_handle", "lift_before_handle")
             profiles += ("microwave_door_clearance", "microwave_deep_seat")
         elif self._preview_carton_carry:
@@ -2315,7 +2320,7 @@ class LiberoExpert:
                     yield from self._articulate(predicate, name)
                     continue
                 target = args[0]
-                if name.startswith("plate_") and target.endswith("_stove_front_region"):
+                if self._is_plate_push(goal):
                     yield from self._push(name, target)
                     continue
                 containers = [target] + [g[2] for g in initial if len(g) == 3 and tuple(g[:2]) == ("in", name)]

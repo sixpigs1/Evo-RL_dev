@@ -374,7 +374,7 @@ class LiberoEnv(gym.Env):
 
     def make_planning_env(self):
         """Open a headless replica of the current reset for expert lookahead."""
-        if self._needs_reset or self._elapsed or self._reset_seed is None or self._reset_state_index is None:
+        if self._needs_reset or self._elapsed or self._reset_seed is None:
             return None
         random_state = np.random.get_state()
         shadow = None
@@ -383,7 +383,7 @@ class LiberoEnv(gym.Env):
                 self._task_suite, self.task_id, self._task_suite_name,
                 episode_length=self._max_episode_steps, num_steps_wait=self.num_steps_wait,
                 control_mode=self.control_mode, autoreset=False, camera_obs=False, plus=self._plus,
-                cached_init_states=self._init_states,
+                init_states=self.init_states, cached_init_states=self._init_states,
             )
             if getattr(shadow._env, "noise", 0):
                 shadow._env.noise = 0
