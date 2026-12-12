@@ -1559,10 +1559,10 @@ class LiberoExpert:
         ):
             yield from self._seat_microwave_door(joint)
 
-    def _push_plate_in_short_strokes(self, name, target):
+    def _push_plate_in_short_strokes(self, name, target, *, inner_rim=False):
         desired = self.position(target)
         original_rotation = self.rotation.copy()
-        inner_rim = self._carry_grasp_profile == "inner_plate_strokes"
+        inner_rim = inner_rim or self._carry_grasp_profile == "inner_plate_strokes"
         contact_radius = .62 if inner_rim else .87
         contact_height = .002 if inner_rim else .007
         for _ in range(3):
@@ -1635,14 +1635,16 @@ class LiberoExpert:
             yield from self._hold("release_failed_plate_grasp", -1., 6)
         self.rotation = wrist
 
-    def _slide_plate_with_oblique_rim_pinch(self, name, target, *, wider_clearance):
+    def _slide_plate_with_oblique_rim_pinch(
+        self, name, target, *, pitch, tilt_heading, pose_rank, heading, travel,
+        max_steps, preshape=2, depth=.003,
+    ):
         direction = self.position(target) - self.position(name)
         direction[2] = 0.
         distance = np.linalg.norm(direction)
         if distance < .01:
             return
         direction /= distance
-        pitch, tilt_heading, pose_rank = (.38, 0., 0) if wider_clearance else (.55, .8, 1)
         tilt_axis = Rotation.from_rotvec(UP * tilt_heading).apply(direction)
         tilt = Rotation.from_rotvec(np.cross(UP, tilt_axis) * pitch).as_matrix()
         poses = self._rank_tableware_rim_grasps(name, plate_tilt=tilt)
@@ -1651,12 +1653,13 @@ class LiberoExpert:
 
         wrist = self.rotation.copy()
         _, point, hover, self.rotation = poses[min(pose_rank, len(poses) - 1)]
-        point = point - .003 * UP
+        point = point - depth * UP
         self.grip = -1.
         yield from self._move("hover_for_oblique_plate_grasp", hover, 50)
         yield from self._settle_grasp_wrist(hover)
-        yield from self._hold("preshape_oblique_plate_grasp", 1., 2)
-        self.grip = 0.
+        if preshape:
+            yield from self._hold("preshape_oblique_plate_grasp", 1., preshape)
+            self.grip = 0.
         yield from self._move("approach_oblique_plate_grasp", point, 45, .004)
         self.grip = 1.
         self.stage = "pinch_oblique_plate_rim"
@@ -1666,7 +1669,6 @@ class LiberoExpert:
                 break
         if self._held(name):
             initial = self.position(name)
-            heading, travel, max_steps = (-.82, .160, 110) if wider_clearance else (-.65, .110, 66)
             pull = Rotation.from_rotvec(UP * heading).apply(direction)
             height = self.tcp[2] + .003
             self.stage = "slide_plate_along_table"
@@ -1679,10 +1681,29 @@ class LiberoExpert:
         self.rotation = wrist
 
     def _push(self, name, target):
-        if self._carry_grasp_profile in {"slide_plate_oblique", "slide_plate_wide_clearance"}:
+        if self._carry_grasp_profile == "slide_plate_regrasp":
+            # Clear the cabinet first, then recompute the second pinch from
+            # the measured resting pose and slide toward the destination.
             yield from self._slide_plate_with_oblique_rim_pinch(
-                name, target, wider_clearance=self._carry_grasp_profile == "slide_plate_wide_clearance",
+                name, target, pitch=1.04, tilt_heading=-.8, pose_rank=6, heading=.72,
+                travel=.165, max_steps=110, preshape=0, depth=0.,
             )
+            if not self.env._eval_predicate(("on", name, target)):
+                yield from self._slide_plate_with_oblique_rim_pinch(
+                    name, target, pitch=.70, tilt_heading=-.8, pose_rank=2, heading=0., travel=.165, max_steps=110,
+                )
+            if not self.env._eval_predicate(("on", name, target)):
+                yield from self._push_plate_in_short_strokes(name, target, inner_rim=True)
+            return
+        if self._carry_grasp_profile in {"slide_plate_oblique", "slide_plate_wide_clearance"}:
+            if self._carry_grasp_profile == "slide_plate_wide_clearance":
+                yield from self._slide_plate_with_oblique_rim_pinch(
+                    name, target, pitch=.38, tilt_heading=0., pose_rank=0, heading=-.82, travel=.160, max_steps=110,
+                )
+            else:
+                yield from self._slide_plate_with_oblique_rim_pinch(
+                    name, target, pitch=.55, tilt_heading=.8, pose_rank=1, heading=-.65, travel=.110, max_steps=66,
+                )
             for _ in range(2):
                 if self.env._eval_predicate(("on", name, target)):
                     break
@@ -1729,7 +1750,8 @@ class LiberoExpert:
             return None
         try:
             slide_tableware = carry_grasp_profile in {
-                "slide_plate_right", "slide_plate_left", "slide_plate_oblique", "slide_plate_wide_clearance", "slide_bowl_rim",
+                "slide_plate_right", "slide_plate_left", "slide_plate_oblique", "slide_plate_wide_clearance",
+                "slide_plate_regrasp", "slide_bowl_rim",
             }
             expert = LiberoExpert(shadow, preview_drawer_paths=False)
             # Reset replicas must agree before their kinematic scores are comparable.
@@ -1855,6 +1877,7 @@ class LiberoExpert:
             profiles = (
                 "nominal", "short_plate_strokes", "inner_plate_strokes",
                 "slide_plate_right", "slide_plate_left", "slide_plate_oblique", "slide_plate_wide_clearance",
+                "slide_plate_regrasp",
             )
         elif self._preview_mug_carry:
             profiles = ("nominal",)

@@ -1483,3 +1483,24 @@ in both RGB and physics-only mode. Both plates remained in the target
 after 80 diagnostic steps. The original task passed all ten locked states.
 The paired Plus catalog now contains 10,002/10,030 successes. Raw results
 are in `outputs/libero_runtime/expert-optimization/oblique-plate-rim-clearance.jsonl`.
+
+### Regrasp after sliding a plate clear
+
+A two-stage preview can clear the cabinet with a steep oblique pinch,
+release the plate, and recompute its second grasp from the new pose.
+The second slide follows the destination direction. The previously
+failing layout passed in 289 control steps in RGB and physics-only
+modes. The plate remained in the goal after release and 80 diagnostic
+steps.
+
+The 46 affected Plus layouts improved from 44 to 45 successes, with no
+regression. All ten original locked states passed. The paired catalog
+now contains 10,003/10,030 successes. Raw results are in
+`outputs/libero_runtime/expert-optimization/plate-rim-regrasp.jsonl`.
+
+For the remaining far-bowl layouts, a separate joint-space probe sampled
+poses using both pad-to-object distances and fixture collisions. In one
+upper-drawer layout the static probe found sub-millimetre distances at
+both pads. Replaying the nearby poses through the standard controller
+still failed to establish a stable grasp. The traces are in
+`outputs/libero_runtime/remaining/oblique-recovery`.
