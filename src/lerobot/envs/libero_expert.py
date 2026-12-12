@@ -193,6 +193,7 @@ class LiberoExpert:
         self._drawer_placement_ready = False
         self._drawer_grasp_profile = 0
         self._drawer_mirror_regrasp = False
+        self._drawer_clearance_path = False
         self._carry_grasp_profile = "nominal"
         self._transfer_ready = False
         self._preview_moka_carry = perturbed_robot_start and wrapper.task.startswith(
@@ -1403,7 +1404,7 @@ class LiberoExpert:
 
     def _preview_expert_path(
         self, *, alternate_wrist=False, grasp_profile=0, until_placement=False, carry_grasp_profile=None,
-        full_drawer_rollout=False, mirror_regrasp=False,
+        full_drawer_rollout=False, mirror_regrasp=False, drawer_clearance_path=False,
     ):
         shadow = self._wrapper.make_planning_env()
         if shadow is None:
@@ -1417,6 +1418,7 @@ class LiberoExpert:
             expert._alternate_drawer_wrist = alternate_wrist
             expert._drawer_grasp_profile = grasp_profile
             expert._drawer_mirror_regrasp = mirror_regrasp
+            expert._drawer_clearance_path = drawer_clearance_path
             if carry_grasp_profile is not None:
                 expert._carry_grasp_profile = carry_grasp_profile
             while True:
@@ -1719,7 +1721,24 @@ class LiberoExpert:
             yield from self._grasp_oblique_bowl_rim(name)
         yield from self._place_bowl_in_top_drawer(name, target, address, forward)
 
+    def _level_bowl_clear_of_drawer(self, name, outward):
+        # The rim grasp can leave the bowl tilted. Level it beyond the
+        # extended drawer, where the bowl is free to rotate.
+        yield from self._move("clear_drawer_with_bowl", self.tcp + .080 * outward, 24)
+        bowl_up = self.data.xmat[self.env.obj_body_id[name]].reshape(3, 3)[:, 2]
+        axis = np.cross(bowl_up, UP)
+        norm = np.linalg.norm(axis)
+        if norm > .01:
+            angle = np.arctan2(norm, np.dot(bowl_up, UP))
+            wrist = self.data.site_xmat[self.robot.eef_site_id].reshape(3, 3)
+            self.rotation = Rotation.from_rotvec(angle * axis / norm).as_matrix() @ wrist
+            yield from self._move("level_bowl_outside_drawer", self.tcp, 24)
+
     def _place_bowl_in_top_drawer(self, name, target, address, forward, *, far_bowl=False):
+        if self._drawer_clearance_path:
+            site = self.model.site(target).id
+            body = self.model.site_bodyid[site]
+            outward = -self.data.xaxis[self.model.body_jntadr[body]].copy()
         for attempt in range(2 if self.robot_drawer_bowl else 1):
             if attempt or not self._held(name):
                 if not self.robot_drawer_bowl:
@@ -1735,13 +1754,23 @@ class LiberoExpert:
                 destination = self.position(target) + np.array([0., forward, .014])
             else:
                 destination = self.position(target) + np.array([0., forward, -.010])
+            if self._drawer_clearance_path:
+                yield from self._level_bowl_clear_of_drawer(name, outward)
+                # Use the moving tray as the reference. Its floor is below
+                # the region center used by the official success predicate.
+                destination = self.position(target) + (forward + .010) * outward - .025 * UP
             goal = self.tcp + destination - self.position(name)
-            entry = goal + .058 * UP
+            clearance = .130 if self._drawer_clearance_path else .058
+            entry = goal + clearance * UP
             yield from self._move("lift_above_open_drawer", np.r_[self.tcp[:2], entry[2]], 24)
             if not self.robot_drawer_bowl or self._held(name):
                 break
         else:
             return
+        if self._drawer_clearance_path:
+            # Align across the drawer while still outside its front wall.
+            outside = entry + np.dot(self.tcp - entry, outward) * outward
+            yield from self._move("align_across_open_drawer", outside, 28)
         yield from self._move("move_above_open_drawer", entry, 48 if far_bowl else 34)
         if far_bowl:
             self._drawer_placement_ready = self._held(name) and np.linalg.norm(self.tcp - entry) < .055
@@ -1773,9 +1802,15 @@ class LiberoExpert:
                     alternate_wrist=self._alternate_drawer_wrist, full_drawer_rollout=True,
                 )
                 if baseline is not None and baseline != 0.:
-                    self._drawer_mirror_regrasp = self._preview_expert_path(
+                    mirrored = self._preview_expert_path(
                         alternate_wrist=self._alternate_drawer_wrist, full_drawer_rollout=True, mirror_regrasp=True,
-                    ) == 0.
+                    )
+                    if mirrored is not None and mirrored != 0.:
+                        self._drawer_clearance_path = self._preview_expert_path(
+                            alternate_wrist=self._alternate_drawer_wrist, full_drawer_rollout=True,
+                            mirror_regrasp=True, drawer_clearance_path=True,
+                        ) == 0.
+                    self._drawer_mirror_regrasp = mirrored == 0. or self._drawer_clearance_path
             _, name, target = goals[0]
             if self.moved_drawer_bowl and self._preview_paths:
                 self._drawer_grasp_profile = self._preview_top_drawer_grasp()

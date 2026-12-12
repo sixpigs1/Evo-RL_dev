@@ -1241,3 +1241,19 @@ diagnostic steps. All 10 locked original states passed. Replacing the
 paired rows gives 9,990/10,030 overall and 1,548/1,550 in Robot Initial
 States. Raw rows are in
 `outputs/libero_runtime/expert-optimization/top-drawer-mirror-regrasp.jsonl`.
+
+A second top-drawer fallback handles interference during the carry.
+It moves the held bowl out past the drawer, levels it from its
+measured orientation, and aligns across the opening before moving
+inward. The placement is referenced to the moving drawer and lowers
+the bowl toward the tray floor. This path is tried only after the
+previous paths fail in the planning simulator and must remain
+successful after release.
+
+All 45 Plus Robot Initial States for this task passed, one more than
+the previous revision. Both previously failing states passed with
+RGB rendering and retained success after release and 80 additional
+diagnostic steps. All 10 original locked states passed. The paired
+catalog is now 9,991/10,030 overall and 1,549/1,550 in Robot Initial
+States. Raw rows are in
+`outputs/libero_runtime/expert-optimization/top-drawer-clearance-path.jsonl`.
