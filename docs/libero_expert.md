@@ -1504,3 +1504,18 @@ upper-drawer layout the static probe found sub-millimetre distances at
 both pads. Replaying the nearby poses through the standard controller
 still failed to establish a stable grasp. The traces are in
 `outputs/libero_runtime/remaining/oblique-recovery`.
+
+### Shortening the final plate stroke as the goal approaches
+
+After the oblique clearance slides, the expert can push with closed jaws
+close to the table. It recomputes the approach from the measured plate
+center after each stroke and shortens the subsequent stroke to the
+remaining distance. The last failing Plus plate layout completed in 495
+steps in RGB and physics-only modes. The released plate was still inside
+the goal after 80 additional diagnostic steps.
+
+The paired push-plate matrix now passes all 46 Plus layouts. The matrix
+combines the full run before the last fallback with final-code reruns of the
+four previously difficult layouts. The paired catalog contains
+10,004/10,030 successes. Raw results are in
+`outputs/libero_runtime/expert-optimization/plate-final-corrective-stroke.jsonl`.
