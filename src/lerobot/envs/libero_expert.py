@@ -1,5 +1,7 @@
 """State-feedback manipulation primitives for the LIBERO Panda."""
 
+from itertools import product
+
 import numpy as np
 from scipy.spatial.transform import Rotation
 
@@ -707,7 +709,70 @@ class LiberoExpert:
         yield from self._hold("open_after_neighbor_clearance", -1., 7)
         self.rotation = wrist
 
+    def _stage_tipped_moka_pot(self, name, body):
+        from lerobot.envs.libero_grasp_planning import rank_parallel_jaw_grasps
+
+        geoms = self.env.objects_dict[name].contact_geoms
+        ids = sorted(self.model.geom(geom).id for geom in geoms)
+        center = self.position(name)
+        top = self._bounds(name)[1][2]
+        horizontal_points = [
+            center[:2],
+            *(self.data.geom_xpos[geom, :2] for geom in ids if self.data.geom_xpos[geom, 2] > center[2] - .007),
+        ]
+        points = [np.array([*xy, z]) for xy, z in product(horizontal_points, (top - .009, top - .022, top - .034))]
+        gripper = self.robot.gripper
+        pads = [gripper.important_geoms[f"{side}_fingerpad"][0] for side in ("left", "right")]
+        poses = rank_parallel_jaw_grasps(
+            self.model, self.data, self.robot.robot_model.joints, gripper.joints,
+            pads, self.robot.eef_site_id, geoms, points, PANDA_TABLETOP_ROTATION,
+        )
+        if not poses:
+            return
+        # Try an alternate from the five lowest-cost grasps. The leading
+        # kinematic score alone does not account for rolling during closure.
+        _, point, hover, self.rotation = poses[:5][-1]
+        self.grip = -1.
+        yield from self._move("approach_tipped_pot", hover, 53)
+        yield from self._settle_grasp_wrist(hover)
+        yield from self._move("descend_to_tipped_pot", point, 44, .003)
+        yield from self._hold("grasp_tipped_pot", 1., 21)
+        if not self._held(name):
+            yield from self._hold("release_tipped_pot_grasp", -1., 6)
+            return
+
+        support = self._bounds(name)[0][2]
+        yield from self._move("lift_tipped_pot", self.tcp + .095 * UP, 30)
+        # Make room to roll the pot above its support before a longer carry.
+        direction = self.data.xpos[self.model.body("robot0_base").id] - self.position(name)
+        direction[2] = 0.
+        direction /= np.linalg.norm(direction)
+        waypoint = self.tcp + .045 * direction + .030 * np.cross(UP, direction)
+        yield from self._move("stage_tipped_pot", waypoint, 35)
+        if self._held(name):
+            up = self.data.xmat[body].reshape(3, 3)[:, 2].copy()
+            axis = np.cross(up, UP)
+            sine = np.linalg.norm(axis)
+            if sine > .03:
+                correction = Rotation.from_rotvec(axis / sine * np.arctan2(sine, up[2])).as_matrix()
+                self.rotation = correction @ self.rotation
+                for _ in range(2):
+                    yield from self._settle_grasp_wrist(self.tcp.copy())
+            if self._held(name):
+                drop = max(0., self._bounds(name)[0][2] - support - .010)
+                yield from self._move("lower_reoriented_pot", self.tcp - drop * UP, 28)
+        yield from self._hold("release_staged_pot", -1., 12)
+        yield from self._move("retreat_from_staged_pot", self.tcp + .090 * UP, 23)
+
     def _grasp(self, name):
+        if self._carry_grasp_profile == "tipped_pot_grasp" and name.startswith("moka_pot"):
+            body = self.model.body(self.env.objects_dict[name].root_body).id
+            if abs(self.data.xmat[body].reshape(3, 3)[2, 2]) < .55:
+                wrist = self.rotation.copy()
+                yield from self._stage_tipped_moka_pot(name, body)
+                self.rotation = wrist
+                if self.data.xmat[body].reshape(3, 3)[2, 2] < .8:
+                    return
         if self._carry_grasp_profile in {"clear_low_carton_neighbor", "clear_carton_pair"} and "cream_cheese" in name:
             heading_offset = .85 if self._carry_grasp_profile == "clear_carton_pair" else -.52
             yield from self._clear_neighbor_of_low_carton(name, heading_offset)
@@ -1502,7 +1567,7 @@ class LiberoExpert:
             states = [(getattr(self.data, field), getattr(expert.data, field)) for field in fields]
             # The RGB and headless loaders can differ by round-off in the
             # contact warm start after reset, even for identical initial states.
-            if self._preview_low_carton or self._preview_pair_carton_layout:
+            if self._preview_low_carton or self._preview_pair_carton_layout or carry_grasp_profile == "tipped_pot_grasp":
                 matches = all(np.allclose(live, replica, rtol=0., atol=1e-11) for live, replica in states)
             else:
                 matches = all(np.array_equal(live, replica) for live, replica in states)
@@ -1542,9 +1607,12 @@ class LiberoExpert:
                         shadow._env.step(expert.action())
                     return 0. if shadow._env.check_success() and not expert._held(mug) else np.inf
                 if done and info["is_success"] and carry_grasp_profile in {
-                    "tilted_carton_direct", "clear_low_carton_neighbor", "clear_carton_pair",
+                    "tilted_carton_direct", "clear_low_carton_neighbor", "clear_carton_pair", "tipped_pot_grasp",
                 }:
-                    objects = [goal[1] for goal in expert.env.parsed_problem["goal_state"]]
+                    objects = [
+                        goal[1] for goal in expert.env.parsed_problem["goal_state"]
+                        if goal[0] in {"on", "in"}
+                    ]
                     for _ in range(60):
                         shadow._env.step(expert.action())
                     return 0. if shadow._env.check_success() and not any(expert._held(name) for name in objects) else np.inf
@@ -1571,7 +1639,7 @@ class LiberoExpert:
                     expert._preview_object_order or expert._preview_constrained_bowl or expert._preview_axis_grasp
                     or expert._preview_dual_moka
                 )
-                if check_release and expert.stage in {"release", "retreat"}:
+                if check_release and carry_grasp_profile != "tipped_pot_grasp" and expert.stage in {"release", "retreat"}:
                     goals = expert.env.parsed_problem["goal_state"]
                     if all(expert.env._eval_predicate(tuple(goal)) and not expert._held(goal[1]) for goal in goals):
                         return 0.
@@ -1609,7 +1677,7 @@ class LiberoExpert:
         if self._preview_moka_carry:
             profiles = ("nominal", "symmetric", "lid_knob", "low_lid_knob")
         elif self._preview_dual_moka:
-            profiles = ("nominal", "reverse_order", "low_lid_knob", "wider_pots")
+            profiles = ("nominal", "reverse_order", "low_lid_knob", "wider_pots", "tipped_pot_grasp")
         elif self._preview_plate_push:
             profiles = ("nominal", "short_plate_strokes", "inner_plate_strokes")
         elif self._preview_mug_carry:

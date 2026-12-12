@@ -1409,3 +1409,31 @@ reset pose and contact traces are under
 `outputs/libero_runtime/expert-optimization/moving-arm-reset-reach.jsonl`,
 `outputs/libero_runtime/expert-optimization/floor-bowl-reset-positions.jsonl`
 and `outputs/libero_runtime/expert-optimization/floor-bowl-reset-contacts.jsonl`.
+
+### Sideways moka pot recovery
+
+The dual-pot expert can preview a recovery when a pot rests on its side.
+The planner samples the live collision geometry and ranks top-down
+approaches by joint-limited IK, obstacle clearance, and simultaneous contact
+with both gripper pads. The recovery lifts the pot, rolls it toward upright
+above its support, and lowers it before releasing. This avoids carrying the
+pot sideways past the first pot. Selection requires the official predicate
+to remain true after release and 60 settling steps in the preview.
+
+The recovered layout passed the RGB and physics-only entry points in
+512 control steps. Both pots were upright, released, and still on the
+stove after 80 additional diagnostic steps. All ten locked original
+states passed. All 25 affected Plus layouts passed, improving from 24/25.
+The paired catalog now contains 9,998/10,030 successes. Raw rows are in
+`outputs/libero_runtime/expert-optimization/tipped-moka-pot.jsonl` and the
+RGB and physics traces are in `tipped-moka-pot-rgb-trace.jsonl` and
+`tipped-moka-pot-physics-trace.jsonl` in the same directory.
+
+### Book placement diagnostics
+
+The two remaining book layouts start with the book touching both a movable
+ink carton and the desk caddy. A lateral push moved the carton by 63 to
+67 mm in the two layouts, but the book still failed to reach the caddy.
+Direct pinches aligned to the collision geometry and paired-pad pose
+searches also failed to produce a complete rollout. The diagnostic traces
+are under `outputs/libero_runtime/remaining/book-closed-loop`.
