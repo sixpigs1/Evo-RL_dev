@@ -54,6 +54,8 @@ def test_hil_discards_inflight_chunk_and_records_sent_actions(remote_backend):
 
     def add_frame(frame):
         frames.append(frame)
+        if dataset.episode_buffer is None:
+            dataset.episode_buffer = {"size": 0}
         dataset.episode_buffer["size"] += 1
 
     features = {
@@ -62,7 +64,7 @@ def test_hil_discards_inflight_chunk_and_records_sent_actions(remote_backend):
     }
     for key in ("is_intervention", "state", "collector_policy_id"):
         features[f"complementary_info.{key}"] = {}
-    dataset = SimpleNamespace(fps=100, features=features, add_frame=add_frame, episode_buffer={"size": 0})
+    dataset = SimpleNamespace(fps=100, features=features, add_frame=add_frame, episode_buffer=None)
     robot = SimpleNamespace(get_observation=observe, send_action=send, robot_type="bi_so_follower")
     teleop = MagicMock(spec=Teleoperator)
     teleop.get_action.return_value = {"joint.pos": 12.0}

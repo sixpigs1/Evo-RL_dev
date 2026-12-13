@@ -513,10 +513,9 @@ def record_loop(
                     policy_id=collector_policy_id_policy,
                     human_id=collector_policy_id_human,
                 )
-            frame_index = dataset.episode_buffer["size"] if async_engine is not None else None
             dataset.add_frame(frame)
             if async_engine is not None:
-                trace["frame_index"] = frame_index
+                trace["frame_index"] = dataset.episode_buffer["size"] - 1
                 trace["record_ms"] = (time.perf_counter() - record_start) * 1000
 
         if display_data:
