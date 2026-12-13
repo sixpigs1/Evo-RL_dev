@@ -11,7 +11,9 @@ import gymnasium as gym
 
 class Worker:
     def __init__(self, python, config_dir=None):
-        environment = {**os.environ, "MUJOCO_GL": os.environ.get("MUJOCO_GL", "egl")}
+        # EGL is Linux-specific; use native CGL on macOS and GLFW elsewhere.
+        default_gl = {"darwin": "cgl", "linux": "egl"}.get(sys.platform, "glfw")
+        environment = {**os.environ, "MUJOCO_GL": os.environ.get("MUJOCO_GL", default_gl)}
         if config_dir is not None:
             environment["LIBERO_CONFIG_PATH"] = config_dir
         self.process = subprocess.Popen(

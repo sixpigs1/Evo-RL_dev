@@ -235,4 +235,4 @@ def wrap(config_path: Path | None = None) -> Callable[[F], F]:
 
         return cast(F, wrapper_inner)
 
-    return cast(Callable[[F], F], wrapper_outer)
+    return cast(Callable[[F], F], wrapper_outer) # Returns a function that returns wrapper_inner, instead of wrapper_inner itself.

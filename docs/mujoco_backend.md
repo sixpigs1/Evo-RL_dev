@@ -10,7 +10,9 @@ The MuJoCo backend uses the same joint-target and camera feature names as the Ev
 pip install -e '.[mujoco]'
 python -m lerobot.simulation.assets
 python -m lerobot.simulation.assets --verify
+# Linux GPU server:
 export MUJOCO_GL=egl
+# On macOS use MUJOCO_GL=cgl instead of egl.
 ```
 
 Menagerie revision `eea4c7431b63da8278b0ff31638e0b0e941cec0e` is locked by per-file SHA-256. The manifest includes each model's license. For an offline host, copy the verified cache directory and point `LEROBOT_MENAGERIE_ROOT` or the robot's `assets` field to it. Startup checks the files against the manifest. For CI with no GL, leave `camera_views` empty and set `--eval.max_episodes_rendered=0`. Camera examples for the four embodiments are in `examples/mujoco/profiles`. A `native` camera name selects an existing MJCF camera. Set `mount`, `position`, `xyaxes` and `fovy` to use calibrated camera geometry.
@@ -60,3 +62,7 @@ The [precision and long-horizon tasks](mujoco_advanced_tasks.md) add keyed plug 
 | Handover and cooperative carry | — | Declared | — | Declared |
 
 The table describes scene and task availability. Use `examples/mujoco/benchmark.py` to measure scripted completion rates with fixed seeds, and `examples/mujoco/custom_task.py` for a custom scene and success predicate.
+
+## Operating systems
+
+MuJoCo 3.4.0 supplies Linux, macOS and Windows wheels. This branch has server validation on Linux and local Apple Silicon validation on macOS. Windows has not been validated for the complete Evo-RL pipeline. For macOS RGB rendering use `MUJOCO_GL=cgl`; no CUDA is needed for scripted robot experts. The LIBERO worker defaults to CGL on macOS, EGL on Linux and GLFW elsewhere, while preserving an explicit `MUJOCO_GL`. This backend-selection fix does not establish full LIBERO or LIBERO-Plus runtime validation on macOS.
