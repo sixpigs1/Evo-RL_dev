@@ -1,0 +1,96 @@
+{
+  "implementation_commit": "4ca8109951e4622dc82b2692fdeb6468c146753c",
+  "git_clean": true,
+  "run_dir": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109",
+  "status": "succeeded",
+  "resume_preserved_all_stage_files": true,
+  "stages": {
+    "collect": {
+      "attempts": 1,
+      "status": "succeeded",
+      "summary": {
+        "controller": "lerobot.experiments.algorithms:ScriptedExpert",
+        "episodes": 3,
+        "per_episode": [
+          {
+            "episode": 0,
+            "failure_reason": "",
+            "reward": 1.0,
+            "seconds": 0.003189707873389125,
+            "seed": 0,
+            "steps": 12,
+            "success": true
+          },
+          {
+            "episode": 1,
+            "failure_reason": "",
+            "reward": 1.0,
+            "seconds": 0.0027351249009370804,
+            "seed": 1,
+            "steps": 12,
+            "success": true
+          },
+          {
+            "episode": 2,
+            "failure_reason": "",
+            "reward": 1.0,
+            "seconds": 0.0026824590750038624,
+            "seed": 2,
+            "steps": 12,
+            "success": true
+          }
+        ],
+        "success_rate": 1.0,
+        "successes": 3
+      }
+    },
+    "evaluate": {
+      "attempts": 1,
+      "status": "succeeded",
+      "summary": {
+        "controller": "lerobot.experiments.algorithms:LinearBC",
+        "episodes": 3,
+        "per_episode": [
+          {
+            "episode": 0,
+            "failure_reason": "timeout",
+            "reward": 0.0,
+            "seconds": 0.016936874948441982,
+            "seed": 10000,
+            "steps": 100,
+            "success": false
+          },
+          {
+            "episode": 1,
+            "failure_reason": "timeout",
+            "reward": 0.0,
+            "seconds": 0.017395333154127002,
+            "seed": 10001,
+            "steps": 100,
+            "success": false
+          },
+          {
+            "episode": 2,
+            "failure_reason": "timeout",
+            "reward": 0.0,
+            "seconds": 0.01665658294223249,
+            "seed": 10002,
+            "steps": 100,
+            "success": false
+          }
+        ],
+        "success_rate": 0.0,
+        "successes": 0
+      }
+    },
+    "train": {
+      "attempts": 1,
+      "status": "succeeded",
+      "summary": {
+        "interactions": 0,
+        "mode": "offline",
+        "updates": 100
+      }
+    }
+  }
+}

@@ -1,0 +1,482 @@
+{
+  "base_dir": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/examples/experiments",
+  "config_sha256": "03c9734474f03cc910673310053529f4f004a604b5685ac554d7f0e5ad837c0c",
+  "created_at": "2026-12-13T12:52:23.967215+00:00",
+  "finished_at": "2026-12-13T12:52:39.278205+00:00",
+  "git": {
+    "commit": "4ca8109951e4622dc82b2692fdeb6468c146753c",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "root": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev",
+    "untracked_sources": []
+  },
+  "packages": {
+    "Farama-Notifications": "0.0.6",
+    "ImageIO": "2.37.2",
+    "Jinja2": "3.1.6",
+    "Markdown": "3.9",
+    "MarkupSafe": "3.0.3",
+    "PyOpenGL": "3.1.10",
+    "PySocks": "1.7.1",
+    "PyYAML": "6.0.4",
+    "Pygments": "2.21.0",
+    "QtPy": "2.4.3",
+    "Send2Trash": "1.8.3",
+    "Werkzeug": "3.1.3",
+    "absl-py": "2.5.1",
+    "accelerate": "1.16.0",
+    "aiohappyeyeballs": "2.7.1",
+    "aiohttp": "3.14.5",
+    "aiosignal": "1.4.0",
+    "annotated-doc": "0.0.7",
+    "annotated-types": "0.8.0",
+    "anyio": "4.16.0",
+    "appnope": "1.0.0",
+    "argon2-cffi": "25.1.0",
+    "argon2-cffi-bindings": "25.1.0",
+    "asttokens": "3.0.1",
+    "astunparse": "1.6.3",
+    "async-lru": "2.3.0",
+    "attrs": "26.1.0",
+    "av": "15.1.0",
+    "babel": "2.18.0",
+    "beautifulsoup4": "4.15.0",
+    "bleach": "6.4.0",
+    "brotlicffi": "1.2.0.1",
+    "certifi": "2026.7.22",
+    "cffi": "2.0.0",
+    "charset-normalizer": "3.5.3",
+    "click": "8.5.1",
+    "cloudpickle": "3.1.3",
+    "comm": "0.2.3",
+    "contourpy": "1.3.3",
+    "cryptography": "50.0.2",
+    "cycler": "0.12.1",
+    "datasets": "5.2.0",
+    "debugpy": "1.8.21",
+    "decorator": "5.2.1",
+    "deepdiff": "8.6.2",
+    "defusedxml": "0.7.1",
+    "diffusers": "0.35.2",
+    "dill": "0.4.1",
+    "draccus": "0.10.0",
+    "einops": "0.8.2",
+    "etils": "1.15.0",
+    "executing": "2.2.1",
+    "fastapi": "0.165.0",
+    "fastjsonschema": "2.22.1",
+    "filelock": "4.5.3",
+    "flatbuffers": "25.9.23",
+    "fonttools": "4.60.1",
+    "frozenlist": "1.8.0",
+    "fsspec": "2026.9.0",
+    "gast": "0.6.0",
+    "glfw": "2.11.1",
+    "google-pasta": "0.2.0",
+    "grpcio": "1.76.0",
+    "gymnasium": "1.4.0",
+    "h11": "0.16.0",
+    "h5py": "3.15.1",
+    "hf-xet": "1.8.2",
+    "httpcore": "1.0.9",
+    "httpcore2": "2.18.1",
+    "httpx": "0.28.1",
+    "httpx2": "2.18.1",
+    "huggingface-hub": "0.35.3",
+    "huggingface_hub": "2.4.0",
+    "idna": "3.22",
+    "importlib_metadata": "10.2.0",
+    "iniconfig": "2.3.1",
+    "ipykernel": "7.3.0",
+    "ipython": "9.9.0",
+    "ipython-genutils": "0.2.0",
+    "ipython_pygments_lexers": "1.1.1",
+    "ipywidgets": "8.1.9",
+    "jedi": "0.20.0",
+    "jiter": "0.19.0",
+    "joblib": "1.5.3",
+    "json5": "0.15.0",
+    "jsonlines": "4.0.0",
+    "jsonschema": "4.26.0",
+    "jsonschema-specifications": "2025.9.1",
+    "jupyter": "1.1.1",
+    "jupyter-console": "6.6.3",
+    "jupyter-events": "0.12.1",
+    "jupyter-lsp": "2.3.1",
+    "jupyter_builder": "1.2.3",
+    "jupyter_client": "8.8.0",
+    "jupyter_core": "5.9.1",
+    "jupyter_server": "2.21.1",
+    "jupyter_server_terminals": "0.5.4",
+    "jupyterlab": "4.6.4",
+    "jupyterlab_pygments": "0.3.0",
+    "jupyterlab_server": "2.28.1",
+    "jupyterlab_widgets": "3.0.17",
+    "keras": "3.11.3",
+    "kiwisolver": "1.4.9",
+    "lazy-importer": "0.1.0",
+    "libclang": "18.1.1",
+    "llguidance": "1.9.1",
+    "markdown-it-py": "4.0.0",
+    "matplotlib": "3.10.7",
+    "matplotlib-inline": "0.2.2",
+    "mdurl": "0.1.2",
+    "mergedeep": "1.3.4",
+    "miniaudio": "1.73",
+    "mistune": "3.3.3",
+    "ml_dtypes": "0.5.3",
+    "mlx": "0.32.4",
+    "mlx-audio": "0.6.7",
+    "mlx-metal": "0.32.4",
+    "mlx-vlm": "0.8.0",
+    "mpmath": "1.3.0",
+    "mujoco": "3.4.0",
+    "multidict": "7.2.1",
+    "multiprocess": "0.70.19",
+    "mypy_extensions": "1.2.0",
+    "namex": "0.1.0",
+    "nbclient": "0.11.0",
+    "nbconvert": "7.17.1",
+    "nbformat": "5.11.0",
+    "nest-asyncio": "1.6.0",
+    "nest-asyncio2": "1.7.2",
+    "networkx": "3.5",
+    "notebook": "7.6.3",
+    "notebook_shim": "0.2.4",
+    "numpy": "2.3.4",
+    "openai": "3.57.0",
+    "opencv-python": "5.1.0.95",
+    "opentelemetry-api": "1.45.2",
+    "opt_einsum": "3.4.0",
+    "optree": "0.17.0",
+    "orderly-set": "5.5.0",
+    "packaging": "26.3",
+    "pandas": "2.3.3",
+    "pandocfilters": "1.5.1",
+    "parso": "0.8.7",
+    "pexpect": "4.9.0",
+    "pillow": "13.0.0",
+    "pip": "25.2",
+    "platformdirs": "4.5.1",
+    "pluggy": "1.7.0",
+    "prometheus_client": "0.24.1",
+    "prompt_toolkit": "3.0.53",
+    "propcache": "0.5.4",
+    "protobuf": "6.33.0",
+    "psutil": "7.2.2",
+    "ptyprocess": "0.7.0",
+    "pure_eval": "0.2.4",
+    "pyarrow": "26.0.1",
+    "pycparser": "3.0",
+    "pydantic": "2.14.4",
+    "pydantic_core": "2.50.5",
+    "pyparsing": "3.2.5",
+    "pyserial": "3.5",
+    "pytest": "8.4.2",
+    "python-dateutil": "4.0.0",
+    "python-json-logger": "4.1.0",
+    "python-multipart": "0.0.34",
+    "pytz": "2026.6",
+    "pyyaml-include": "1.4.1",
+    "pyzmq": "27.2.0",
+    "qtconsole": "5.7.2",
+    "referencing": "0.37.0",
+    "regex": "2026.12.10",
+    "requests": "2.34.2",
+    "rfc3339_validator": "0.1.4",
+    "rfc3986_validator": "0.1.1",
+    "rich": "14.2.0",
+    "rpds-py": "0.28.0",
+    "safetensors": "0.8.0",
+    "scikit-learn": "1.8.0",
+    "scipy": "1.17.0",
+    "seaborn": "0.13.2",
+    "sentencepiece": "0.2.3",
+    "setuptools": "80.9.0",
+    "shellingham": "1.5.4",
+    "six": "1.17.0",
+    "sniffio": "1.3.1",
+    "sounddevice": "0.5.6",
+    "soupsieve": "2.9.2",
+    "stack_data": "0.6.3",
+    "starlette": "1.10.0",
+    "sympy": "1.14.0",
+    "tensorboard": "2.20.0",
+    "tensorboard-data-server": "0.7.2",
+    "tensorflow": "2.20.0",
+    "termcolor": "3.4.0",
+    "terminado": "0.18.1",
+    "threadpoolctl": "3.6.0",
+    "tinycss2": "1.5.1",
+    "tokenizers": "0.23.3",
+    "toml": "0.10.2",
+    "torch": "2.9.0",
+    "torchvision": "0.24.0",
+    "tornado": "6.5.4",
+    "tqdm": "4.70.1",
+    "traitlets": "5.15.0",
+    "transformers": "5.24.0",
+    "truststore": "0.10.5",
+    "typer": "0.29.2",
+    "typing-inspect": "0.9.0",
+    "typing-inspection": "0.4.5",
+    "typing_extensions": "4.16.0",
+    "tzdata": "2026.6",
+    "urllib3": "2.8.0",
+    "uvicorn": "0.54.0",
+    "wcwidth": "0.8.2",
+    "webencodings": "0.6.1",
+    "websocket-client": "1.8.0",
+    "websockets": "17.4",
+    "wheel": "0.45.1",
+    "widgetsnbextension": "4.0.16",
+    "wrapt": "2.0.0",
+    "xxhash": "4.1.0",
+    "yarl": "1.25.1",
+    "zipp": "4.1.2"
+  },
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "python": "3.13.7 | packaged by Anaconda, Inc. | (main, Sep  9 2025, 19:54:17) [Clang 17.0.6 ]",
+  "run_id": "macos_verified_4ca8109",
+  "runtime": {
+    "LEROBOT_MENAGERIE_ROOT": "/Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/\u4e0a\u6d77\u4ea4\u901a\u5927\u5b66(\u6700\u65b0)/\u5b66\u4e60\u6587\u4ef6(\u5b66\u79d1\u5185\u5bb9)/Programming&AI/Research/RealWorld-RL/.simulation-assets/menagerie",
+    "MUJOCO_GL": "cgl"
+  },
+  "schema_version": 1,
+  "seed": 0,
+  "stages": {
+    "collect": {
+      "artifacts": {
+        "dataset": {
+          "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/collect/dataset.npz",
+          "sha256": "d91377e43e4987f6d0c7b4757c3ba7dfb82742d3da81194b95b7385fa1535e3f"
+        },
+        "metrics": {
+          "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/collect/metrics.jsonl",
+          "sha256": "718780f2d5ccfe2994274b696f00d24bb81afa45b6a01c85b428aa1812b9a8da"
+        },
+        "summary": {
+          "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/collect/summary.json",
+          "sha256": "dec9bc3ea29a8e9603d5298532e4a3121b43ff83274d0c4534d907269abe45e8"
+        }
+      },
+      "attempts": 1,
+      "environment_spec": {
+        "action_names": [
+          "shoulder_pan.pos",
+          "shoulder_lift.pos",
+          "elbow_flex.pos",
+          "wrist_flex.pos",
+          "wrist_roll.pos",
+          "gripper.pos"
+        ],
+        "action_semantics": "absolute_joint_targets",
+        "action_shape": [
+          6
+        ],
+        "instruction": "Move the gripper to the green target.",
+        "menagerie": "eea4c7431b63da8278b0ff31638e0b0e941cec0e",
+        "mujoco": "3.4.0",
+        "observations": {
+          "observation.state": [
+            6
+          ]
+        },
+        "robot": {
+          "base_positions": [],
+          "base_yaws": [],
+          "calibration_version": "menagerie-default",
+          "camera_views": {},
+          "embodiment": "so101",
+          "episode_steps": 100,
+          "fps": 30,
+          "instruction": null,
+          "joint_mappings": {},
+          "randomization": 0.015,
+          "so101_use_degrees": false,
+          "task": "reach",
+          "task_difficulty": "nominal"
+        },
+        "scene_version": 1
+      },
+      "finished_at": "2026-12-13T12:52:36.687424+00:00",
+      "outputs": {
+        "dataset": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/collect/dataset.npz",
+        "metrics": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/collect/metrics.jsonl",
+        "summary": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/collect/summary.json"
+      },
+      "plugins": {
+        "algorithm": {
+          "factory": "lerobot.experiments.algorithms:ScriptedExpert",
+          "sha256": "f301257ded9282881ba8937a3584ca74c49d3292a02ebbbe6329d12bb6cb56d0",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/algorithms.py"
+        },
+        "environment": {
+          "factory": "lerobot.experiments.environments:make_mujoco",
+          "sha256": "badb487f4ce5ef2e0720aa7c2fc2875ebd3ce24c7e6eb588b7f43e4a8478611b",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/environments.py"
+        }
+      },
+      "started_at": "2026-12-13T12:52:23.995270+00:00",
+      "status": "succeeded"
+    },
+    "evaluate": {
+      "artifacts": {
+        "metrics": {
+          "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/evaluate/metrics.jsonl",
+          "sha256": "11c610c70e0cc7671d92e98ef95b9b4ab5e0d8f0dec86d9068701512484293fc"
+        },
+        "summary": {
+          "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/evaluate/summary.json",
+          "sha256": "8399b1b9219425574e929cbb34b6a46210f1508265b5e6691e6ec31fb40ec71a"
+        }
+      },
+      "attempts": 1,
+      "environment_spec": {
+        "action_names": [
+          "shoulder_pan.pos",
+          "shoulder_lift.pos",
+          "elbow_flex.pos",
+          "wrist_flex.pos",
+          "wrist_roll.pos",
+          "gripper.pos"
+        ],
+        "action_semantics": "absolute_joint_targets",
+        "action_shape": [
+          6
+        ],
+        "instruction": "Move the gripper to the green target.",
+        "menagerie": "eea4c7431b63da8278b0ff31638e0b0e941cec0e",
+        "mujoco": "3.4.0",
+        "observations": {
+          "observation.state": [
+            6
+          ]
+        },
+        "robot": {
+          "base_positions": [],
+          "base_yaws": [],
+          "calibration_version": "menagerie-default",
+          "camera_views": {},
+          "embodiment": "so101",
+          "episode_steps": 100,
+          "fps": 30,
+          "instruction": null,
+          "joint_mappings": {},
+          "randomization": 0.015,
+          "so101_use_degrees": false,
+          "task": "reach",
+          "task_difficulty": "nominal"
+        },
+        "scene_version": 1
+      },
+      "finished_at": "2026-12-13T12:52:37.804369+00:00",
+      "inputs": {
+        "checkpoint": {
+          "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/train/checkpoint.pkl",
+          "sha256": "9ac8c2bdb0fc39cf6b161649772b3219e463721700884b8426844792bb2c0dbf"
+        }
+      },
+      "outputs": {
+        "metrics": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/evaluate/metrics.jsonl",
+        "summary": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/evaluate/summary.json"
+      },
+      "plugins": {
+        "algorithm": {
+          "factory": "lerobot.experiments.algorithms:LinearBC",
+          "sha256": "f301257ded9282881ba8937a3584ca74c49d3292a02ebbbe6329d12bb6cb56d0",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/algorithms.py"
+        },
+        "environment": {
+          "factory": "lerobot.experiments.environments:make_mujoco",
+          "sha256": "badb487f4ce5ef2e0720aa7c2fc2875ebd3ce24c7e6eb588b7f43e4a8478611b",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/environments.py"
+        }
+      },
+      "started_at": "2026-12-13T12:52:37.248884+00:00",
+      "status": "succeeded"
+    },
+    "train": {
+      "artifacts": {
+        "checkpoint": {
+          "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/train/checkpoint.pkl",
+          "sha256": "9ac8c2bdb0fc39cf6b161649772b3219e463721700884b8426844792bb2c0dbf"
+        },
+        "metrics": {
+          "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/train/metrics.jsonl",
+          "sha256": "ffdb1501566b6a3d70c942ba8228ab831d938561d0612e03ce9b453261969e37"
+        },
+        "summary": {
+          "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/train/summary.json",
+          "sha256": "43849f500c6bb2f83aa394d20a7f327826ba808bc23e4502d62bba2e6dfc14a4"
+        }
+      },
+      "attempts": 1,
+      "environment_spec": {
+        "action_names": [
+          "shoulder_pan.pos",
+          "shoulder_lift.pos",
+          "elbow_flex.pos",
+          "wrist_flex.pos",
+          "wrist_roll.pos",
+          "gripper.pos"
+        ],
+        "action_semantics": "absolute_joint_targets",
+        "action_shape": [
+          6
+        ],
+        "instruction": "Move the gripper to the green target.",
+        "menagerie": "eea4c7431b63da8278b0ff31638e0b0e941cec0e",
+        "mujoco": "3.4.0",
+        "observations": {
+          "observation.state": [
+            6
+          ]
+        },
+        "robot": {
+          "base_positions": [],
+          "base_yaws": [],
+          "calibration_version": "menagerie-default",
+          "camera_views": {},
+          "embodiment": "so101",
+          "episode_steps": 100,
+          "fps": 30,
+          "instruction": null,
+          "joint_mappings": {},
+          "randomization": 0.015,
+          "so101_use_degrees": false,
+          "task": "reach",
+          "task_difficulty": "nominal"
+        },
+        "scene_version": 1
+      },
+      "finished_at": "2026-12-13T12:52:37.247480+00:00",
+      "inputs": {
+        "dataset": {
+          "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/collect/dataset.npz",
+          "sha256": "d91377e43e4987f6d0c7b4757c3ba7dfb82742d3da81194b95b7385fa1535e3f"
+        }
+      },
+      "outputs": {
+        "checkpoint": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/train/checkpoint.pkl",
+        "metrics": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/train/metrics.jsonl",
+        "summary": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/macos_verified_4ca8109/stages/train/summary.json"
+      },
+      "plugins": {
+        "algorithm": {
+          "factory": "lerobot.experiments.algorithms:LinearBC",
+          "sha256": "f301257ded9282881ba8937a3584ca74c49d3292a02ebbbe6329d12bb6cb56d0",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/algorithms.py"
+        },
+        "environment": {
+          "factory": "lerobot.experiments.environments:make_mujoco",
+          "sha256": "badb487f4ce5ef2e0720aa7c2fc2875ebd3ce24c7e6eb588b7f43e4a8478611b",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/environments.py"
+        }
+      },
+      "started_at": "2026-12-13T12:52:36.688452+00:00",
+      "status": "succeeded"
+    }
+  },
+  "status": "succeeded",
+  "updated_at": "2026-12-13T12:52:39.278215+00:00"
+}
