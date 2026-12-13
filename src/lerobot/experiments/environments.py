@@ -9,7 +9,8 @@ class MujocoEnvironment:
         from lerobot.simulation.replay import config_from_metadata
 
         self.env = JointTargetEnv.for_simulation(
-            config_from_metadata(robot), target_ranges=joint_target_ranges,
+            config_from_metadata(robot),
+            target_ranges=joint_target_ranges,
         )
         self.env.reset(seed=robot.get("seed", 0))
 
@@ -22,14 +23,22 @@ class MujocoEnvironment:
 
     @property
     def spec(self):
+        from lerobot.simulation.assets import REVISION
+
         return {
+            "instruction": self.env.task,
+            "mujoco": self.env.robot.sim.mj.__version__,
+            "menagerie": REVISION,
+            "scene_version": self.env.robot.sim.task.scene_version,
             "observations": {
                 "observation.state": [len(self.env.names)],
                 **{"observation.images." + key: list(shape) for key, shape in self.env.images.items()},
             },
             "action_shape": list(self.env.action_space.shape),
             "action_names": list(self.env.names),
-            "action_semantics": "normalized_absolute_joint_targets" if self.env.target_ranges else "absolute_joint_targets",
+            "action_semantics": "normalized_absolute_joint_targets"
+            if self.env.target_ranges
+            else "absolute_joint_targets",
             "robot": self.env.robot.sim.scene_signature(),
         }
 

@@ -595,3 +595,14 @@ Apache-2.0. See [LICENSE](./LICENSE).
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/image?repos=MINT-SJTU/Evo-RL&type=date&legend=top-left)](https://www.star-history.com/?repos=MINT-SJTU%2FEvo-RL&type=date&legend=top-left)
+
+## Reproducible simulation experiments
+
+Use `python -m lerobot.experiments --config examples/experiments/mujoco_bc.json`
+with this checkout on PYTHONPATH for a complete expert-collection, reference-learning
+and checkpoint-evaluation smoke workflow. New algorithms use an explicit module
+factory and offline, off-policy or on-policy training contracts. Existing tools
+can run as tracked command stages; SAC actor/learner pairs can run as supervised
+services. See [experiment workflows](docs/experiments.md) and
+[algorithm extensions](docs/algorithm_extensions.md) for configuration, provenance,
+resume behavior and supported boundaries.

@@ -1,9 +1,10 @@
 """Small, framework-independent contracts for research algorithms."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Mapping, Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -79,6 +80,7 @@ class Algorithm(ABC):
 
     def reset(self) -> None:
         """Reset episode-local caches; do not reset learned parameters."""
+        return None
 
     @abstractmethod
     def act(self, observation: Observation, *, deterministic: bool) -> PolicyAction: ...
@@ -94,3 +96,4 @@ class Algorithm(ABC):
 
     def close(self) -> None:
         """Release plugin resources."""
+        return None

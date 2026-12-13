@@ -30,10 +30,18 @@ def train_offline(algorithm, dataset, config, state, on_step: Callable):
     if algorithm.mode != AlgorithmMode.OFFLINE:
         raise ValueError("Offline loop requires an offline algorithm")
     state = dict(state or {"updates": 0, "interactions": 0})
+    if "dataset_state" in state:
+        if not callable(getattr(dataset, "load_state_dict", None)):
+            raise ValueError("Stateful dataset checkpoint requires load_state_dict")
+        dataset.load_state_dict(state["dataset_state"])
     while state["updates"] < config["updates"]:
         batch = dataset.sample(config["batch_size"], algorithm.context.rng)
         metrics = finite_metrics(algorithm.update(batch))
         state["updates"] += 1
+        if callable(getattr(dataset, "state_dict", None)):
+            if not callable(getattr(dataset, "load_state_dict", None)):
+                raise ValueError("Stateful datasets require both state_dict and load_state_dict")
+            state["dataset_state"] = dataset.state_dict()
         on_step(state, metrics)
     return state
 
@@ -57,20 +65,41 @@ def train_online(algorithm, env, config, state, on_step: Callable):
     else:
         observation, _ = env.reset(seed=algorithm.context.seed)
         algorithm.reset()
-        state = {"updates": 0, "interactions": 0, "episodes": 0, "observation": observation, "rollout": []}
+        state = {
+            "updates": 0,
+            "interactions": 0,
+            "episodes": 0,
+            "observation": observation,
+            "rollout": [],
+        }
     while state["interactions"] < config["steps"]:
         observation = copy.deepcopy(state["observation"])
-        warmup = algorithm.mode == AlgorithmMode.OFF_POLICY and state["interactions"] < config.get("warmup_steps", 0)
+        warmup = algorithm.mode == AlgorithmMode.OFF_POLICY and state["interactions"] < config.get(
+            "warmup_steps", 0
+        )
         output = PolicyAction(env.sample_action(rng)) if warmup else action_output(algorithm, observation)
         next_observation, reward, terminated, truncated, info = env.step(output.action)
         executed = np.asarray(info.get("executed_action", output.action), dtype=np.float32)
-        if executed.shape != output.action.shape or not np.isfinite(executed).all() or not np.isfinite(reward):
+        if (
+            executed.shape != output.action.shape
+            or not np.isfinite(executed).all()
+            or not np.isfinite(reward)
+        ):
             raise ValueError("Environment returned invalid executed action or reward")
         # On-policy likelihoods are valid only for the action the policy sampled.
         if algorithm.mode == AlgorithmMode.ON_POLICY and not np.array_equal(executed, output.action):
-            raise ValueError("On-policy action was modified; adapt the distribution before collecting likelihoods")
-        transition = Transition(observation, executed.copy(), float(reward), copy.deepcopy(next_observation),
-                                bool(terminated), bool(truncated), output.extras)
+            raise ValueError(
+                "On-policy action was modified; adapt the distribution before collecting likelihoods"
+            )
+        transition = Transition(
+            observation,
+            executed.copy(),
+            float(reward),
+            copy.deepcopy(next_observation),
+            bool(terminated),
+            bool(truncated),
+            output.extras,
+        )
         state["interactions"] += 1
         metrics = {}
         if algorithm.mode == AlgorithmMode.OFF_POLICY:

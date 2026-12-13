@@ -50,8 +50,12 @@ class LinearBC(Algorithm):
         return {"loss": loss}
 
     def state_dict(self):
-        return {"weights": self.weights.copy(), "mean": self.mean.copy(), "scale": self.scale.copy(),
-                "initialized": self.initialized}
+        return {
+            "weights": self.weights.copy(),
+            "mean": self.mean.copy(),
+            "scale": self.scale.copy(),
+            "initialized": self.initialized,
+        }
 
     def load_state_dict(self, state):
         if np.shape(state["weights"]) != self.weights.shape:

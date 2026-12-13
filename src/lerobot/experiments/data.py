@@ -49,7 +49,11 @@ class ReplayBuffer:
         return collate([self.items[i] for i in rng.integers(len(self.items), size=batch_size)])
 
     def state_dict(self):
-        return {"items": self.items, "position": self.position, "capacity": self.capacity}
+        return {
+            "items": self.items,
+            "position": self.position,
+            "capacity": self.capacity,
+        }
 
     def load_state_dict(self, state):
         if state["capacity"] != self.capacity:
@@ -76,7 +80,11 @@ class NpzDataset:
             "observations": {key: self.arrays[key][indices] for key in self.keys},
             "actions": self.arrays["action"][indices],
         }
-        for source, target in (("reward", "rewards"), ("terminated", "terminated"), ("truncated", "truncated")):
+        for source, target in (
+            ("reward", "rewards"),
+            ("terminated", "terminated"),
+            ("truncated", "truncated"),
+        ):
             if source in self.arrays:
                 result[target] = self.arrays[source][indices]
         next_keys = [key for key in self.keys if "next." + key in self.arrays]
@@ -103,30 +111,54 @@ class LeRobotDatasetAdapter:
     def sample(self, batch_size, rng):
         rows = [self.dataset[int(i)] for i in rng.integers(len(self.dataset), size=batch_size)]
         result = {
-            "observations": {key: np.stack([np.asarray(row[key]) for row in rows]) for key in self.keys},
+            "observations": {
+                key: np.stack([lerobot_observation(key, row[key]) for row in rows]) for key in self.keys
+            },
             "actions": np.stack([np.asarray(row["action"]) for row in rows]),
         }
-        for key, target in (("next.reward", "rewards"), ("next.done", "terminated"), ("next.truncated", "truncated")):
+        for key, target in (
+            ("next.reward", "rewards"),
+            ("next.done", "terminated"),
+            ("next.truncated", "truncated"),
+        ):
             if key in rows[0]:
                 result[target] = np.asarray([np.asarray(row[key]).item() for row in rows])
         return result
 
 
+def lerobot_observation(key, value):
+    value = np.asarray(value)
+    if key.startswith("observation.images."):
+        if value.ndim != 3 or value.shape[0] not in (1, 3, 4):
+            raise ValueError("Expected a standard LeRobot CHW image")
+        value = np.moveaxis(value, 0, -1)
+        if np.issubdtype(value.dtype, np.floating):
+            value = np.rint(np.clip(value, 0, 1) * 255).astype(np.uint8)
+    return value
+
+
 def open_dataset(config):
+    if config["format"] == "plugin":
+        from .plugins import load_factory
+
+        return load_factory(config["factory"])(config.get("parameters", {}))
     if config["format"] == "npz":
         return NpzDataset(config["path"])
     if config["format"] == "lerobot":
         return LeRobotDatasetAdapter(config["path"], config["repo_id"])
-    raise ValueError("Dataset format must be npz or lerobot")
+    raise ValueError("Dataset format must be npz, lerobot or plugin")
 
 
 def save_transitions(path, transitions, episode_indices):
     batch = collate(transitions)
-    arrays = {key: value for key, value in batch["observations"].items()}
+    arrays = dict(batch["observations"])
     arrays.update({"next." + key: value for key, value in batch["next_observations"].items()})
     arrays.update(
-        action=batch["actions"], reward=batch["rewards"], terminated=batch["terminated"],
-        truncated=batch["truncated"], episode_index=np.asarray(episode_indices, dtype=np.int64),
+        action=batch["actions"],
+        reward=batch["rewards"],
+        terminated=batch["terminated"],
+        truncated=batch["truncated"],
+        episode_index=np.asarray(episode_indices, dtype=np.int64),
     )
     with Path(path).open("wb") as stream:
         np.savez_compressed(stream, **arrays)

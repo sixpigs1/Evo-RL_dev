@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "name": "existing_value_acp_pipeline",
+  "seed": 0,
+  "output_root": "../../outputs/experiments",
+  "stages": [
+    {
+      "id": "value_train",
+      "kind": "command",
+      "module": "lerobot.scripts.lerobot_value_train",
+      "inputs": {"dataset": "/replace/with/local/dataset", "base_value": "/replace/with/value/checkpoint"},
+      "config": {
+        "dataset": {"repo_id": "local/task", "root": "/replace/with/local/dataset"},
+        "value": {"type": "pistar06", "pretrained_path": "/replace/with/value/checkpoint", "device": "cuda"},
+        "output_dir": "${stage_dir}/output", "seed": "${seed}", "steps": 1000
+      },
+      "artifacts": {"output": "output"}
+    },
+    {
+      "id": "policy_evaluate",
+      "kind": "command",
+      "module": "lerobot.scripts.lerobot_eval",
+      "inputs": {"policy": "/replace/with/policy/checkpoint"},
+      "config": {
+        "env": {"type": "mujoco", "robot": {"embodiment": "so101", "task": "reach"}},
+        "output_dir": "${stage_dir}/output", "seed": "${seed}", "eval": {"n_episodes": 10, "max_episodes_rendered": 0}
+      },
+      "args": ["--policy.path=/replace/with/policy/checkpoint"],
+      "artifacts": {"metrics": "output/eval_info.json"}
+    }
+  ]
+}

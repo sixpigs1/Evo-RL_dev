@@ -71,6 +71,10 @@ recorded observation/action columns and recorded reward/done columns when presen
 algorithms requiring additional next-state fields should supply a dataset adapter
 with explicit transition alignment rather than infer adjacency blindly.
 
+The LeRobot adapter converts standard CHW float images to HWC uint8 so a plugin
+can apply the same preprocessing during dataset training and environment inference.
+Custom dataset factories can be selected in the workflow without editing this adapter.
+
 The environment factory takes a parameters dictionary and returns an object with
 `spec`, `reset`, `step`, `sample_action`, `state_dict`, `load_state_dict`, `close`.
 Exact online resume requires snapshot restoration, including task progress and

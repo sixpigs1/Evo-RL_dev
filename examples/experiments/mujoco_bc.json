@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "name": "so101_reach_bc_interface_smoke",
+  "seed": 0,
+  "output_root": "../../outputs/experiments",
+  "environment": {
+    "factory": "lerobot.experiments.environments:make_mujoco",
+    "parameters": {"robot": {"embodiment": "so101", "task": "reach", "episode_steps": 100}}
+  },
+  "stages": [
+    {
+      "id": "collect",
+      "kind": "collect",
+      "algorithm": {"factory": "lerobot.experiments.algorithms:ScriptedExpert"},
+      "episodes": 3,
+      "max_steps": 100
+    },
+    {
+      "id": "train",
+      "kind": "train",
+      "algorithm": {"factory": "lerobot.experiments.algorithms:LinearBC", "parameters": {"learning_rate": 0.01}},
+      "dataset": {"format": "npz", "path": "${stages.collect.dataset}"},
+      "training": {"mode": "offline", "updates": 100, "batch_size": 16},
+      "checkpoint_every": 20
+    },
+    {
+      "id": "evaluate",
+      "kind": "evaluate",
+      "algorithm": {"factory": "lerobot.experiments.algorithms:LinearBC", "parameters": {"learning_rate": 0.01}},
+      "checkpoint": "${stages.train.checkpoint}",
+      "episodes": 3,
+      "start_seed": 10000,
+      "max_steps": 100
+    }
+  ]
+}
