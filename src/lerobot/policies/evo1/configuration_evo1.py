@@ -33,10 +33,12 @@ class Evo1SchedulerConfig(LRSchedulerConfig):
 class Evo1Config(PreTrainedConfig):
     training_stage: str = "stage1"
     use_amp: bool = True
+    inference_autocast_dtype: str = "float16"
 
     n_obs_steps: int = 1
     chunk_size: int = 50
     n_action_steps: int = 50
+    action_smoothing_indices: list[int] = field(default_factory=list)
 
     max_state_dim: int = 24
     max_action_dim: int = 24
@@ -102,6 +104,9 @@ class Evo1Config(PreTrainedConfig):
 
         if self.enable_vlm_gradient_checkpointing is None:
             self.enable_vlm_gradient_checkpointing = self.training_stage == "stage2"
+
+        if self.inference_autocast_dtype not in {"float16", "bfloat16"}:
+            raise ValueError("inference_autocast_dtype must be float16 or bfloat16.")
 
         if self.n_action_steps > self.chunk_size:
             raise ValueError(

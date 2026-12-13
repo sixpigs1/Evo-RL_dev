@@ -119,6 +119,8 @@ class EVO1(nn.Module):
         actions_gt: torch.Tensor | None = None,
         action_mask: torch.Tensor | None = None,
         embodiment_ids: torch.Tensor | None = None,
+        positive_tokens: torch.Tensor | None = None,
+        cfg_beta: float = 1.0,
     ):
         batch_size = fused_tokens.shape[0]
 
@@ -145,6 +147,7 @@ class EVO1(nn.Module):
                 state=state,
                 action_mask=action_mask,
                 embodiment_id=embodiment_ids,
+                positive_tokens=positive_tokens, cfg_beta=cfg_beta,
             )
         return self.action_head(
             fused_tokens,
@@ -195,8 +198,10 @@ class EVO1(nn.Module):
         actions_gt: torch.Tensor | None = None,
         action_mask: torch.Tensor | None = None,
         embodiment_ids: torch.Tensor | None = None,
+        positive_tokens: torch.Tensor | None = None,
+        cfg_beta: float = 1.0,
     ):
-        return self.predict_action(fused_tokens, state, actions_gt, action_mask, embodiment_ids)
+        return self.predict_action(fused_tokens, state, actions_gt, action_mask, embodiment_ids, positive_tokens, cfg_beta)
 
     def _freeze_module(self, module: nn.Module):
         for param in module.parameters():

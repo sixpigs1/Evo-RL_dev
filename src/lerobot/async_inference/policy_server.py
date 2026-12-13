@@ -25,6 +25,7 @@ python -m lerobot.async_inference.policy_server \
 """
 
 import logging
+import math
 import pickle  # nosec
 import threading
 import time
@@ -38,26 +39,43 @@ import draccus
 import grpc
 import torch
 
+from lerobot.configs.policies import PreTrainedConfig
 from lerobot.policies.factory import get_policy_class, make_pre_post_processors
+from lerobot.policies.utils import prepare_observation_for_inference
+from lerobot.datasets.utils import build_dataset_frame
+from lerobot.policies.utils import make_robot_action
 from lerobot.processor import (
     PolicyAction,
     PolicyProcessorPipeline,
+)
+from lerobot.processor.rename_processor import RenameObservationsProcessorStep
+from lerobot.rl.acp_tags import build_acp_tagged_task
+from lerobot.scripts.recording_hil import (
+    ACPInferenceConfig,
+    guided_chunk_method,
+    prepare_guidance_batches,
+    _capture_policy_runtime_state,
+    _predict_policy_action_with_acp_inference,
 )
 from lerobot.transport import (
     services_pb2,  # type: ignore
     services_pb2_grpc,  # type: ignore
 )
 from lerobot.transport.utils import receive_bytes_in_chunks
+from lerobot.utils.constants import ACTION, OBS_STR
 
 from .configs import PolicyServerConfig
-from .constants import SUPPORTED_POLICIES
 from .helpers import (
+    BufferedActions,
+    REMOTE_RTC_METADATA,
+    RTCChunkReference,
     FPSTracker,
     Observation,
     RemotePolicyConfig,
     TimedAction,
     TimedObservation,
     get_logger,
+    make_lerobot_observation,
     observations_similar,
     raw_observation_to_observation,
 )
@@ -87,8 +105,19 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         self.lerobot_features = None
         self.actions_per_chunk = None
         self.policy = None
+        self._loaded_policy_key = None
+        self._policy_lock = threading.Lock()
         self.preprocessor: PolicyProcessorPipeline[dict[str, Any], dict[str, Any]] | None = None
         self.postprocessor: PolicyProcessorPipeline[PolicyAction, PolicyAction] | None = None
+        self.rename_map: dict[str, str] = {}
+        self.action_names: list[str] = []
+        self.robot_type: str | None = None
+        self.inference_mode: str = "action_chunk"
+        self.rtc_config = None
+        self.rtc_chunks: dict[int, torch.Tensor] = {}
+        self.acp_inference = ACPInferenceConfig()
+        self.cond_policy_runtime_state: dict[str, Any] | None = None
+        self.uncond_policy_runtime_state: dict[str, Any] | None = None
 
     @property
     def running(self):
@@ -110,8 +139,14 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
     def Ready(self, request, context):  # noqa: N802
         client_id = context.peer()
         self.logger.info(f"Client {client_id} connected and ready")
-        self._reset_server()
-        self.shutdown_event.clear()
+        with self._policy_lock:
+            self._reset_server()
+            self.rtc_chunks.clear()
+            self.last_processed_obs = None
+            for component in (self.policy, self.preprocessor, self.postprocessor):
+                if component is not None:
+                    component.reset()
+            self.shutdown_event.clear()
 
         return services_pb2.Empty()
 
@@ -129,48 +164,246 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         if not isinstance(policy_specs, RemotePolicyConfig):
             raise TypeError(f"Policy specs must be a RemotePolicyConfig. Got {type(policy_specs)}")
 
-        if policy_specs.policy_type not in SUPPORTED_POLICIES:
-            raise ValueError(
-                f"Policy type {policy_specs.policy_type} not supported. "
-                f"Supported policies: {SUPPORTED_POLICIES}"
-            )
+        policy_class = get_policy_class(policy_specs.policy_type)
+        inference_mode = getattr(policy_specs, "inference_mode", "action_chunk")
+        action_names = list(getattr(policy_specs, "action_names", []))
+        # 兼容原有 chunk/单步模式，以及新增的本地 buffer 补货模式。
+        if inference_mode not in {
+            "action_chunk",
+            "select_action",
+            "select_action_buffered",
+            "select_action_buffered_async",
+        }:
+            raise ValueError(f"Unsupported inference_mode: {inference_mode}")
+        if (
+            inference_mode in {"select_action", "select_action_buffered", "select_action_buffered_async"}
+            and not action_names
+        ):
+            raise ValueError("select_action mode requires action_names from the robot client.")
+        if policy_specs.actions_per_chunk <= 0:
+            raise ValueError("actions_per_chunk must be positive.")
 
         self.logger.info(
             f"Receiving policy instructions from {client_id} | "
             f"Policy type: {policy_specs.policy_type} | "
             f"Pretrained name or path: {policy_specs.pretrained_name_or_path} | "
             f"Actions per chunk: {policy_specs.actions_per_chunk} | "
-            f"Device: {policy_specs.device}"
+            f"Device: {policy_specs.device} | "
+            f"ACP velocity CFG: {getattr(policy_specs, 'acp_velocity_cfg', False)}"
         )
 
-        self.device = policy_specs.device
-        self.policy_type = policy_specs.policy_type  # act, pi0, etc.
-        self.lerobot_features = policy_specs.lerobot_features
-        self.actions_per_chunk = policy_specs.actions_per_chunk
+        rtc = getattr(policy_specs, "rtc", None)
+        if rtc is not None and rtc.enabled:
+            if inference_mode != "action_chunk" or getattr(policy_specs, "acp_enable", False):
+                raise ValueError("Remote RTC requires action_chunk mode and ACP disabled.")
+            if not callable(getattr(policy_class, "configure_remote_rtc", None)):
+                raise ValueError(f"Policy {policy_specs.policy_type!r} does not support remote RTC.")
+            if rtc.execution_horizon <= 0 or not math.isfinite(rtc.max_guidance_weight):
+                raise ValueError("Remote RTC requires a positive horizon and finite guidance weight.")
+        else:
+            rtc = None
 
-        policy_class = get_policy_class(self.policy_type)
-
-        start = time.perf_counter()
-        self.policy = policy_class.from_pretrained(policy_specs.pretrained_name_or_path)
-        self.policy.to(self.device)
-
-        # Load preprocessor and postprocessor, overriding device to match requested device
-        device_override = {"device": self.device}
-        self.preprocessor, self.postprocessor = make_pre_post_processors(
-            self.policy.config,
-            pretrained_path=policy_specs.pretrained_name_or_path,
-            preprocessor_overrides={
-                "device_processor": device_override,
-                "rename_observations_processor": {"rename_map": policy_specs.rename_map},
-            },
-            postprocessor_overrides={"device_processor": device_override},
+        key = (
+            policy_specs.policy_type, policy_specs.pretrained_name_or_path, policy_specs.device,
+            tuple(sorted(policy_specs.rename_map.items())),
         )
+        with self._policy_lock:
+            self.device = policy_specs.device
+            self.policy_type = policy_specs.policy_type
+            self.lerobot_features = policy_specs.lerobot_features
+            self.actions_per_chunk = policy_specs.actions_per_chunk
+            if self.actions_per_chunk <= 0:
+                raise ValueError("actions_per_chunk must be positive.")
+            self.action_names = action_names
+            self.robot_type = getattr(policy_specs, "robot_type", None)
+            self.inference_mode = inference_mode
+            self.acp_inference = ACPInferenceConfig(
+                enable=getattr(policy_specs, "acp_enable", False),
+                use_cfg=getattr(policy_specs, "acp_use_cfg", False),
+                velocity_cfg=getattr(policy_specs, "acp_velocity_cfg", False),
+                cfg_beta=getattr(policy_specs, "acp_cfg_beta", 1.0),
+            )
+            self.acp_inference.validate()
+
+            if getattr(policy_specs, "controller_smoothing", False) and self.policy_type == "evo1" and self.config.evo1_action_smoothing_indices:
+                raise ValueError("Select either server or controller action smoothing.")
+            if key == self._loaded_policy_key:
+                self._validate_action_horizon()
+                self._configure_remote_rtc(rtc, context)
+                self._reset_policy_runtime_state()
+                self.logger.info("Reusing loaded policy after reconnect")
+                return services_pb2.Empty()
+            self._loaded_policy_key = None
+            self.policy = self.preprocessor = self.postprocessor = None
+
+            start = time.perf_counter()
+            kwargs = {}
+            if self.policy_type == "evo1":
+                overrides = [
+                    f"--device={self.device}",
+                    f"--use_flash_attn={str(self.config.evo1_use_flash_attn).lower()}",
+                    f"--action_smoothing_indices={self.config.evo1_action_smoothing_indices}",
+                ]
+                if self.config.evo1_vlm_model_name is not None:
+                    overrides.append(f"--vlm_model_name={self.config.evo1_vlm_model_name}")
+                kwargs["config"] = PreTrainedConfig.from_pretrained(
+                    policy_specs.pretrained_name_or_path, cli_overrides=overrides
+                )
+                kwargs["strict"] = True
+            self.policy = policy_class.from_pretrained(policy_specs.pretrained_name_or_path, **kwargs)
+            if self.acp_inference.velocity_cfg:
+                guided_chunk_method(self.policy)
+            self.policy.to(self.device)
+
+            # Load preprocessor and postprocessor, overriding device to match requested device
+            device_override = {"device": self.device}
+            self.preprocessor, self.postprocessor = make_pre_post_processors(
+                self.policy.config,
+                pretrained_path=policy_specs.pretrained_name_or_path,
+                preprocessor_overrides={
+                    "device_processor": device_override,
+                    **({"rename_observations_processor": {"rename_map": policy_specs.rename_map}} if policy_specs.rename_map else {}),
+                },
+                postprocessor_overrides=(
+                    {} if self.policy_type == "evo1" else {"device_processor": device_override}
+                ),
+            )
+
+            self._validate_action_horizon()
+            self.rename_map = self._extract_rename_map(self.preprocessor)
+            self._log_action_space_mode(self.preprocessor, self.postprocessor)
+            self._configure_remote_rtc(rtc, context)
+            self._reset_policy_runtime_state()
+            self._loaded_policy_key = key
 
         end = time.perf_counter()
 
         self.logger.info(f"Time taken to put policy on {self.device}: {end - start:.4f} seconds")
 
         return services_pb2.Empty()
+
+    def _configure_remote_rtc(self, rtc, context):
+        configure = getattr(self.policy, "configure_remote_rtc", None)
+        if rtc is not None and getattr(self.policy.config, "use_relative_actions", False):
+            raise ValueError("Remote RTC currently requires absolute-action checkpoints.")
+        if configure is not None:
+            configure(rtc)
+        self.rtc_config = rtc
+        if rtc is not None:
+            context.set_trailing_metadata((REMOTE_RTC_METADATA,))
+
+    def _rtc_guidance(self, reference):
+        if reference is None:
+            return {}
+        if self.rtc_config is None or not isinstance(reference, RTCChunkReference):
+            raise ValueError("Invalid remote RTC reference.")
+        previous = self.rtc_chunks.get(reference.previous_chunk_id)
+        if previous is None or not 0 <= reference.offset < previous.shape[1] or reference.inference_delay < 0:
+            raise ValueError("Remote RTC referenced an unavailable action prefix.")
+        prefix = previous[:, reference.offset:]
+        return {
+            "prev_chunk_left_over": prefix,
+            "inference_delay": reference.inference_delay,
+            "execution_horizon": min(prefix.shape[1], reference.inference_delay + self.rtc_config.execution_horizon),
+        }
+
+    def _validate_action_horizon(self):
+        horizon = getattr(self.policy.config, "chunk_size", None)
+        if horizon is not None and self.inference_mode == "action_chunk" and self.actions_per_chunk > horizon:
+            raise ValueError("actions_per_chunk exceeds the checkpoint chunk size.")
+        names = getattr(self.policy.config, "action_feature_names", None)
+        if names and self.action_names and list(names) != self.action_names:
+            raise ValueError("Client and checkpoint use different action joint orders.")
+
+    def _reset_policy_runtime_state(self) -> None:
+        """重置 policy 与 processor 的推理缓存，和 human-inloop 释放接管时保持一致。"""
+        # HIL 释放人工接管后，原版会重置 policy/preprocessor/postprocessor。
+        if self.policy is not None and hasattr(self.policy, "reset"):
+            self.policy.reset()
+        if self.preprocessor is not None:
+            self.preprocessor.reset()
+        if self.postprocessor is not None:
+            self.postprocessor.reset()
+
+        self.rtc_chunks.clear()
+        self.cond_policy_runtime_state = None
+        self.uncond_policy_runtime_state = None
+        if (
+            self.policy is not None
+            and self.acp_inference.enable
+            and self.acp_inference.use_cfg
+            and not self.acp_inference.velocity_cfg
+        ):
+            self.cond_policy_runtime_state = _capture_policy_runtime_state(self.policy)
+            self.uncond_policy_runtime_state = _capture_policy_runtime_state(self.policy)
+
+    def _extract_rename_map(
+        self, preprocessor: PolicyProcessorPipeline[dict[str, Any], dict[str, Any]] | None
+    ) -> dict[str, str]:
+        """读取 policy preprocessor 中保存的 observation 重命名关系。"""
+        # 从已加载的预处理器中读取图像重命名关系。
+        # 这个映射会供 raw observation resize 阶段使用。
+        if preprocessor is None:
+            return {}
+        for step in preprocessor.steps:
+            if isinstance(step, RenameObservationsProcessorStep):
+                return dict(step.rename_map)
+        return {}
+
+    def _log_action_space_mode(
+        self,
+        preprocessor: PolicyProcessorPipeline[dict[str, Any], dict[str, Any]] | None,
+        postprocessor: PolicyProcessorPipeline[PolicyAction, PolicyAction] | None,
+    ) -> None:
+        """打印 checkpoint 的动作空间模式，确认当前是绝对动作还是相对动作恢复链路。"""
+        from lerobot.processor.relative_action_processor import (
+            AbsoluteActionsProcessorStep,
+            RelativeActionsProcessorStep,
+        )
+
+        relative_step = None
+        absolute_step = None
+        if preprocessor is not None:
+            relative_step = next(
+                (step for step in preprocessor.steps if isinstance(step, RelativeActionsProcessorStep)),
+                None,
+            )
+        if postprocessor is not None:
+            absolute_step = next(
+                (step for step in postprocessor.steps if isinstance(step, AbsoluteActionsProcessorStep)),
+                None,
+            )
+
+        use_relative_actions = bool(getattr(self.policy.config, "use_relative_actions", False))
+        relative_enabled = bool(relative_step.enabled) if relative_step is not None else False
+        absolute_enabled = bool(absolute_step.enabled) if absolute_step is not None else False
+
+        if relative_enabled and absolute_enabled:
+            mode = "relative->absolute"
+        elif relative_enabled and not absolute_enabled:
+            mode = "relative-only"
+        else:
+            mode = "absolute"
+
+        self.logger.info(
+            "Resolved action space mode: %s | config.use_relative_actions=%s | "
+            "pre.relative_enabled=%s | post.absolute_enabled=%s",
+            mode,
+            use_relative_actions,
+            relative_enabled,
+            absolute_enabled,
+        )
+
+        # 不强行报错，保留对老 checkpoint/自定义 processor 的兼容性，但把潜在错配显式打出来。
+        if use_relative_actions and not (relative_enabled and absolute_enabled):
+            self.logger.warning(
+                "Checkpoint config indicates relative actions, but processor chain is incomplete. "
+                "Expected relative_actions_processor + absolute_actions_processor."
+            )
+        if not use_relative_actions and (relative_enabled or absolute_enabled):
+            self.logger.warning(
+                "Checkpoint config indicates absolute actions, but relative/absolute processors are enabled."
+            )
 
     def SendObservations(self, request_iterator, context):  # noqa: N802
         """Receive observations from the robot client"""
@@ -222,20 +455,28 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         # Generate action based on the most recent observation and its timestep
         try:
             getactions_starts = time.perf_counter()
-            obs = self.observation_queue.get(timeout=self.config.obs_queue_timeout)
+            session_queue = self.observation_queue
+            obs = session_queue.get(timeout=self.config.obs_queue_timeout)
             self.logger.info(
                 f"Running inference for observation #{obs.get_timestep()} (must_go: {obs.must_go})"
             )
 
-            with self._predicted_timesteps_lock:
-                self._predicted_timesteps.add(obs.get_timestep())
-
-            start_time = time.perf_counter()
-            action_chunk = self._predict_action_chunk(obs)
+            with self._policy_lock:
+                if session_queue is not self.observation_queue:
+                    return services_pb2.Actions()
+                with self._predicted_timesteps_lock:
+                    self._predicted_timesteps.add(obs.get_timestep())
+                start_time = time.perf_counter()
+                if self.inference_mode == "select_action":
+                    action_payload = self._predict_select_action(obs)
+                elif self.inference_mode in {"select_action_buffered", "select_action_buffered_async"}:
+                    action_payload = self._predict_select_action_buffered(obs)
+                else:
+                    action_payload = self._predict_action_chunk(obs)
             inference_time = time.perf_counter() - start_time
 
             start_time = time.perf_counter()
-            actions_bytes = pickle.dumps(action_chunk)  # nosec
+            actions_bytes = pickle.dumps(action_payload)  # nosec
             serialize_time = time.perf_counter() - start_time
 
             # Create and return the action chunk
@@ -263,9 +504,8 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             return services_pb2.Empty()
 
         except Exception as e:
-            self.logger.error(f"Error in StreamActions: {e}")
-
-            return services_pb2.Empty()
+            self.logger.exception("Policy inference failed")
+            context.abort(grpc.StatusCode.INTERNAL, str(e))
 
     def _obs_sanity_checks(self, obs: TimedObservation, previous_obs: TimedObservation) -> bool:
         """Check if the observation is valid to be processed by the policy"""
@@ -288,6 +528,13 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
     def _enqueue_observation(self, obs: TimedObservation) -> bool:
         """Enqueue an observation if it must go through processing, otherwise skip it.
         Observations not in queue are never run through the policy network"""
+
+        if self.inference_mode in {"select_action", "select_action_buffered", "select_action_buffered_async"}:
+            # HIL 对齐模式不做 async 的相似帧过滤；原版 human-inloop 每轮都会用当前观测推理。
+            if self.observation_queue.full():
+                _ = self.observation_queue.get_nowait()
+            self.observation_queue.put(obs)
+            return True
 
         if (
             obs.must_go
@@ -321,13 +568,207 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
             for i, action in enumerate(action_chunk)
         ]
 
-    def _get_action_chunk(self, observation: dict[str, torch.Tensor]) -> torch.Tensor:
-        """Get an action chunk from the policy. The chunk contains only"""
-        chunk = self.policy.predict_action_chunk(observation)
+    def _get_action_chunk(
+        self,
+        observation: dict[str, torch.Tensor],
+        cfg_positive_observation: dict[str, torch.Tensor] | None = None,
+        **rtc_guidance,
+    ) -> torch.Tensor:
+        """从 policy 取 action chunk；velocity CFG 时额外透传 positive batch。"""
+        if cfg_positive_observation is None:
+            chunk = self.policy.predict_action_chunk(observation, **rtc_guidance)
+        else:
+            chunk = guided_chunk_method(self.policy)(
+                observation, cfg_positive_observation, beta=self.acp_inference.cfg_beta
+            )
         if chunk.ndim != 3:
             chunk = chunk.unsqueeze(0)  # adding batch dimension, now shape is (B, chunk_size, action_dim)
 
         return chunk[:, : self.actions_per_chunk, :]
+
+    def _dataset_features_for_action(self) -> dict[str, dict]:
+        """构造 make_robot_action 需要的最小 action feature 描述。"""
+        # 原版 human-inloop 通过 dataset.features 映射 action 维度；远端纯推理没有 dataset，
+        # 因此这里用客户端传来的 robot.action_features 顺序构造等价的 action names。
+        return {
+            ACTION: {
+                "dtype": "float32",
+                "shape": [len(self.action_names)],
+                "names": self.action_names,
+            }
+        }
+
+    def _postprocess_policy_action(self, action_tensor: PolicyAction) -> dict[str, float]:
+        """把单步 policy action tensor 转成 robot.send_action 需要的 dict。"""
+        return make_robot_action(action_tensor, self._dataset_features_for_action())
+
+    def _get_select_action_queue(self, runtime_state: dict[str, Any] | None = None):
+        """读取 select_action 已经缓存好的动作队列。"""
+        # 不同 policy 的缓存实现不同：pi0/pi05 常用 `_action_queue`，smolvla 使用 `_queues[action]`。
+        state_owner: Any = runtime_state if runtime_state is not None else self.policy
+        if state_owner is None:
+            return None
+
+        if isinstance(state_owner, dict):
+            action_queue = state_owner.get("_action_queue")
+            if action_queue is not None:
+                return action_queue
+            queues = state_owner.get("_queues")
+            if isinstance(queues, dict):
+                return queues.get(ACTION)
+            return None
+
+        action_queue = getattr(state_owner, "_action_queue", None)
+        if action_queue is not None:
+            return action_queue
+        queues = getattr(state_owner, "_queues", None)
+        if isinstance(queues, dict):
+            return queues.get(ACTION)
+        return None
+
+    def _get_available_buffered_select_actions(self, runtime_state: dict[str, Any] | None = None) -> int:
+        """返回当前 observation 还剩多少个无需再次推理的后续动作。"""
+        action_queue = self._get_select_action_queue(runtime_state)
+        return len(action_queue) if action_queue is not None else 0
+
+    def _pop_buffered_select_action(self, runtime_state: dict[str, Any] | None = None) -> PolicyAction | None:
+        """弹出一个已经在队列里的原始 action，避免重复触发新的 chunk 推理。"""
+        action_queue = self._get_select_action_queue(runtime_state)
+        if action_queue is None or len(action_queue) == 0:
+            return None
+        return action_queue.popleft()
+
+    def _clear_buffered_select_actions(self, runtime_state: dict[str, Any] | None = None) -> None:
+        """丢弃 select_action 内部未返回的旧动作，确保下一次 observation 会触发新推理。"""
+        action_queue = self._get_select_action_queue(runtime_state)
+        if action_queue is not None:
+            action_queue.clear()
+
+    def _predict_select_action(self, observation_t: TimedObservation) -> dict[str, float]:
+        """按原版 human-inloop 的 predict_action/select_action 路径预测单步动作。"""
+        if observation_t.should_reset_policy():
+            self.logger.info(
+                "Resetting policy runtime state before observation #%s",
+                observation_t.get_timestep(),
+            )
+            self._reset_policy_runtime_state()
+
+        raw_observation = dict(observation_t.get_observation())
+        task = raw_observation.pop("task", "")
+
+        # 先构造和 dataset frame 同名的 observation，再交给原版 ACP/predict_action helper。
+        observation_frame = build_dataset_frame(self.lerobot_features, raw_observation, prefix=OBS_STR)
+        action_tensor = _predict_policy_action_with_acp_inference(
+            observation_frame=observation_frame,
+            policy=self.policy,
+            device=torch.device(self.device),
+            preprocessor=self.preprocessor,
+            postprocessor=self.postprocessor,
+            use_amp=self.policy.config.use_amp,
+            task=task,
+            robot_type=self.robot_type,
+            acp_inference=self.acp_inference,
+            cond_runtime_state=self.cond_policy_runtime_state,
+            uncond_runtime_state=self.uncond_policy_runtime_state,
+        )
+        action = make_robot_action(action_tensor, self._dataset_features_for_action())
+        self.last_processed_obs = observation_t
+        self.logger.info(
+            "Select action #%s generated | action_dim=%d",
+            observation_t.get_timestep(),
+            len(action),
+        )
+        return action
+
+    def _predict_select_action_buffered(self, observation_t: TimedObservation) -> BufferedActions:
+        """按原版 select_action 的队列边界，一次返回当前 observation 对应的一整段动作。"""
+        if observation_t.should_reset_policy():
+            self.logger.info(
+                "Resetting policy runtime state before observation #%s",
+                observation_t.get_timestep(),
+            )
+            self._reset_policy_runtime_state()
+
+        raw_observation = dict(observation_t.get_observation())
+        task = raw_observation.pop("task", "")
+
+        # 第一拍严格复用原版 HIL helper，保证 preprocess / ACP / CFG / postprocess 完全一致。
+        observation_frame = build_dataset_frame(self.lerobot_features, raw_observation, prefix=OBS_STR)
+        action_tensors: list[PolicyAction] = [
+            _predict_policy_action_with_acp_inference(
+                observation_frame=observation_frame,
+                policy=self.policy,
+                device=torch.device(self.device),
+                preprocessor=self.preprocessor,
+                postprocessor=self.postprocessor,
+                use_amp=self.policy.config.use_amp,
+                task=task,
+                robot_type=self.robot_type,
+                acp_inference=self.acp_inference,
+                cond_runtime_state=self.cond_policy_runtime_state,
+                uncond_runtime_state=self.uncond_policy_runtime_state,
+            )
+        ]
+        # 第一拍来自 select_action 返回值；后续最多补到 actions_per_chunk。
+        # 截断后会清空 policy 内部剩余 queue，避免继续被 n_action_steps 固定住。
+        max_remaining_actions = max(self.actions_per_chunk - len(action_tensors), 0)
+
+        # 后续动作直接从本次 select_action 已经生成好的内部队列里取。
+        # 这里保留 select_action 的 processor/ACP 语义，同时按客户端 actions_per_chunk 截断。
+        if (
+            self.acp_inference.enable
+            and self.acp_inference.use_cfg
+            and not self.acp_inference.velocity_cfg
+        ):
+            remaining = min(
+                self._get_available_buffered_select_actions(self.cond_policy_runtime_state),
+                self._get_available_buffered_select_actions(self.uncond_policy_runtime_state),
+                max_remaining_actions,
+            )
+            for _ in range(remaining):
+                cond_action = self._pop_buffered_select_action(self.cond_policy_runtime_state)
+                uncond_action = self._pop_buffered_select_action(self.uncond_policy_runtime_state)
+                if cond_action is None or uncond_action is None:
+                    break
+                processed_cond = self.postprocessor(cond_action)
+                processed_uncond = self.postprocessor(uncond_action)
+                action_tensors.append(
+                    processed_uncond + self.acp_inference.cfg_beta * (processed_cond - processed_uncond)
+                )
+            # 截断后，剩余旧动作不再保留，下一次请求必须基于新 observation 重推理。
+            self._clear_buffered_select_actions(self.cond_policy_runtime_state)
+            self._clear_buffered_select_actions(self.uncond_policy_runtime_state)
+        else:
+            remaining = min(
+                self._get_available_buffered_select_actions(),
+                max_remaining_actions,
+            )
+            for _ in range(remaining):
+                queued_action = self._pop_buffered_select_action()
+                if queued_action is None:
+                    break
+                action_tensors.append(self.postprocessor(queued_action))
+            # 截断后，剩余旧动作不再保留，下一次请求必须基于新 observation 重推理。
+            self._clear_buffered_select_actions()
+
+        buffered_actions = [
+            TimedAction(
+                timestamp=observation_t.get_timestamp() + i * self.config.environment_dt,
+                timestep=observation_t.get_timestep() + i,
+                action=self._postprocess_policy_action(action_tensor),
+            )
+            for i, action_tensor in enumerate(action_tensors)
+        ]
+        self.last_processed_obs = observation_t
+        self.logger.info(
+            "Buffered select_action #%s generated | buffered_actions=%d",
+            observation_t.get_timestep(),
+            len(buffered_actions),
+        )
+        return BufferedActions(
+            observation_timestep=observation_t.get_timestep(),
+            actions=buffered_actions,
+        )
 
     def _predict_action_chunk(self, observation_t: TimedObservation) -> list[TimedAction]:
         """Predict an action chunk based on an observation.
@@ -341,22 +782,55 @@ class PolicyServer(services_pb2_grpc.AsyncInferenceServicer):
         """
         """1. Prepare observation"""
         start_prepare = time.perf_counter()
-        observation: Observation = raw_observation_to_observation(
-            observation_t.get_observation(),
-            self.lerobot_features,
-            self.policy_image_features,
-        )
+        if observation_t.should_reset_policy():
+            self._reset_policy_runtime_state()
+        raw = observation_t.get_observation()
+        if self.policy_type == "evo1":
+            observation = prepare_observation_for_inference(
+                make_lerobot_observation(raw, self.lerobot_features),
+                torch.device(self.device), raw.get("task"),
+            )
+        else:
+            observation = raw_observation_to_observation(raw, self.lerobot_features, self.policy_image_features, rename_map=self.rename_map)
+        raw_observation = dict(observation_t.get_observation())
+        positive_raw_observation = None
+        if self.acp_inference.enable and self.acp_inference.use_cfg and self.acp_inference.velocity_cfg:
+            task = raw_observation.get("task", "")
+            positive_raw_observation = dict(raw_observation)
+            positive_raw_observation["task"] = build_acp_tagged_task(task, is_positive=True)
+
         prepare_time = time.perf_counter() - start_prepare
 
         """2. Apply preprocessor"""
         start_preprocess = time.perf_counter()
-        observation = self.preprocessor(observation)
+        cfg_positive_observation = None
+        if positive_raw_observation is None:
+            observation = self.preprocessor(observation)
+        else:
+            observation, cfg_positive_observation = prepare_guidance_batches(
+                observation, self.preprocessor, getattr(self.policy.config, "task_field", "task"),
+                task, positive_raw_observation["task"],
+            )
         self.last_processed_obs: TimedObservation = observation_t
         preprocessing_time = time.perf_counter() - start_preprocess
 
         """3. Get action chunk"""
         start_inference = time.perf_counter()
-        action_tensor = self._get_action_chunk(observation)
+        reference = getattr(observation_t, "rtc_reference", None)
+        if reference is not None:
+            action_tensor = self._get_action_chunk(observation, **self._rtc_guidance(reference))
+        elif cfg_positive_observation is None:
+            action_tensor = self._get_action_chunk(observation)
+        else:
+            action_tensor = self._get_action_chunk(observation, cfg_positive_observation)
+        if self.rtc_config is not None:
+            # Keep the acknowledged predecessor as well as the new candidate. The client may
+            # discard a late candidate and reference the predecessor again.
+            previous_id = reference.previous_chunk_id if reference is not None else None
+            self.rtc_chunks = {
+                key: chunk for key, chunk in self.rtc_chunks.items() if key == previous_id
+            }
+            self.rtc_chunks[observation_t.get_timestep()] = action_tensor.detach().clone()
         inference_time = time.perf_counter() - start_inference
         self.logger.info(
             f"Preprocessing and inference took {inference_time:.4f}s, action shape: {action_tensor.shape}"

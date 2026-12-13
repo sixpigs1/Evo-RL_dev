@@ -64,6 +64,10 @@ class PolicyServerConfig:
         default=DEFAULT_OBS_QUEUE_TIMEOUT, metadata={"help": "Timeout for observation queue in seconds"}
     )
 
+    evo1_vlm_model_name: str | None = None
+    evo1_use_flash_attn: bool = True
+    evo1_action_smoothing_indices: list[int] = field(default_factory=list)
+
     def __post_init__(self):
         """Validate configuration after initialization."""
         if self.port < 1 or self.port > 65535:

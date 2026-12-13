@@ -37,7 +37,8 @@ TRAIN_CONFIG_NAME = "train_config.json"
 class ACPConfig:
     enable: bool = False
     indicator_field: str = "complementary_info.acp_indicator"
-    indicator_dropout_prob: float = 0.0
+    indicator_dropout_prob: float = 0.1
+    tag_negative_prompts: bool = False
 
 
 @dataclass

@@ -318,6 +318,8 @@ class FlowmatchingActionHead(nn.Module):
         state: torch.Tensor = None,
         embodiment_id: torch.LongTensor = None,
         action_mask: torch.Tensor = None,
+        positive_tokens: torch.Tensor | None = None,
+        cfg_beta: float = 1.0,
     ):
         if action_mask is None:
             raise ValueError("action_mask must be provided for inference with flow matching.")
@@ -331,6 +333,8 @@ class FlowmatchingActionHead(nn.Module):
         if state is not None and self.state_encoder is not None:
             state_emb = self.state_encoder(state, embodiment_id).unsqueeze(1)
             context_tokens = torch.cat([context_tokens, state_emb], dim=1)
+            if positive_tokens is not None:
+                positive_tokens = torch.cat([positive_tokens, state_emb], dim=1)
 
         action_dim_total = getattr(self.config, "action_dim", None)
         if action_dim_total is None:
@@ -362,19 +366,10 @@ class FlowmatchingActionHead(nn.Module):
         time_indices = (t_vals * 1000).long()
         all_time_embs = self.time_pos_enc(1000)[0, time_indices, :].to(device=device, dtype=context_tokens.dtype)
 
-        for i in range(num_steps):
-            time_emb = all_time_embs[i].unsqueeze(0).expand(batch_size, -1)
-
-            if self.horizon > 1 and self.action_encoder is not None:
-                action_tokens = self.action_encoder(action_seq, embodiment_id)
-            else:
-                if self.single_action_proj is None:
-                    raise RuntimeError("single_action_proj is not initialized for single-step inference/training.")
-                action_tokens = self.single_action_proj(action_seq)
-
+        def velocity(action_tokens, context, time_emb):
             x = action_tokens
             for block in self.transformer_blocks:
-                x = block(x, context_tokens, time_emb)
+                x = block(x, context, time_emb)
             x = self.norm_out(x)
 
             if self.horizon > 1:
@@ -387,7 +382,22 @@ class FlowmatchingActionHead(nn.Module):
             else:
                 x_pooled = x.squeeze(1)
 
-            pred = self.mlp_head(x_pooled, embodiment_id)
+            return self.mlp_head(x_pooled, embodiment_id)
+
+        for i in range(num_steps):
+            time_emb = all_time_embs[i].unsqueeze(0).expand(batch_size, -1)
+
+            if self.horizon > 1 and self.action_encoder is not None:
+                action_tokens = self.action_encoder(action_seq, embodiment_id)
+            else:
+                if self.single_action_proj is None:
+                    raise RuntimeError("single_action_proj is not initialized for single-step inference/training.")
+                action_tokens = self.single_action_proj(action_seq)
+
+            pred = velocity(action_tokens, context_tokens, time_emb)
+            if positive_tokens is not None:
+                positive = velocity(action_tokens, positive_tokens, time_emb)
+                pred = pred + cfg_beta * (positive - pred)
 
             action = action + dt * pred
             action = action * flat_action_mask

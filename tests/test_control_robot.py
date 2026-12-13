@@ -109,6 +109,34 @@ def test_record_and_resume(tmp_path):
     assert dataset.meta.total_tasks == 1
 
 
+def test_record_skips_empty_episode_before_outcome_callback(tmp_path):
+    cfg = RecordConfig(
+        robot=MockRobotConfig(),
+        teleop=MockTeleopConfig(),
+        play_sounds=False,
+        dataset=DatasetRecordConfig(
+            repo_id=DUMMY_REPO_ID, single_task="Empty attempt", root=tmp_path / "empty",
+            num_episodes=1, push_to_hub=False,
+        ),
+    )
+
+    def stop_without_frames(**kwargs):
+        kwargs["events"]["stop_recording"] = True
+
+    with (
+        patch("lerobot.scripts.lerobot_record.record_loop", side_effect=stop_without_frames),
+        patch(
+            "lerobot.scripts.lerobot_record.init_keyboard_listener",
+            return_value=(None, {"stop_recording": False, "rerecord_episode": False}),
+        ),
+        patch.object(cfg, "_on_record_episode_outcome", create=True) as on_outcome,
+    ):
+        dataset = record(cfg)
+
+    assert dataset.num_episodes == 0
+    on_outcome.assert_not_called()
+
+
 def test_record_adds_episode_success_and_collector_policy_id(tmp_path):
     robot_cfg = MockRobotConfig()
     teleop_cfg = MockTeleopConfig()
