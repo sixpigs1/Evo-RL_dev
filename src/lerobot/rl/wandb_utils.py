@@ -220,6 +220,16 @@ class SwanLabLogger:
         self.job_name = cfg.job_name
         self.env_fps = cfg.env.fps if cfg.env else None
 
+        if self.cfg.mode == "local":
+            self._run = swanlab.init(
+                project=self.cfg.project, experiment_name=self.job_name,
+                description=self.cfg.notes, logdir=str(cfg.output_dir / "swanlog"),
+                config=cfg.to_dict(), mode="local",
+            )
+            self.cfg.run_id = self._run.id
+            logging.info("Local SwanLab run %s", self._run.id)
+            return
+
         swanlab.login(api_key=os.environ["SWANLAB_API_KEY"], save=False)
         import inspect
 
@@ -311,6 +321,6 @@ def make_logger(cfg: TrainPipelineConfig) -> WandBLogger | SwanLabLogger | None:
     if not (cfg.wandb.enable and cfg.wandb.project):
         return None
 
-    if os.getenv("SWANLAB_API_KEY"):
+    if cfg.wandb.mode == "local" or os.getenv("SWANLAB_API_KEY"):
         return SwanLabLogger(cfg)
     return WandBLogger(cfg)

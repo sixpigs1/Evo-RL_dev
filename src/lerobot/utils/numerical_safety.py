@@ -1,12 +1,20 @@
 """Stop every DDP rank before a non-finite loss or gradient reaches the optimizer."""
 
 import json
+import logging
 import os
 import time
 from pathlib import Path
 
 import torch
 from torch.distributed.algorithms.ddp_comm_hooks.default_hooks import allreduce_hook
+
+
+def finite_mask(value: torch.Tensor) -> torch.Tensor:
+    # Avoid the MUSA isfinite decomposition's synchronized copies in gradient checks.
+    if value.device.type == "musa" and value.dtype in (torch.float16, torch.bfloat16, torch.float32):
+        return value.abs().lt(float("inf"))
+    return torch.isfinite(value)
 
 
 def _cpu(value):
@@ -20,7 +28,7 @@ def _cpu(value):
 
 
 def inspect_gradient_bucket(checks, bucket):
-    checks.append(torch.isfinite(bucket.buffer()).all())
+    checks.append(finite_mask(bucket.buffer()).all())
     return allreduce_hook(None, bucket)
 
 
@@ -43,7 +51,7 @@ def require_finite(
 ):
     # All ranks must participate, including ranks whose local value is finite.
     # Raising on only one rank before backward would strand the other DDP ranks.
-    finite = torch.isfinite(value.detach()).all().to(device=accelerator.device, dtype=torch.int32)
+    finite = finite_mask(value.detach()).all().to(device=accelerator.device, dtype=torch.int32)
     count = accelerator.reduce(finite, reduction="sum")
     if int(count.item()) == accelerator.num_processes:
         return
@@ -54,7 +62,7 @@ def require_finite(
         directory.mkdir(parents=True, exist_ok=True)
         unwrapped = accelerator.unwrap_model(policy)
         bad_gradients = [name for name, p in unwrapped.named_parameters()
-                         if p.grad is not None and not torch.isfinite(p.grad).all()]
+                         if p.grad is not None and not finite_mask(p.grad).all()]
         artifact = dict(phase=phase, step=step, rank=rank, value=_cpu(value),
                         batch=_cpu(batch), rng_before_forward=rng,
                         nonfinite_gradients=bad_gradients)
@@ -82,3 +90,18 @@ def require_finite(
             time.sleep(1)
         message += f"; complete diagnostic snapshot in {directory}"
     raise FloatingPointError(message)
+
+@torch.no_grad()
+def report_gradient_spike(policy, native_norm, step, rank):
+    """Compare the same reduced gradients using FP32 before clipping."""
+    named = [(name, param.grad) for name, param in policy.named_parameters() if param.grad is not None]
+    norms = torch.stack([torch.linalg.vector_norm(grad, dtype=torch.float32) for _, grad in named])
+    values, indices = norms.topk(min(8, len(named)))
+    top = [
+        {"parameter": named[index][0], "fp32_norm": value}
+        for value, index in zip(values.cpu().tolist(), indices.cpu().tolist(), strict=True)
+    ]
+    logging.warning("GRAD_SPIKE %s", json.dumps({
+        "step": step, "rank": rank, "preclip_native_norm": native_norm.item(),
+        "preclip_fp32_norm": torch.linalg.vector_norm(norms).item(), "top_parameters": top,
+    }))

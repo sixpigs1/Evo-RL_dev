@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 
 import logging
+import os
+from pathlib import Path
 import time
 from contextlib import nullcontext
 from pprint import pformat
@@ -22,7 +24,8 @@ from lerobot.rl.wandb_utils import make_logger
 from lerobot.utils.devices import report_musa_memory, report_musa_parameter_sync, validate_runtime_device
 from lerobot.utils.import_utils import register_third_party_plugins
 from lerobot.utils.logging_utils import AverageMeter, MetricsTracker
-from lerobot.utils.random_utils import save_distributed_rng_state, set_seed
+from lerobot.utils.numerical_safety import finite_mask, inspect_gradient_bucket, require_finite
+from lerobot.utils.random_utils import deserialize_rng_state, save_distributed_rng_state, serialize_rng_state, set_seed
 from lerobot.utils.train_utils import (
     get_step_checkpoint_dir,
     load_training_state,
@@ -41,16 +44,36 @@ def update_policy(
     accelerator: Accelerator,
     lr_scheduler=None,
     lock=None,
+    failure_dir=None,
+    update_step=None,
+    bucket_checks=None,
 ) -> tuple[MetricsTracker, dict]:
     start_time = time.perf_counter()
     policy.train()
 
+    rng = serialize_rng_state() if failure_dir else None
     with accelerator.autocast():
         loss, output_dict = policy.forward(batch)
 
+    if failure_dir:
+        safety = dict(accelerator=accelerator, policy=policy, batch=batch, step=update_step,
+                      failure_dir=failure_dir, rng=rng, optimizer=optimizer, scheduler=lr_scheduler)
+        require_finite(loss, phase="loss", **safety)
     accelerator.backward(loss)
 
-    if grad_clip_norm > 0:
+    if failure_dir:
+        if bucket_checks is not None:
+            local = torch.stack(bucket_checks)
+            bucket_checks.clear()
+            require_finite(torch.where(local, 0.0, float("nan")), phase="before gradient reduction", **safety)
+        gradients = [p.grad for p in policy.parameters() if p.grad is not None]
+        finite = torch.stack([finite_mask(g).all() for g in gradients])
+        require_finite(torch.where(finite, 0.0, float("nan")), phase="after gradient reduction", **safety)
+        grad_norm = torch.nn.utils.get_total_norm(gradients)
+        require_finite(grad_norm, phase="before gradient clipping", **safety)
+        if grad_clip_norm > 0:
+            torch.nn.utils.clip_grads_with_norm_(policy.parameters(), grad_clip_norm, grad_norm)
+    elif grad_clip_norm > 0:
         grad_norm = accelerator.clip_grad_norm_(policy.parameters(), grad_clip_norm)
     else:
         grad_norm = torch.nn.utils.clip_grad_norm_(
@@ -99,6 +122,7 @@ def value_train(
     if is_main_process:
         logging.info(pformat(cfg.to_dict()))
 
+    accelerator.wait_for_everyone()
     wandb_logger = make_logger(cfg) if is_main_process else None
     if wandb_logger is None and is_main_process:
         logging.info(colored("Logs will be saved locally.", "yellow", attrs=["bold"]))
@@ -212,6 +236,29 @@ def value_train(
     value_model, optimizer, dataloader, lr_scheduler = accelerator.prepare(
         value_model, optimizer, dataloader, lr_scheduler
     )
+    failure_dir = None
+    bucket_checks = None
+    replay = None
+    if device.type == "musa":
+        if accelerator.scaler is not None:
+            raise RuntimeError("Value MUSA recovery requires unscaled gradients")
+        failure_dir = Path(cfg.output_dir) / "numerical_failures"
+        if accelerator.num_processes > 1:
+            bucket_checks = []
+            value_model.register_comm_hook(bucket_checks, inspect_gradient_bucket)
+        if os.getenv("EVORL_VALUE_REPLAY"):
+            directory = Path(os.environ["EVORL_VALUE_REPLAY"])
+            if cfg.resume or not (directory / "complete.json").is_file():
+                raise ValueError("Replay needs a complete snapshot and resume=false")
+            state = torch.load(directory / "pre-update-state.pt", map_location="cpu", weights_only=True)
+            accelerator.unwrap_model(value_model).load_state_dict(state["model"])
+            optimizer.load_state_dict(state["optimizer"])
+            lr_scheduler.load_state_dict(state["scheduler"])
+            step = state["step"] - 1
+            del state
+            replay = torch.load(directory / f"rank-{accelerator.process_index}.pt",
+                                map_location=device, weights_only=True)
+            logging.info("Replaying value update %d", step + 1)
     dl_iter = cycle(dataloader)
 
     value_model.train()
@@ -243,10 +290,15 @@ def value_train(
 
     for _ in range(step, cfg.steps):
         start_time = time.perf_counter()
-        batch = next(dl_iter)
-        if value_target_raw_batch_hook is not None:
-            batch = value_target_raw_batch_hook(batch, step)
-        batch = preprocessor(batch)
+        if replay is not None:
+            batch = replay["batch"]
+            deserialize_rng_state({k: v.cpu() for k, v in replay["rng_before_forward"].items()})
+            replay = None
+        else:
+            batch = next(dl_iter)
+            if value_target_raw_batch_hook is not None:
+                batch = value_target_raw_batch_hook(batch, step)
+            batch = preprocessor(batch)
 
         if is_main_process and not logged_first_prompt and cfg.value.task_field in batch:
             task_batch = batch[cfg.value.task_field]
@@ -270,6 +322,9 @@ def value_train(
             cfg.optimizer.grad_clip_norm,
             accelerator=accelerator,
             lr_scheduler=lr_scheduler,
+            failure_dir=failure_dir,
+            update_step=step + 1,
+            bucket_checks=bucket_checks,
         )
 
         step += 1
