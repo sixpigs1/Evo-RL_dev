@@ -25,7 +25,12 @@ from lerobot.utils.devices import report_musa_memory, report_musa_parameter_sync
 from lerobot.utils.import_utils import register_third_party_plugins
 from lerobot.utils.logging_utils import AverageMeter, MetricsTracker
 from lerobot.utils.numerical_safety import finite_mask, inspect_gradient_bucket, require_finite
-from lerobot.utils.random_utils import deserialize_rng_state, save_distributed_rng_state, serialize_rng_state, set_seed
+from lerobot.utils.random_utils import (
+    deserialize_rng_state,
+    save_distributed_rng_state,
+    serialize_rng_state,
+    set_seed,
+)
 from lerobot.utils.train_utils import (
     get_step_checkpoint_dir,
     load_training_state,
