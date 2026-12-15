@@ -352,7 +352,7 @@ def value_train(
 
         step += 1
         train_tracker.step()
-        is_log_step = cfg.log_freq > 0 and step % cfg.log_freq == 0 and is_main_process
+        is_log_step = cfg.log_freq > 0 and (step == 1 or step % cfg.log_freq == 0) and is_main_process
         is_saving_step = step % cfg.save_freq == 0 or step == cfg.steps
 
         if is_log_step:

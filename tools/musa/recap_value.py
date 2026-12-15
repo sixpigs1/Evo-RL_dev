@@ -37,8 +37,11 @@ def main():
     if ranks not in (1, 2, 4, 8) or len(set(devices)) != ranks:
         parser.error("Select 1, 2, 4 or 8 unique cards")
     cfg = json.loads(args.config.read_text())
-    if cfg["resume"] or cfg["wandb"]["mode"] != "local" or cfg["value"]["device"] != "musa":
-        parser.error("Expected a fresh MUSA configuration with local SwanLab")
+    if cfg["resume"] or cfg["wandb"]["mode"] not in ("local", "online") or cfg["value"]["device"] != "musa":
+        parser.error("Expected a fresh MUSA configuration with local or online SwanLab")
+    online = cfg["wandb"]["mode"] == "online"
+    if online and not os.getenv("SWANLAB_API_KEY"):
+        parser.error("Online SwanLab requires SWANLAB_API_KEY")
     folder = Path(cfg["output_dir"]).resolve()
     storage = Path(os.getenv("EVORL_STORAGE", "/workspace/storage"))
     if not set(devices) <= set("01234567"):
@@ -52,6 +55,12 @@ def main():
     attempted = set()
     job = cfg["job_name"]
     for number in range(cfg["steps"] + 1):
+        if online:
+            import time
+            while subprocess.run(["timeout", "10", "getent", "ahostsv4", "api.swanlab.cn"],
+                                 stdout=subprocess.DEVNULL).returncode:
+                print("Waiting for SwanLab DNS", flush=True)
+                time.sleep(60)
         subprocess.run([sys.executable, "tools/musa/gpu_guard.py", "--devices", args.devices,
                         "--timeout", "0"], cwd=ROOT, check=True)
         output = folder / f"attempt-{number:03d}"
@@ -67,6 +76,12 @@ def main():
         if result.returncode == 0:
             print(f"Completed {output}")
             return
+        if online and not (output / "numerical_failures").exists():
+            log_text = output.with_suffix(".log").read_text(errors="replace")
+            if "NameResolutionError" in log_text and "api.swanlab.cn" in log_text and "Start value training" not in log_text:
+                print("Retrying SwanLab startup after DNS failure", flush=True)
+                time.sleep(60)
+                continue
         step, snapshot = verified_snapshot(output, ranks)
         if step in attempted:
             raise RuntimeError(f"Repeated nonfinite update {step}: {snapshot}")
