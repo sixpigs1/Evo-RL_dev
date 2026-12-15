@@ -2,9 +2,9 @@
 
 import logging
 import os
-from pathlib import Path
 import time
 from contextlib import nullcontext
+from pathlib import Path
 from pprint import pformat
 from typing import Any
 
@@ -56,8 +56,16 @@ def update_policy(
         loss, output_dict = policy.forward(batch)
 
     if failure_dir:
-        safety = dict(accelerator=accelerator, policy=policy, batch=batch, step=update_step,
-                      failure_dir=failure_dir, rng=rng, optimizer=optimizer, scheduler=lr_scheduler)
+        safety = {
+            "accelerator": accelerator,
+            "policy": policy,
+            "batch": batch,
+            "step": update_step,
+            "failure_dir": failure_dir,
+            "rng": rng,
+            "optimizer": optimizer,
+            "scheduler": lr_scheduler,
+        }
         require_finite(loss, phase="loss", **safety)
     accelerator.backward(loss)
 
@@ -91,8 +99,9 @@ def update_policy(
     if has_method(accelerator.unwrap_model(policy, keep_fp32_wrapper=True), "update"):
         accelerator.unwrap_model(policy, keep_fp32_wrapper=True).update()
 
-    train_metrics.loss = loss.item()
-    train_metrics.grad_norm = grad_norm.item()
+    train_metrics.loss, train_metrics.grad_norm = torch.stack(
+        [loss.detach().float(), grad_norm.detach().float()]
+    ).tolist()
     train_metrics.lr = optimizer.param_groups[0]["lr"]
     train_metrics.update_s = time.perf_counter() - start_time
     return train_metrics, output_dict
@@ -230,11 +239,12 @@ def value_train(
         pin_memory=device.type == "cuda",
         drop_last=False,
         prefetch_factor=2 if cfg.num_workers > 0 else None,
+        persistent_workers=device.type == "musa" and cfg.num_workers > 0,
     )
 
     accelerator.wait_for_everyone()
     value_model, optimizer, dataloader, lr_scheduler = accelerator.prepare(
-        value_model, optimizer, dataloader, lr_scheduler
+        value_model, optimizer, dataloader, lr_scheduler,
     )
     failure_dir = None
     bucket_checks = None
@@ -287,6 +297,9 @@ def value_train(
         )
 
     logged_first_prompt = False
+    if device.type == "musa":
+        probe = next(p for p in value_model.parameters() if p.requires_grad)
+        initial_sample = probe.detach().flatten()[:4096].clone()
 
     for _ in range(step, cfg.steps):
         start_time = time.perf_counter()
@@ -296,6 +309,11 @@ def value_train(
             replay = None
         else:
             batch = next(dl_iter)
+            if device.type == "musa" and step == 0:
+                indices = accelerator.gather(batch["index"].reshape(-1).to(device))
+                if is_main_process:
+                    logging.info("First global batch: %d frames, %d distinct indices",
+                                 indices.numel(), len(set(indices.cpu().tolist())))
             if value_target_raw_batch_hook is not None:
                 batch = value_target_raw_batch_hook(batch, step)
             batch = preprocessor(batch)
@@ -377,6 +395,8 @@ def value_train(
             preprocessor.push_to_hub(cfg.value.repo_id)
 
     accelerator.wait_for_everyone()
+    if device.type == "musa":
+        logging.info("First trainable tensor changed: %s", not torch.equal(initial_sample, probe.detach().flatten()[:4096]))
     report_musa_parameter_sync(value_model, accelerator)
     report_musa_memory(accelerator)
     accelerator.end_training()
