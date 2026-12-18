@@ -824,6 +824,7 @@ def record(cfg: RecordConfig) -> LeRobotDataset | None:
                 start_in_teleop=cfg.rlt.start_in_teleop,
                 intervention_action_blend_time_s=cfg.rlt.intervention_action_blend_time_s,
                 play_sounds=cfg.play_sounds,
+                timeout_is_failure=cfg.enable_episode_outcome_labeling,
             )
 
         def _current_episode_frame_count() -> int:

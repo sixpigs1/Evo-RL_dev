@@ -7,10 +7,16 @@ from evo_rlt.adapters.lerobot.record import hil, loop
 
 
 @pytest.mark.parametrize("parallel", [False, True])
-def test_so_feedback_and_intervention_use_measured_joint_positions(monkeypatch, tmp_path, parallel):
+@pytest.mark.parametrize(
+    ("termination", "expected_outcome"),
+    [("timeout", loop.EPISODE_FAILURE), ("exit_early", None), ("success", loop.EPISODE_SUCCESS)],
+)
+def test_so_feedback_and_intervention_use_measured_joint_positions(
+    monkeypatch, tmp_path, parallel, termination, expected_outcome
+):
     events = {"exit_early": False}
     signals = (
-        "start_rl_phase", "toggle_intervention", None, "toggle_intervention", "start_rl_phase", "exit_early"
+        "start_rl_phase", "toggle_intervention", None, "toggle_intervention", "start_rl_phase", None
     )
     joint = "left_shoulder_pan.pos"
 
@@ -29,6 +35,11 @@ def test_so_feedback_and_intervention_use_measured_joint_positions(monkeypatch, 
             self.sent.append(action[joint])
             if signals[index] is not None:
                 events[signals[index]] = True
+            if index == len(signals) - 1:
+                if termination == "exit_early":
+                    events["exit_early"] = True
+                elif termination == "success":
+                    events["episode_outcome"] = loop.EPISODE_SUCCESS
             return action
 
     class Leader:
@@ -83,6 +94,7 @@ def test_so_feedback_and_intervention_use_measured_joint_positions(monkeypatch, 
     robot, leader, policy, dataset = Robot(), Leader(), Policy(), Dataset()
     replay = []
     monkeypatch.setattr(loop, "Teleoperator", Leader)
+    monkeypatch.setattr(loop, "time", SimpleNamespace(perf_counter=lambda: len(robot.sent)))
     monkeypatch.setattr(loop, "precise_sleep", lambda duration: None)
     monkeypatch.setattr(
         loop, "_predict_policy_action_with_acp_inference", lambda **kw: torch.tensor([[20 + policy.phase]])
@@ -103,7 +115,8 @@ def test_so_feedback_and_intervention_use_measured_joint_positions(monkeypatch, 
             postprocessor=processor,
             dataset=dataset,
             single_task="test handoff",
-            control_time_s=1,
+            control_time_s=7 if termination == "exit_early" else 6,
+            timeout_is_failure=True,
             policy_sync_executor=executor,
             rlt_online_collector=SimpleNamespace(on_frame=lambda **kwargs: replay.append(kwargs)),
             rl_phase_key_toggles_critical_phase=True,
@@ -112,6 +125,7 @@ def test_so_feedback_and_intervention_use_measured_joint_positions(monkeypatch, 
         )
     finally:
         executor.shutdown()
+    assert events.get("episode_outcome") == expected_outcome
     assert robot.sent == [20, 21, 12, 15, 21, 20]
     assert leader.feedback == [10, 11, 14, 15]
     assert [frame["source_type"] for frame in replay] == [0, 1, 2, 2, 1, 0]

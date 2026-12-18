@@ -220,6 +220,7 @@ def record_loop(
     start_in_teleop: bool = False,
     intervention_action_blend_time_s: float = 0.0,
     play_sounds: bool = True,
+    timeout_is_failure: bool = False,
 ):
     if intervention_action_blend_time_s < 0:
         raise ValueError("intervention_action_blend_time_s must be >= 0")
@@ -869,6 +870,17 @@ def record_loop(
             _perf_fh.flush()
 
         timestamp = time.perf_counter() - start_episode_t
+
+    else:
+        if (
+            timeout_is_failure
+            and get_episode_frame_index() > 0
+            and final_outcome is None
+            and not events.get("episode_outcome")
+            and not any(events.get(key) for key in ("exit_early", "stop_recording", "rerecord_episode"))
+        ):
+            events["episode_outcome"] = EPISODE_FAILURE
+            logging.info("Episode reached its time limit. Saving as failure.")
 
     # Finalize toggle-mode episode end: stop intervention, switch RLT back to
     # VLA mode, and tag both the critical phase interval and the episode with
