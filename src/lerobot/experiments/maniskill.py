@@ -134,7 +134,8 @@ class ManiSkillEnvironment:
             raise ImportError(
                 "Install ManiSkill in its separate runtime; see docs/maniskill_experiments.md"
             ) from exc
-        self.env = gym.make(
+        self.env = self._make_native_env(
+            gym,
             env_id,
             num_envs=1,
             sim_backend=sim_backend,
@@ -190,6 +191,9 @@ class ManiSkillEnvironment:
     @property
     def spec(self):
         return copy.deepcopy(self._spec)
+
+    def _make_native_env(self, gym, env_id, **kwargs):
+        return gym.make(env_id, **kwargs)
 
     def _observation(self, raw):
         result, parts = {}, []

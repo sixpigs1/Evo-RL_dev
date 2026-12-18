@@ -164,3 +164,6 @@ No automatic Git pull occurs while an experiment is executing. Pull/merge and
 resolve collaborator changes before modifying the code, then keep that code fixed
 throughout a run. The development commits for this feature were made after pulls;
 Git conflicts must be left for human inspection rather than overwritten.
+
+
+For household Fetch tasks, see [ManiSkill-HAB integration](mshab_experiments.md). HAB uses the same Environment protocol and runner.

@@ -611,3 +611,6 @@ A second adapter supports single-CPU ManiSkill tasks through the same Environmen
 contract. See [ManiSkill integration](docs/maniskill_experiments.md) and
 `examples/experiments/maniskill_bc.json` for installation, native action/reward
 semantics, checkpoint limitations and a complete smoke workflow.
+
+
+For household Fetch tasks, see [ManiSkill-HAB integration](docs/mshab_experiments.md). HAB uses the same Environment protocol and runner.

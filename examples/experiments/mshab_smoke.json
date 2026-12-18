@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "name": "mshab_tidy_house_interface_smoke",
+  "seed": 0,
+  "output_root": "../../outputs/experiments",
+  "environment": {
+    "factory": "lerobot.experiments.mshab:make_mshab",
+    "parameters": {
+      "task": "tidy_house",
+      "subtask": "sequential",
+      "split": "val",
+      "plan_indices": [
+        0
+      ],
+      "max_episode_steps": 4,
+      "render_backend": "none"
+    }
+  },
+  "stages": [
+    {
+      "id": "collect",
+      "kind": "collect",
+      "algorithm": {
+        "factory": "lerobot.experiments.algorithms:RandomActions"
+      },
+      "episodes": 1,
+      "max_steps": 4
+    },
+    {
+      "id": "train",
+      "kind": "train",
+      "algorithm": {
+        "factory": "lerobot.experiments.algorithms:LinearBC",
+        "parameters": {
+          "action_scale": 1.0,
+          "learning_rate": 0.001
+        }
+      },
+      "dataset": {
+        "format": "npz",
+        "path": "${stages.collect.dataset}"
+      },
+      "training": {
+        "mode": "offline",
+        "updates": 4,
+        "batch_size": 2
+      },
+      "checkpoint_every": 2
+    },
+    {
+      "id": "evaluate",
+      "kind": "evaluate",
+      "algorithm": {
+        "factory": "lerobot.experiments.algorithms:LinearBC",
+        "parameters": {
+          "action_scale": 1.0,
+          "learning_rate": 0.001
+        }
+      },
+      "checkpoint": "${stages.train.checkpoint}",
+      "episodes": 1,
+      "start_seed": 10000,
+      "max_steps": 4
+    }
+  ]
+}

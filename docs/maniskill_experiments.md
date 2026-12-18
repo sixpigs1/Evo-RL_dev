@@ -146,3 +146,6 @@ See docs/validation/maniskill_20261218 for retained actual evidence.
 - [Observation and privileged state](https://maniskill.readthedocs.io/en/latest/user_guide/concepts/observation.html)
 - [macOS installation](https://maniskill.readthedocs.io/en/latest/user_guide/getting_started/macos_install.html)
 - [Native state APIs](https://github.com/mani-skill/ManiSkill/blob/main/mani_skill/envs/sapien_env.py)
+
+
+For household Fetch tasks, see [ManiSkill-HAB integration](mshab_experiments.md). HAB uses the same Environment protocol and runner.
