@@ -151,6 +151,7 @@ sarm = ["lerobot[transformers-dep]", "faker>=33.0.0,<35.0.0", "matplotlib>=3.10.
 xvla = ["lerobot[transformers-dep]"]
 mujoco = ["mujoco==3.4.0", "scipy>=1.10.1,<2"]
 maniskill = ["mani_skill-nightly==2026.8.2.400", "sapien==3.0.3"]
+maniskill-experts = ["lerobot[maniskill]", "mplib==0.1.1; sys_platform == 'linux' and platform_machine == 'x86_64'", "svgpathtools>=1.6,<2", "numpy>=1.26,<2"]
 mshab = ["lerobot[maniskill]", "mshab @ git+https://github.com/arth-shukla/mshab.git@e9ff3d23496d38e4431c8d913e147ffa007f7f72"]
 hilserl = ["lerobot[transformers-dep]", "gym-hil>=0.1.13,<0.2.0", "lerobot[grpcio-dep]", "lerobot[placo-dep]"]
 

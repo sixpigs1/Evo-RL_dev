@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "name": "maniskill_pickcube_expert_bc",
+  "seed": 0,
+  "output_root": "../../outputs/experiments",
+  "environment": {
+    "factory": "lerobot.experiments.maniskill:make_maniskill",
+    "parameters": {
+      "env_id": "PickCube-v1",
+      "robot_uids": "panda",
+      "control_mode": "pd_joint_pos",
+      "reward_mode": "normalized_dense",
+      "obs_mode": "state_dict",
+      "state_keys": [
+        "agent.qpos",
+        "agent.qvel",
+        "extra.tcp_pose",
+        "extra.obj_pose",
+        "extra.goal_pos",
+        "extra.is_grasped"
+      ],
+      "render_backend": "none",
+      "max_episode_steps": 200
+    }
+  },
+  "stages": [
+    {
+      "id": "collect",
+      "kind": "collect",
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "max_steps": 200
+    },
+    {
+      "id": "expert_reference",
+      "kind": "evaluate",
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 10000,
+      "max_steps": 200
+    },
+    {
+      "id": "train",
+      "kind": "train",
+      "algorithm": {
+        "factory": "lerobot.experiments.algorithms:LinearBC",
+        "parameters": {
+          "action_scale": 1.0,
+          "learning_rate": 0.01
+        }
+      },
+      "dataset": {
+        "format": "npz",
+        "path": "${stages.collect.dataset}"
+      },
+      "training": {
+        "mode": "offline",
+        "updates": 100,
+        "batch_size": 16
+      },
+      "checkpoint_every": 5
+    },
+    {
+      "id": "evaluate",
+      "kind": "evaluate",
+      "algorithm": {
+        "factory": "lerobot.experiments.algorithms:LinearBC",
+        "parameters": {
+          "action_scale": 1.0,
+          "learning_rate": 0.01
+        }
+      },
+      "checkpoint": "${stages.train.checkpoint}",
+      "episodes": 3,
+      "start_seed": 10000,
+      "max_steps": 200
+    }
+  ]
+}

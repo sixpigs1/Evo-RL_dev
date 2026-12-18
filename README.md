@@ -614,3 +614,6 @@ semantics, checkpoint limitations and a complete smoke workflow.
 
 
 For household Fetch tasks, see [ManiSkill-HAB integration](docs/mshab_experiments.md). HAB uses the same Environment protocol and runner.
+
+
+For task/robot-specific automatic expert selection, see [ManiSkill experts](docs/maniskill_experts.md).

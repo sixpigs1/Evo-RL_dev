@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "name": "maniskill_official_expert_checks",
+  "seed": 0,
+  "output_root": "../../outputs/experiments",
+  "stages": [
+    {
+      "id": "pickcube",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "PickCube-v1",
+          "robot_uids": "panda",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 500
+    },
+    {
+      "id": "pushcube",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "PushCube-v1",
+          "robot_uids": "panda",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 500
+    },
+    {
+      "id": "stackcube",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "StackCube-v1",
+          "robot_uids": "panda",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 500
+    },
+    {
+      "id": "placesphere",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "PlaceSphere-v1",
+          "robot_uids": "panda",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 500
+    },
+    {
+      "id": "peginsertionside",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "PegInsertionSide-v1",
+          "robot_uids": "panda",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 500
+    },
+    {
+      "id": "plugcharger",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "PlugCharger-v1",
+          "robot_uids": "panda",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 500
+    },
+    {
+      "id": "pullcube",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "PullCube-v1",
+          "robot_uids": "panda",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 500
+    },
+    {
+      "id": "pullcubetool",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "PullCubeTool-v1",
+          "robot_uids": "panda",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 500
+    },
+    {
+      "id": "liftpegupright",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "LiftPegUpright-v1",
+          "robot_uids": "panda",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 500
+    },
+    {
+      "id": "stackpyramid",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "StackPyramid-v1",
+          "robot_uids": "panda",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 1200,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 1200
+    },
+    {
+      "id": "drawtriangle",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "DrawTriangle-v1",
+          "robot_uids": "panda_stick",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 1500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 1500
+    },
+    {
+      "id": "drawsvg",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "DrawSVG-v1",
+          "robot_uids": "panda_stick",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 5000,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 3,
+      "start_seed": 0,
+      "max_steps": 5000
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+FROM --platform=linux/amd64 python:3.11-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libegl1 libglib2.0-0 libvulkan1 libgomp1 && rm -rf /var/lib/apt/lists/*
+RUN python -m pip install --timeout 180 --retries 8 --progress-bar off --no-cache-dir torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cpu
+RUN python -m pip install --timeout 180 --retries 8 --progress-bar off --no-cache-dir mani_skill-nightly==2026.8.2.400 sapien==3.0.3 mplib==0.1.1 numpy==1.26.4 'packaging<26' pytest svgpathtools ruff
+ENV PYTHONPATH=/workspace/src PYTHONDONTWRITEBYTECODE=1
+WORKDIR /workspace
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*

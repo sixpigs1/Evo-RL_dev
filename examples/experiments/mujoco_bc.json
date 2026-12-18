@@ -11,7 +11,7 @@
     {
       "id": "collect",
       "kind": "collect",
-      "algorithm": {"factory": "lerobot.experiments.algorithms:ScriptedExpert"},
+      "algorithm": {"factory": "lerobot.experiments.experts:make_expert"},
       "episodes": 3,
       "max_steps": 100
     },

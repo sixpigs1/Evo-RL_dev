@@ -167,3 +167,6 @@ Git conflicts must be left for human inspection rather than overwritten.
 
 
 For household Fetch tasks, see [ManiSkill-HAB integration](mshab_experiments.md). HAB uses the same Environment protocol and runner.
+
+
+For task/robot-specific automatic expert selection, see [ManiSkill experts](maniskill_experts.md).

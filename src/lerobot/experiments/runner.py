@@ -114,6 +114,9 @@ def _native(stage, stage_dir, base, seed, record, persist, resume):
         record["environment_spec"] = env.spec
         persist()
         algorithm = make_algorithm(stage["algorithm"]["factory"], context)
+        if hasattr(algorithm, "expert_selection"):
+            record["expert_selection"] = copy.deepcopy(algorithm.expert_selection)
+            persist()
         checkpoint_path = stage_dir / "checkpoint.pkl"
         checkpoint = None
         if resume and checkpoint_path.exists() and stage["kind"] != "evaluate":
@@ -235,6 +238,8 @@ def _native(stage, stage_dir, base, seed, record, persist, resume):
                 "failure_reason": failure_reason or ("timeout" if truncated else ""),
                 "seconds": time.perf_counter() - started,
             }
+            if hasattr(algorithm, "expert_diagnostics"):
+                row["expert"] = copy.deepcopy(algorithm.expert_diagnostics)
             state["results"].append(row)
             state["episodes"] += 1
             if stage["kind"] == "collect":
