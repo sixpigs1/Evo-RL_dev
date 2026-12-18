@@ -1,0 +1,37 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.algorithms:LinearBC",
+    "parameters": {
+      "action_scale": 1.0,
+      "learning_rate": 0.01
+    }
+  },
+  "checkpoint_every": 5,
+  "dataset": {
+    "format": "npz",
+    "path": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/maniskill_verified_dfd2a79/stages/collect/dataset.npz"
+  },
+  "environment": {
+    "factory": "lerobot.experiments.maniskill:make_maniskill",
+    "parameters": {
+      "control_mode": "pd_joint_delta_pos",
+      "env_id": "PickCube-v1",
+      "max_episode_steps": 8,
+      "obs_mode": "state_dict",
+      "render_backend": "none",
+      "reward_mode": "normalized_dense",
+      "robot_uids": "panda",
+      "state_keys": [
+        "agent.qpos",
+        "agent.qvel"
+      ]
+    }
+  },
+  "id": "train",
+  "kind": "train",
+  "training": {
+    "batch_size": 4,
+    "mode": "offline",
+    "updates": 20
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "controller": "lerobot.experiments.algorithms:LinearBC",
+  "episodes": 2,
+  "per_episode": [
+    {
+      "episode": 0,
+      "failure_reason": "timeout",
+      "reward": 0.5154330506920815,
+      "seconds": 0.008280875161290169,
+      "seed": 10000,
+      "steps": 8,
+      "success": false
+    },
+    {
+      "episode": 1,
+      "failure_reason": "timeout",
+      "reward": 0.5144494697451591,
+      "seconds": 0.008246750105172396,
+      "seed": 10001,
+      "steps": 8,
+      "success": false
+    }
+  ],
+  "success_rate": 0.0,
+  "successes": 0
+}

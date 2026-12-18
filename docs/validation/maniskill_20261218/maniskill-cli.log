@@ -1,0 +1,55 @@
+/Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/上海交通大学(最新)/学习文件(学科内容)/Programming&AI/Research/RealWorld-RL/.venv-maniskill-macos/lib/python3.11/site-packages/sapien/wrapper/pinocchio_model.py:299: UserWarning: pinnochio package is not installed, robotics functionalities will not be available
+  warnings.warn(
+[33;1m2026-12-18 09:31:51,698 - mani_skill  - WARNING - Detected MacOS system, forcing render backend to be sapien_cpu and render device to be MacOS compatible.[0m
+[2026-12-18 09:31:51.771] [svulkan2] [error] Validation layer VK_LAYER_KHRONOS_validation is not available and skipped.
+[33;1m2026-12-18 09:31:52,442 - mani_skill  - WARNING - Detected MacOS system, forcing render backend to be sapien_cpu and render device to be MacOS compatible.[0m
+[2026-12-18 09:31:52.524] [svulkan2] [error] Validation layer VK_LAYER_KHRONOS_validation is not available and skipped.
+[33;1m2026-12-18 09:31:52,915 - mani_skill  - WARNING - Detected MacOS system, forcing render backend to be sapien_cpu and render device to be MacOS compatible.[0m
+[2026-12-18 09:31:52.990] [svulkan2] [error] Validation layer VK_LAYER_KHRONOS_validation is not available and skipped.
+{"run_id": "maniskill_verified_dfd2a79", "status": "succeeded"}
+vkCreateDevice layer callstack setup to:
+   <Application>
+     ||
+   <Loader>
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
+vkCreateDevice layer callstack setup to:
+   <Application>
+     ||
+   <Loader>
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
+vkCreateDevice layer callstack setup to:
+   <Application>
+     ||
+   <Loader>
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
+{"run_id": "maniskill_verified_dfd2a79", "status": "succeeded"}

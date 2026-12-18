@@ -1,0 +1,510 @@
+{
+  "implementation_commit": "dfd2a79e9c4156d948d24fc11198e3b9646cf775",
+  "regression_tests": {
+    "experiment_suite": 48,
+    "original_mujoco_and_platform_suite": 69,
+    "unique_total": 117
+  },
+  "maniskill": {
+    "implementation_commit": "dfd2a79e9c4156d948d24fc11198e3b9646cf775",
+    "git_clean": true,
+    "run_dir": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/maniskill_verified_dfd2a79",
+    "status": "succeeded",
+    "resume_preserved_all_stage_files_and_mtimes": true,
+    "stages": {
+      "collect": {
+        "status": "succeeded",
+        "attempts": 1,
+        "summary": {
+          "controller": "lerobot.experiments.algorithms:RandomActions",
+          "episodes": 2,
+          "per_episode": [
+            {
+              "episode": 0,
+              "failure_reason": "timeout",
+              "reward": 0.7010985836386681,
+              "seconds": 0.01020687515847385,
+              "seed": 0,
+              "steps": 8,
+              "success": false
+            },
+            {
+              "episode": 1,
+              "failure_reason": "timeout",
+              "reward": 0.5551999285817146,
+              "seconds": 0.007766125025227666,
+              "seed": 1,
+              "steps": 8,
+              "success": false
+            }
+          ],
+          "success_rate": 0.0,
+          "successes": 0
+        },
+        "metrics_rows": 2,
+        "environment_spec": {
+          "action_bounds": {
+            "high": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "low": [
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0
+            ]
+          },
+          "action_semantics": "pd_joint_delta_pos",
+          "action_shape": [
+            8
+          ],
+          "backend": "maniskill",
+          "effective_backend": {
+            "data_device": "cpu",
+            "physics": "physx_cpu",
+            "rendering": "sapien_cpu"
+          },
+          "frequencies_hz": {
+            "control_freq": 20,
+            "sim_freq": 100
+          },
+          "observations": {
+            "observation.state": [
+              18
+            ]
+          },
+          "privileged_state_selected": false,
+          "settings": {
+            "cameras": null,
+            "control_mode": "pd_joint_delta_pos",
+            "env_id": "PickCube-v1",
+            "env_kwargs": {},
+            "max_episode_steps": 8,
+            "num_envs": 1,
+            "obs_mode": "state_dict",
+            "render_backend": "none",
+            "reward_mode": "normalized_dense",
+            "robot_uids": "panda",
+            "sim_backend": "physx_cpu",
+            "state_keys": [
+              "agent.qpos",
+              "agent.qvel"
+            ]
+          },
+          "snapshot_strategy": "verified_episode_replay",
+          "versions": {
+            "gymnasium": "1.4.0",
+            "maniskill": "2026.8.2.400",
+            "sapien": "3.0.3",
+            "torch": "2.7.1"
+          }
+        }
+      },
+      "evaluate": {
+        "status": "succeeded",
+        "attempts": 1,
+        "summary": {
+          "controller": "lerobot.experiments.algorithms:LinearBC",
+          "episodes": 2,
+          "per_episode": [
+            {
+              "episode": 0,
+              "failure_reason": "timeout",
+              "reward": 0.5154330506920815,
+              "seconds": 0.008280875161290169,
+              "seed": 10000,
+              "steps": 8,
+              "success": false
+            },
+            {
+              "episode": 1,
+              "failure_reason": "timeout",
+              "reward": 0.5144494697451591,
+              "seconds": 0.008246750105172396,
+              "seed": 10001,
+              "steps": 8,
+              "success": false
+            }
+          ],
+          "success_rate": 0.0,
+          "successes": 0
+        },
+        "metrics_rows": 2,
+        "environment_spec": {
+          "action_bounds": {
+            "high": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "low": [
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0
+            ]
+          },
+          "action_semantics": "pd_joint_delta_pos",
+          "action_shape": [
+            8
+          ],
+          "backend": "maniskill",
+          "effective_backend": {
+            "data_device": "cpu",
+            "physics": "physx_cpu",
+            "rendering": "sapien_cpu"
+          },
+          "frequencies_hz": {
+            "control_freq": 20,
+            "sim_freq": 100
+          },
+          "observations": {
+            "observation.state": [
+              18
+            ]
+          },
+          "privileged_state_selected": false,
+          "settings": {
+            "cameras": null,
+            "control_mode": "pd_joint_delta_pos",
+            "env_id": "PickCube-v1",
+            "env_kwargs": {},
+            "max_episode_steps": 8,
+            "num_envs": 1,
+            "obs_mode": "state_dict",
+            "render_backend": "none",
+            "reward_mode": "normalized_dense",
+            "robot_uids": "panda",
+            "sim_backend": "physx_cpu",
+            "state_keys": [
+              "agent.qpos",
+              "agent.qvel"
+            ]
+          },
+          "snapshot_strategy": "verified_episode_replay",
+          "versions": {
+            "gymnasium": "1.4.0",
+            "maniskill": "2026.8.2.400",
+            "sapien": "3.0.3",
+            "torch": "2.7.1"
+          }
+        }
+      },
+      "train": {
+        "status": "succeeded",
+        "attempts": 1,
+        "summary": {
+          "interactions": 0,
+          "mode": "offline",
+          "updates": 20
+        },
+        "metrics_rows": 20,
+        "environment_spec": {
+          "action_bounds": {
+            "high": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "low": [
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0,
+              -1.0
+            ]
+          },
+          "action_semantics": "pd_joint_delta_pos",
+          "action_shape": [
+            8
+          ],
+          "backend": "maniskill",
+          "effective_backend": {
+            "data_device": "cpu",
+            "physics": "physx_cpu",
+            "rendering": "sapien_cpu"
+          },
+          "frequencies_hz": {
+            "control_freq": 20,
+            "sim_freq": 100
+          },
+          "observations": {
+            "observation.state": [
+              18
+            ]
+          },
+          "privileged_state_selected": false,
+          "settings": {
+            "cameras": null,
+            "control_mode": "pd_joint_delta_pos",
+            "env_id": "PickCube-v1",
+            "env_kwargs": {},
+            "max_episode_steps": 8,
+            "num_envs": 1,
+            "obs_mode": "state_dict",
+            "render_backend": "none",
+            "reward_mode": "normalized_dense",
+            "robot_uids": "panda",
+            "sim_backend": "physx_cpu",
+            "state_keys": [
+              "agent.qpos",
+              "agent.qvel"
+            ]
+          },
+          "snapshot_strategy": "verified_episode_replay",
+          "versions": {
+            "gymnasium": "1.4.0",
+            "maniskill": "2026.8.2.400",
+            "sapien": "3.0.3",
+            "torch": "2.7.1"
+          }
+        },
+        "first_loss": 0.31205350176387436,
+        "last_loss": 0.3872569557129059
+      }
+    }
+  },
+  "mujoco": {
+    "implementation_commit": "dfd2a79e9c4156d948d24fc11198e3b9646cf775",
+    "git_clean": true,
+    "run_dir": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/outputs/experiments/mujoco_verified_dfd2a79",
+    "status": "succeeded",
+    "resume_preserved_all_stage_files_and_mtimes": true,
+    "stages": {
+      "collect": {
+        "status": "succeeded",
+        "attempts": 1,
+        "summary": {
+          "controller": "lerobot.experiments.algorithms:ScriptedExpert",
+          "episodes": 3,
+          "per_episode": [
+            {
+              "episode": 0,
+              "failure_reason": "",
+              "reward": 1.0,
+              "seconds": 0.0034485410433262587,
+              "seed": 0,
+              "steps": 12,
+              "success": true
+            },
+            {
+              "episode": 1,
+              "failure_reason": "",
+              "reward": 1.0,
+              "seconds": 0.002637708093971014,
+              "seed": 1,
+              "steps": 12,
+              "success": true
+            },
+            {
+              "episode": 2,
+              "failure_reason": "",
+              "reward": 1.0,
+              "seconds": 0.002645040862262249,
+              "seed": 2,
+              "steps": 12,
+              "success": true
+            }
+          ],
+          "success_rate": 1.0,
+          "successes": 3
+        },
+        "metrics_rows": 3,
+        "environment_spec": {
+          "action_names": [
+            "shoulder_pan.pos",
+            "shoulder_lift.pos",
+            "elbow_flex.pos",
+            "wrist_flex.pos",
+            "wrist_roll.pos",
+            "gripper.pos"
+          ],
+          "action_semantics": "absolute_joint_targets",
+          "action_shape": [
+            6
+          ],
+          "instruction": "Move the gripper to the green target.",
+          "menagerie": "eea4c7431b63da8278b0ff31638e0b0e941cec0e",
+          "mujoco": "3.4.0",
+          "observations": {
+            "observation.state": [
+              6
+            ]
+          },
+          "robot": {
+            "base_positions": [],
+            "base_yaws": [],
+            "calibration_version": "menagerie-default",
+            "camera_views": {},
+            "embodiment": "so101",
+            "episode_steps": 100,
+            "fps": 30,
+            "instruction": null,
+            "joint_mappings": {},
+            "randomization": 0.015,
+            "so101_use_degrees": false,
+            "task": "reach",
+            "task_difficulty": "nominal"
+          },
+          "scene_version": 1
+        }
+      },
+      "evaluate": {
+        "status": "succeeded",
+        "attempts": 1,
+        "summary": {
+          "controller": "lerobot.experiments.algorithms:LinearBC",
+          "episodes": 3,
+          "per_episode": [
+            {
+              "episode": 0,
+              "failure_reason": "timeout",
+              "reward": 0.0,
+              "seconds": 0.01634504203684628,
+              "seed": 10000,
+              "steps": 100,
+              "success": false
+            },
+            {
+              "episode": 1,
+              "failure_reason": "timeout",
+              "reward": 0.0,
+              "seconds": 0.01718616602011025,
+              "seed": 10001,
+              "steps": 100,
+              "success": false
+            },
+            {
+              "episode": 2,
+              "failure_reason": "timeout",
+              "reward": 0.0,
+              "seconds": 0.017272499855607748,
+              "seed": 10002,
+              "steps": 100,
+              "success": false
+            }
+          ],
+          "success_rate": 0.0,
+          "successes": 0
+        },
+        "metrics_rows": 3,
+        "environment_spec": {
+          "action_names": [
+            "shoulder_pan.pos",
+            "shoulder_lift.pos",
+            "elbow_flex.pos",
+            "wrist_flex.pos",
+            "wrist_roll.pos",
+            "gripper.pos"
+          ],
+          "action_semantics": "absolute_joint_targets",
+          "action_shape": [
+            6
+          ],
+          "instruction": "Move the gripper to the green target.",
+          "menagerie": "eea4c7431b63da8278b0ff31638e0b0e941cec0e",
+          "mujoco": "3.4.0",
+          "observations": {
+            "observation.state": [
+              6
+            ]
+          },
+          "robot": {
+            "base_positions": [],
+            "base_yaws": [],
+            "calibration_version": "menagerie-default",
+            "camera_views": {},
+            "embodiment": "so101",
+            "episode_steps": 100,
+            "fps": 30,
+            "instruction": null,
+            "joint_mappings": {},
+            "randomization": 0.015,
+            "so101_use_degrees": false,
+            "task": "reach",
+            "task_difficulty": "nominal"
+          },
+          "scene_version": 1
+        }
+      },
+      "train": {
+        "status": "succeeded",
+        "attempts": 1,
+        "summary": {
+          "interactions": 0,
+          "mode": "offline",
+          "updates": 100
+        },
+        "metrics_rows": 100,
+        "environment_spec": {
+          "action_names": [
+            "shoulder_pan.pos",
+            "shoulder_lift.pos",
+            "elbow_flex.pos",
+            "wrist_flex.pos",
+            "wrist_roll.pos",
+            "gripper.pos"
+          ],
+          "action_semantics": "absolute_joint_targets",
+          "action_shape": [
+            6
+          ],
+          "instruction": "Move the gripper to the green target.",
+          "menagerie": "eea4c7431b63da8278b0ff31638e0b0e941cec0e",
+          "mujoco": "3.4.0",
+          "observations": {
+            "observation.state": [
+              6
+            ]
+          },
+          "robot": {
+            "base_positions": [],
+            "base_yaws": [],
+            "calibration_version": "menagerie-default",
+            "camera_views": {},
+            "embodiment": "so101",
+            "episode_steps": 100,
+            "fps": 30,
+            "instruction": null,
+            "joint_mappings": {},
+            "randomization": 0.015,
+            "so101_use_degrees": false,
+            "task": "reach",
+            "task_difficulty": "nominal"
+          },
+          "scene_version": 1
+        },
+        "first_loss": 0.2855341708407715,
+        "last_loss": 0.1348625103534953
+      }
+    }
+  }
+}

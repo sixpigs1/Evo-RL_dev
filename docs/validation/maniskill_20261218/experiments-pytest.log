@@ -1,0 +1,68 @@
+................................................                         [100%]
+=============================== warnings summary ===============================
+tests/experiments/test_maniskill_integration.py::test_real_snapshot_replay_and_following_transition
+  /Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/上海交通大学(最新)/学习文件(学科内容)/Programming&AI/Research/RealWorld-RL/.venv-maniskill-macos/lib/python3.11/site-packages/sapien/wrapper/pinocchio_model.py:299: UserWarning: pinnochio package is not installed, robotics functionalities will not be available
+    warnings.warn(
+
+tests/experiments/test_maniskill_integration.py: 81 warnings
+  /Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/上海交通大学(最新)/学习文件(学科内容)/Programming&AI/Research/RealWorld-RL/.venv-maniskill-macos/lib/python3.11/site-packages/mani_skill/agents/base_agent.py:328: DeprecationWarning: __array_wrap__ must accept context and return_scalar arguments (positionally) in the future. (Deprecated NumPy 2.0)
+    if np.isnan(action).any():
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+48 passed, 82 warnings in 19.38s
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
+vkCreateDevice layer callstack setup to:
+   <Application>
+     ||
+   <Loader>
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
+vkCreateDevice layer callstack setup to:
+   <Application>
+     ||
+   <Loader>
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
+vkCreateDevice layer callstack setup to:
+   <Application>
+     ||
+   <Loader>
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
