@@ -45,6 +45,9 @@ A Linux GPU runner would require a separately designed batched loop; selecting
 a GPU string here is rejected. The robot is Fetch with native
 pd_joint_delta_pos controls by default, including the mobile base and gripper.
 The actual action shape/bounds and frequencies are recorded by the adapter.
+In the tested configuration there are 13 normalized controls: seven arm joint
+deltas, one gripper position, three head/torso joint deltas, and two base velocity
+controls. The controller name does not mean that the base is position-controlled.
 This does not reuse the Panda PickCube action dimensions or SO-101 targets.
 
 For more than one scene, the default sets

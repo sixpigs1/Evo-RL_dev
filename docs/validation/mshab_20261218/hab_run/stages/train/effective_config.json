@@ -1,0 +1,34 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.algorithms:LinearBC",
+    "parameters": {
+      "action_scale": 1.0,
+      "learning_rate": 0.001
+    }
+  },
+  "checkpoint_every": 2,
+  "dataset": {
+    "format": "npz",
+    "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/collect/dataset.npz"
+  },
+  "environment": {
+    "factory": "lerobot.experiments.mshab:make_mshab",
+    "parameters": {
+      "max_episode_steps": 4,
+      "plan_indices": [
+        0
+      ],
+      "render_backend": "none",
+      "split": "val",
+      "subtask": "sequential",
+      "task": "tidy_house"
+    }
+  },
+  "id": "train",
+  "kind": "train",
+  "training": {
+    "batch_size": 2,
+    "mode": "offline",
+    "updates": 4
+  }
+}

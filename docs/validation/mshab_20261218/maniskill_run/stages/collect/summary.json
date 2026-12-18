@@ -1,0 +1,26 @@
+{
+  "controller": "lerobot.experiments.algorithms:RandomActions",
+  "episodes": 2,
+  "per_episode": [
+    {
+      "episode": 0,
+      "failure_reason": "timeout",
+      "reward": 0.7010985836386681,
+      "seconds": 0.013444584095850587,
+      "seed": 0,
+      "steps": 8,
+      "success": false
+    },
+    {
+      "episode": 1,
+      "failure_reason": "timeout",
+      "reward": 0.5551999285817146,
+      "seconds": 0.008321915986016393,
+      "seed": 1,
+      "steps": 8,
+      "success": false
+    }
+  ],
+  "success_rate": 0.0,
+  "successes": 0
+}

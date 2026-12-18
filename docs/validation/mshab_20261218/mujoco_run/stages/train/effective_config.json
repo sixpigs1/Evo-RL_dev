@@ -1,0 +1,30 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.algorithms:LinearBC",
+    "parameters": {
+      "learning_rate": 0.01
+    }
+  },
+  "checkpoint_every": 20,
+  "dataset": {
+    "format": "npz",
+    "path": "/private/tmp/evo-mshab-final-evidence/mujoco-run/stages/collect/dataset.npz"
+  },
+  "environment": {
+    "factory": "lerobot.experiments.environments:make_mujoco",
+    "parameters": {
+      "robot": {
+        "embodiment": "so101",
+        "episode_steps": 100,
+        "task": "reach"
+      }
+    }
+  },
+  "id": "train",
+  "kind": "train",
+  "training": {
+    "batch_size": 16,
+    "mode": "offline",
+    "updates": 100
+  }
+}

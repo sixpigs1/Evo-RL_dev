@@ -1,0 +1,24 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.algorithms:LinearBC",
+    "parameters": {
+      "learning_rate": 0.01
+    }
+  },
+  "checkpoint": "/private/tmp/evo-mshab-final-evidence/mujoco-run/stages/train/checkpoint.pkl",
+  "environment": {
+    "factory": "lerobot.experiments.environments:make_mujoco",
+    "parameters": {
+      "robot": {
+        "embodiment": "so101",
+        "episode_steps": 100,
+        "task": "reach"
+      }
+    }
+  },
+  "episodes": 3,
+  "id": "evaluate",
+  "kind": "evaluate",
+  "max_steps": 100,
+  "start_seed": 10000
+}

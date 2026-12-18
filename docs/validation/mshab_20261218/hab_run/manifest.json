@@ -1,0 +1,573 @@
+{
+  "base_dir": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/examples/experiments",
+  "config_sha256": "62a01dfe09138d709818184a7263100924441fc3652a94301a3d3ea367a82a50",
+  "created_at": "2026-12-18T03:04:32.786590+00:00",
+  "finished_at": "2026-12-18T03:04:45.987749+00:00",
+  "git": {
+    "commit": "5eaf9c63b570b97eff352c960b8b9f1b811e72b3",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "root": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev",
+    "untracked_sources": []
+  },
+  "packages": {
+    "Farama-Notifications": "0.0.6",
+    "GitPython": "3.2.1",
+    "ImageIO": "2.38.2",
+    "Jinja2": "3.1.6",
+    "MarkupSafe": "3.0.4",
+    "PyYAML": "6.0.5",
+    "Pygments": "2.21.0",
+    "absl-py": "2.5.1",
+    "anyio": "4.16.0",
+    "arm_pytorch_utilities": "0.5.0",
+    "asttokens": "3.0.2",
+    "certifi": "2026.11.20",
+    "charset-normalizer": "3.5.3",
+    "click": "8.5.1",
+    "cloudpickle": "3.1.3",
+    "contourpy": "1.3.3",
+    "cycler": "0.12.1",
+    "dacite": "1.9.3",
+    "defusedxml": "0.7.1",
+    "docstring_parser": "0.18.0",
+    "executing": "2.3.0",
+    "filelock": "4.6.2",
+    "fonttools": "4.69.1",
+    "fsspec": "2026.9.0",
+    "gitdb": "4.0.12",
+    "gymnasium": "1.4.0",
+    "h11": "0.16.0",
+    "h5py": "3.16.0",
+    "hf-xet": "1.8.2",
+    "httpcore2": "2.18.1",
+    "httpx2": "2.18.1",
+    "huggingface_hub": "2.8.0",
+    "idna": "3.22",
+    "imageio-ffmpeg": "0.8.2",
+    "importlib_resources": "7.1.0",
+    "iniconfig": "2.3.1",
+    "ipython": "9.19.1",
+    "ipython_pygments_lexers": "1.2.0",
+    "jedi": "0.20.2",
+    "kiwisolver": "1.5.1",
+    "lxml": "6.2.1",
+    "mani_skill-nightly": "2026.8.2.400",
+    "matplotlib": "3.11.2",
+    "matplotlib-inline": "0.2.2",
+    "mpmath": "1.3.0",
+    "mshab": "0.0.1",
+    "networkx": "3.6.1",
+    "numpy": "2.4.6",
+    "nvidia-ml-py": "13.620.70",
+    "opencv-python": "5.1.0.95",
+    "packaging": "25.0",
+    "parso": "0.8.8",
+    "pexpect": "4.9.0",
+    "pillow": "13.0.0",
+    "pip": "24.0",
+    "pluggy": "1.7.0",
+    "prompt_toolkit": "3.0.53",
+    "psutil": "7.2.2",
+    "ptyprocess": "0.7.0",
+    "pure_eval": "0.2.4",
+    "pyparsing": "3.3.4",
+    "pyperclip": "1.11.0",
+    "pytest": "8.4.2",
+    "python-dateutil": "4.0.0",
+    "pytorch-kinematics": "0.7.6",
+    "pytorch-seed": "0.2.0",
+    "requests": "2.34.2",
+    "ruff": "0.17.8",
+    "sapien": "3.0.3",
+    "scipy": "1.17.1",
+    "setuptools": "79.0.1",
+    "shortuuid": "1.0.13",
+    "smmap": "5.0.3",
+    "stack-data": "0.6.3",
+    "sympy": "1.14.0",
+    "tabulate": "0.10.0",
+    "torch": "2.7.1",
+    "torchvision": "0.22.1",
+    "tqdm": "4.70.2",
+    "traitlets": "5.16.1",
+    "transforms3d": "0.4.2",
+    "trimesh": "5.2.5",
+    "truststore": "0.10.5",
+    "typeguard": "4.7.0",
+    "typing_extensions": "4.16.0",
+    "tyro": "1.0.17",
+    "tzdata": "2026.6",
+    "urllib3": "2.8.1",
+    "wcwidth": "0.9.6"
+  },
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "python": "3.11.17 (main, Oct  9 2026, 15:10:32) [Clang 22.1.3 ]",
+  "run_id": "hab-run",
+  "runtime": {},
+  "schema_version": 1,
+  "seed": 0,
+  "stages": {
+    "collect": {
+      "artifacts": {
+        "dataset": {
+          "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/collect/dataset.npz",
+          "sha256": "81c224c455d2c68f2efc5f372f95699e027217f9e13ae7d94a2a91014a52d730"
+        },
+        "metrics": {
+          "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/collect/metrics.jsonl",
+          "sha256": "30c81761f967a7025998610d33222d2c1c4a1513f3d3dae4ec2bc5a1495d6243"
+        },
+        "summary": {
+          "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/collect/summary.json",
+          "sha256": "49e5a8b35ff2e75fbf7e29dcc2dcb07fa00e8b60fcd33cf278d06c59d5c4ef6a"
+        }
+      },
+      "attempts": 1,
+      "environment_spec": {
+        "action_bounds": {
+          "high": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "low": [
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0
+          ]
+        },
+        "action_semantics": "pd_joint_delta_pos",
+        "action_shape": [
+          13
+        ],
+        "backend": "maniskill_hab",
+        "effective_backend": {
+          "data_device": "cpu",
+          "physics": "physx_cpu",
+          "rendering": "sapien_cpu"
+        },
+        "frequencies_hz": {
+          "control_freq": 20,
+          "sim_freq": 100
+        },
+        "observations": {
+          "observation.state": [
+            42
+          ],
+          "observation.task": [
+            6
+          ]
+        },
+        "privileged_state_selected": true,
+        "settings": {
+          "cameras": null,
+          "control_mode": "pd_joint_delta_pos",
+          "env_id": "SequentialTask-v0",
+          "env_kwargs": {
+            "randomize_build_configs_per_env": true,
+            "require_build_configs_repeated_equally_across_envs": false
+          },
+          "hab": {
+            "asset_dir": "/Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/\u4e0a\u6d77\u4ea4\u901a\u5927\u5b66(\u6700\u65b0)/\u5b66\u4e60\u6587\u4ef6(\u5b66\u79d1\u5185\u5bb9)/Programming&AI/Research/RealWorld-RL/.simulation-assets/mshab-smoke/data",
+            "include_task_progress": true,
+            "mshab_source_sha256": "ff870548a537234601277685f2144e6d128e8fb166fa761d4b2bb6012c8f8f0a",
+            "mshab_version": "0.0.1",
+            "plan_indices": [
+              0
+            ],
+            "scene_builder": "ReplicaCADTidyHouseVal",
+            "selected_plan_count": 1,
+            "spawn_data_path": null,
+            "spawn_data_sha256": null,
+            "split": "val",
+            "subtask": "sequential",
+            "task": "tidy_house",
+            "task_plan_path": "/Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/\u4e0a\u6d77\u4ea4\u901a\u5927\u5b66(\u6700\u65b0)/\u5b66\u4e60\u6587\u4ef6(\u5b66\u79d1\u5185\u5bb9)/Programming&AI/Research/RealWorld-RL/.simulation-assets/mshab-smoke/data/scene_datasets/replica_cad_dataset/rearrange/task_plans/tidy_house/sequential/val/all.json",
+            "task_plan_sha256": "fb76fcbd8ad6c6e372035c695e3d325b820cbba8cfdd58d019f92fa77b33379e"
+          },
+          "max_episode_steps": 4,
+          "num_envs": 1,
+          "obs_mode": "state_dict",
+          "render_backend": "none",
+          "reward_mode": "sparse",
+          "robot_uids": "fetch",
+          "sim_backend": "physx_cpu",
+          "state_keys": [
+            "agent.qpos",
+            "agent.qvel",
+            "extra.tcp_pose_wrt_base",
+            "extra.obj_pose_wrt_base",
+            "extra.goal_pos_wrt_base",
+            "extra.is_grasped"
+          ]
+        },
+        "snapshot_strategy": "verified_episode_replay",
+        "task_progress_order": [
+          "pick",
+          "place",
+          "navigate",
+          "open",
+          "close",
+          "complete"
+        ],
+        "versions": {
+          "gymnasium": "1.4.0",
+          "maniskill": "2026.8.2.400",
+          "sapien": "3.0.3",
+          "torch": "2.7.1"
+        }
+      },
+      "finished_at": "2026-12-18T03:04:39.715308+00:00",
+      "outputs": {
+        "dataset": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/collect/dataset.npz",
+        "metrics": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/collect/metrics.jsonl",
+        "summary": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/collect/summary.json"
+      },
+      "plugins": {
+        "algorithm": {
+          "factory": "lerobot.experiments.algorithms:RandomActions",
+          "sha256": "702e42f019ca7d694a84e5735f14f685f15d000120c2414146bbeed4bc015436",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/algorithms.py"
+        },
+        "environment": {
+          "factory": "lerobot.experiments.mshab:make_mshab",
+          "sha256": "392b600d65d662e11e51741bfc9da2523aa47e2ef32044ad8ae649101e644f74",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/mshab.py"
+        }
+      },
+      "started_at": "2026-12-18T03:04:32.811194+00:00",
+      "status": "succeeded"
+    },
+    "evaluate": {
+      "artifacts": {
+        "metrics": {
+          "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/evaluate/metrics.jsonl",
+          "sha256": "03c72df551aac9faab4d3734cfdd8ca5e27898bcd07f39c325b12392acafa24c"
+        },
+        "summary": {
+          "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/evaluate/summary.json",
+          "sha256": "c732bdf7497e8d52d6eefc757229e3218c37cba8d5f654b5862dcfefb244fbd1"
+        }
+      },
+      "attempts": 1,
+      "environment_spec": {
+        "action_bounds": {
+          "high": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "low": [
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0
+          ]
+        },
+        "action_semantics": "pd_joint_delta_pos",
+        "action_shape": [
+          13
+        ],
+        "backend": "maniskill_hab",
+        "effective_backend": {
+          "data_device": "cpu",
+          "physics": "physx_cpu",
+          "rendering": "sapien_cpu"
+        },
+        "frequencies_hz": {
+          "control_freq": 20,
+          "sim_freq": 100
+        },
+        "observations": {
+          "observation.state": [
+            42
+          ],
+          "observation.task": [
+            6
+          ]
+        },
+        "privileged_state_selected": true,
+        "settings": {
+          "cameras": null,
+          "control_mode": "pd_joint_delta_pos",
+          "env_id": "SequentialTask-v0",
+          "env_kwargs": {
+            "randomize_build_configs_per_env": true,
+            "require_build_configs_repeated_equally_across_envs": false
+          },
+          "hab": {
+            "asset_dir": "/Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/\u4e0a\u6d77\u4ea4\u901a\u5927\u5b66(\u6700\u65b0)/\u5b66\u4e60\u6587\u4ef6(\u5b66\u79d1\u5185\u5bb9)/Programming&AI/Research/RealWorld-RL/.simulation-assets/mshab-smoke/data",
+            "include_task_progress": true,
+            "mshab_source_sha256": "ff870548a537234601277685f2144e6d128e8fb166fa761d4b2bb6012c8f8f0a",
+            "mshab_version": "0.0.1",
+            "plan_indices": [
+              0
+            ],
+            "scene_builder": "ReplicaCADTidyHouseVal",
+            "selected_plan_count": 1,
+            "spawn_data_path": null,
+            "spawn_data_sha256": null,
+            "split": "val",
+            "subtask": "sequential",
+            "task": "tidy_house",
+            "task_plan_path": "/Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/\u4e0a\u6d77\u4ea4\u901a\u5927\u5b66(\u6700\u65b0)/\u5b66\u4e60\u6587\u4ef6(\u5b66\u79d1\u5185\u5bb9)/Programming&AI/Research/RealWorld-RL/.simulation-assets/mshab-smoke/data/scene_datasets/replica_cad_dataset/rearrange/task_plans/tidy_house/sequential/val/all.json",
+            "task_plan_sha256": "fb76fcbd8ad6c6e372035c695e3d325b820cbba8cfdd58d019f92fa77b33379e"
+          },
+          "max_episode_steps": 4,
+          "num_envs": 1,
+          "obs_mode": "state_dict",
+          "render_backend": "none",
+          "reward_mode": "sparse",
+          "robot_uids": "fetch",
+          "sim_backend": "physx_cpu",
+          "state_keys": [
+            "agent.qpos",
+            "agent.qvel",
+            "extra.tcp_pose_wrt_base",
+            "extra.obj_pose_wrt_base",
+            "extra.goal_pos_wrt_base",
+            "extra.is_grasped"
+          ]
+        },
+        "snapshot_strategy": "verified_episode_replay",
+        "task_progress_order": [
+          "pick",
+          "place",
+          "navigate",
+          "open",
+          "close",
+          "complete"
+        ],
+        "versions": {
+          "gymnasium": "1.4.0",
+          "maniskill": "2026.8.2.400",
+          "sapien": "3.0.3",
+          "torch": "2.7.1"
+        }
+      },
+      "finished_at": "2026-12-18T03:04:45.363314+00:00",
+      "inputs": {
+        "checkpoint": {
+          "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/train/checkpoint.pkl",
+          "sha256": "504547963b3844288973202069d5c9288dd03d4451eb4850dc68867da67db289"
+        }
+      },
+      "outputs": {
+        "metrics": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/evaluate/metrics.jsonl",
+        "summary": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/evaluate/summary.json"
+      },
+      "plugins": {
+        "algorithm": {
+          "factory": "lerobot.experiments.algorithms:LinearBC",
+          "sha256": "702e42f019ca7d694a84e5735f14f685f15d000120c2414146bbeed4bc015436",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/algorithms.py"
+        },
+        "environment": {
+          "factory": "lerobot.experiments.mshab:make_mshab",
+          "sha256": "392b600d65d662e11e51741bfc9da2523aa47e2ef32044ad8ae649101e644f74",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/mshab.py"
+        }
+      },
+      "started_at": "2026-12-18T03:04:42.556433+00:00",
+      "status": "succeeded"
+    },
+    "train": {
+      "artifacts": {
+        "checkpoint": {
+          "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/train/checkpoint.pkl",
+          "sha256": "504547963b3844288973202069d5c9288dd03d4451eb4850dc68867da67db289"
+        },
+        "metrics": {
+          "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/train/metrics.jsonl",
+          "sha256": "81995217ee2ea936cab46de8230c27e3947cdd0d7fdc97854d8cd5a6e5e27542"
+        },
+        "summary": {
+          "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/train/summary.json",
+          "sha256": "41096478cf3ac20e1798be669eb13114cb6186cef402830ba7e9233de5c83fee"
+        }
+      },
+      "attempts": 1,
+      "environment_spec": {
+        "action_bounds": {
+          "high": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "low": [
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0
+          ]
+        },
+        "action_semantics": "pd_joint_delta_pos",
+        "action_shape": [
+          13
+        ],
+        "backend": "maniskill_hab",
+        "effective_backend": {
+          "data_device": "cpu",
+          "physics": "physx_cpu",
+          "rendering": "sapien_cpu"
+        },
+        "frequencies_hz": {
+          "control_freq": 20,
+          "sim_freq": 100
+        },
+        "observations": {
+          "observation.state": [
+            42
+          ],
+          "observation.task": [
+            6
+          ]
+        },
+        "privileged_state_selected": true,
+        "settings": {
+          "cameras": null,
+          "control_mode": "pd_joint_delta_pos",
+          "env_id": "SequentialTask-v0",
+          "env_kwargs": {
+            "randomize_build_configs_per_env": true,
+            "require_build_configs_repeated_equally_across_envs": false
+          },
+          "hab": {
+            "asset_dir": "/Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/\u4e0a\u6d77\u4ea4\u901a\u5927\u5b66(\u6700\u65b0)/\u5b66\u4e60\u6587\u4ef6(\u5b66\u79d1\u5185\u5bb9)/Programming&AI/Research/RealWorld-RL/.simulation-assets/mshab-smoke/data",
+            "include_task_progress": true,
+            "mshab_source_sha256": "ff870548a537234601277685f2144e6d128e8fb166fa761d4b2bb6012c8f8f0a",
+            "mshab_version": "0.0.1",
+            "plan_indices": [
+              0
+            ],
+            "scene_builder": "ReplicaCADTidyHouseVal",
+            "selected_plan_count": 1,
+            "spawn_data_path": null,
+            "spawn_data_sha256": null,
+            "split": "val",
+            "subtask": "sequential",
+            "task": "tidy_house",
+            "task_plan_path": "/Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/\u4e0a\u6d77\u4ea4\u901a\u5927\u5b66(\u6700\u65b0)/\u5b66\u4e60\u6587\u4ef6(\u5b66\u79d1\u5185\u5bb9)/Programming&AI/Research/RealWorld-RL/.simulation-assets/mshab-smoke/data/scene_datasets/replica_cad_dataset/rearrange/task_plans/tidy_house/sequential/val/all.json",
+            "task_plan_sha256": "fb76fcbd8ad6c6e372035c695e3d325b820cbba8cfdd58d019f92fa77b33379e"
+          },
+          "max_episode_steps": 4,
+          "num_envs": 1,
+          "obs_mode": "state_dict",
+          "render_backend": "none",
+          "reward_mode": "sparse",
+          "robot_uids": "fetch",
+          "sim_backend": "physx_cpu",
+          "state_keys": [
+            "agent.qpos",
+            "agent.qvel",
+            "extra.tcp_pose_wrt_base",
+            "extra.obj_pose_wrt_base",
+            "extra.goal_pos_wrt_base",
+            "extra.is_grasped"
+          ]
+        },
+        "snapshot_strategy": "verified_episode_replay",
+        "task_progress_order": [
+          "pick",
+          "place",
+          "navigate",
+          "open",
+          "close",
+          "complete"
+        ],
+        "versions": {
+          "gymnasium": "1.4.0",
+          "maniskill": "2026.8.2.400",
+          "sapien": "3.0.3",
+          "torch": "2.7.1"
+        }
+      },
+      "finished_at": "2026-12-18T03:04:42.555055+00:00",
+      "inputs": {
+        "dataset": {
+          "path": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/collect/dataset.npz",
+          "sha256": "81c224c455d2c68f2efc5f372f95699e027217f9e13ae7d94a2a91014a52d730"
+        }
+      },
+      "outputs": {
+        "checkpoint": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/train/checkpoint.pkl",
+        "metrics": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/train/metrics.jsonl",
+        "summary": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/train/summary.json"
+      },
+      "plugins": {
+        "algorithm": {
+          "factory": "lerobot.experiments.algorithms:LinearBC",
+          "sha256": "702e42f019ca7d694a84e5735f14f685f15d000120c2414146bbeed4bc015436",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/algorithms.py"
+        },
+        "environment": {
+          "factory": "lerobot.experiments.mshab:make_mshab",
+          "sha256": "392b600d65d662e11e51741bfc9da2523aa47e2ef32044ad8ae649101e644f74",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/mshab.py"
+        }
+      },
+      "started_at": "2026-12-18T03:04:39.716817+00:00",
+      "status": "succeeded"
+    }
+  },
+  "status": "succeeded",
+  "updated_at": "2026-12-18T03:04:45.987754+00:00"
+}

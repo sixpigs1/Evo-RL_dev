@@ -1,0 +1,22 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.algorithms:RandomActions"
+  },
+  "environment": {
+    "factory": "lerobot.experiments.mshab:make_mshab",
+    "parameters": {
+      "max_episode_steps": 4,
+      "plan_indices": [
+        0
+      ],
+      "render_backend": "none",
+      "split": "val",
+      "subtask": "sequential",
+      "task": "tidy_house"
+    }
+  },
+  "episodes": 1,
+  "id": "collect",
+  "kind": "collect",
+  "max_steps": 4
+}

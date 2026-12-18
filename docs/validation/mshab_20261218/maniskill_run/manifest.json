@@ -1,0 +1,438 @@
+{
+  "base_dir": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/examples/experiments",
+  "config_sha256": "20cced7b0dba272ac8b6af897bf5696ac81d0163889d2df68003f6b33a0f7b94",
+  "created_at": "2026-12-18T03:04:31.964730+00:00",
+  "finished_at": "2026-12-18T03:04:40.356427+00:00",
+  "git": {
+    "commit": "5eaf9c63b570b97eff352c960b8b9f1b811e72b3",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "root": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev",
+    "untracked_sources": []
+  },
+  "packages": {
+    "Farama-Notifications": "0.0.6",
+    "GitPython": "3.2.1",
+    "ImageIO": "2.38.2",
+    "Jinja2": "3.1.6",
+    "MarkupSafe": "3.0.4",
+    "PyOpenGL": "4.0.0",
+    "PyYAML": "6.0.5",
+    "Pygments": "2.21.0",
+    "absl-py": "2.5.1",
+    "anyio": "4.16.0",
+    "arm_pytorch_utilities": "0.5.0",
+    "asttokens": "3.0.2",
+    "certifi": "2026.11.20",
+    "charset-normalizer": "3.5.3",
+    "click": "8.5.1",
+    "cloudpickle": "3.1.3",
+    "contourpy": "1.3.3",
+    "cycler": "0.12.1",
+    "dacite": "1.9.3",
+    "defusedxml": "0.7.1",
+    "docstring_parser": "0.18.0",
+    "etils": "1.15.0",
+    "executing": "2.3.0",
+    "filelock": "4.6.2",
+    "fonttools": "4.69.1",
+    "fsspec": "2026.9.0",
+    "gitdb": "4.0.12",
+    "glfw": "2.11.1",
+    "gymnasium": "1.4.0",
+    "h11": "0.16.0",
+    "h5py": "3.16.0",
+    "hf-xet": "1.8.2",
+    "httpcore2": "2.18.1",
+    "httpx2": "2.18.1",
+    "huggingface_hub": "2.8.0",
+    "idna": "3.22",
+    "imageio-ffmpeg": "0.8.2",
+    "importlib_resources": "7.1.0",
+    "iniconfig": "2.3.1",
+    "ipython": "9.19.1",
+    "ipython_pygments_lexers": "1.2.0",
+    "jedi": "0.20.2",
+    "kiwisolver": "1.5.1",
+    "lxml": "6.2.1",
+    "mani_skill-nightly": "2026.8.2.400",
+    "matplotlib": "3.11.2",
+    "matplotlib-inline": "0.2.2",
+    "mpmath": "1.3.0",
+    "mujoco": "3.4.0",
+    "networkx": "3.6.1",
+    "numpy": "2.4.6",
+    "nvidia-ml-py": "13.620.70",
+    "opencv-python": "5.1.0.95",
+    "packaging": "25.0",
+    "parso": "0.8.8",
+    "pexpect": "4.9.0",
+    "pillow": "13.0.0",
+    "pip": "24.0",
+    "pluggy": "1.7.0",
+    "prompt_toolkit": "3.0.53",
+    "psutil": "7.2.2",
+    "ptyprocess": "0.7.0",
+    "pure_eval": "0.2.4",
+    "pyparsing": "3.3.4",
+    "pyperclip": "1.11.0",
+    "pytest": "8.4.2",
+    "python-dateutil": "4.0.0",
+    "pytorch-kinematics": "0.7.6",
+    "pytorch-seed": "0.2.0",
+    "requests": "2.34.2",
+    "ruff": "0.14.10",
+    "sapien": "3.0.3",
+    "scipy": "1.17.1",
+    "setuptools": "84.2.1",
+    "smmap": "5.0.3",
+    "stack-data": "0.6.3",
+    "sympy": "1.14.0",
+    "tabulate": "0.10.0",
+    "torch": "2.7.1",
+    "torchvision": "0.22.1",
+    "tqdm": "4.70.2",
+    "traitlets": "5.16.1",
+    "transforms3d": "0.4.2",
+    "trimesh": "5.2.5",
+    "truststore": "0.10.5",
+    "typeguard": "4.7.0",
+    "typing_extensions": "4.16.0",
+    "tyro": "1.0.17",
+    "tzdata": "2026.6",
+    "urllib3": "2.8.1",
+    "wcwidth": "0.9.6",
+    "zipp": "4.1.2"
+  },
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "python": "3.11.17 (main, Oct  9 2026, 15:10:32) [Clang 22.1.3 ]",
+  "run_id": "maniskill-run",
+  "runtime": {},
+  "schema_version": 1,
+  "seed": 0,
+  "stages": {
+    "collect": {
+      "artifacts": {
+        "dataset": {
+          "path": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/collect/dataset.npz",
+          "sha256": "59038511a2046ebc30b89ecec10139b62a496af209db6a945ba400dfc01bf264"
+        },
+        "metrics": {
+          "path": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/collect/metrics.jsonl",
+          "sha256": "3c56cf32096f7a9820b3b8b73705c04e037b6cdb74a2287ad8cc4a0c61f0e409"
+        },
+        "summary": {
+          "path": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/collect/summary.json",
+          "sha256": "5ca48b3c17e7dfdf03f65e828dc9f516d04cdbcad0e84356aa27060971f5103d"
+        }
+      },
+      "attempts": 1,
+      "environment_spec": {
+        "action_bounds": {
+          "high": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "low": [
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0
+          ]
+        },
+        "action_semantics": "pd_joint_delta_pos",
+        "action_shape": [
+          8
+        ],
+        "backend": "maniskill",
+        "effective_backend": {
+          "data_device": "cpu",
+          "physics": "physx_cpu",
+          "rendering": "sapien_cpu"
+        },
+        "frequencies_hz": {
+          "control_freq": 20,
+          "sim_freq": 100
+        },
+        "observations": {
+          "observation.state": [
+            18
+          ]
+        },
+        "privileged_state_selected": false,
+        "settings": {
+          "cameras": null,
+          "control_mode": "pd_joint_delta_pos",
+          "env_id": "PickCube-v1",
+          "env_kwargs": {},
+          "max_episode_steps": 8,
+          "num_envs": 1,
+          "obs_mode": "state_dict",
+          "render_backend": "none",
+          "reward_mode": "normalized_dense",
+          "robot_uids": "panda",
+          "sim_backend": "physx_cpu",
+          "state_keys": [
+            "agent.qpos",
+            "agent.qvel"
+          ]
+        },
+        "snapshot_strategy": "verified_episode_replay",
+        "versions": {
+          "gymnasium": "1.4.0",
+          "maniskill": "2026.8.2.400",
+          "sapien": "3.0.3",
+          "torch": "2.7.1"
+        }
+      },
+      "finished_at": "2026-12-18T03:04:38.387544+00:00",
+      "outputs": {
+        "dataset": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/collect/dataset.npz",
+        "metrics": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/collect/metrics.jsonl",
+        "summary": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/collect/summary.json"
+      },
+      "plugins": {
+        "algorithm": {
+          "factory": "lerobot.experiments.algorithms:RandomActions",
+          "sha256": "702e42f019ca7d694a84e5735f14f685f15d000120c2414146bbeed4bc015436",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/algorithms.py"
+        },
+        "environment": {
+          "factory": "lerobot.experiments.maniskill:make_maniskill",
+          "sha256": "0b5f5a491ff6c250f696158121e04ddb31e3381ce69696d2282fc460aaf5bb9e",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/maniskill.py"
+        }
+      },
+      "started_at": "2026-12-18T03:04:31.989892+00:00",
+      "status": "succeeded"
+    },
+    "evaluate": {
+      "artifacts": {
+        "metrics": {
+          "path": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/evaluate/metrics.jsonl",
+          "sha256": "2150e1ea43fb974485844a64f9da5fae854ac14dfc625b39cd2eb11901fc05f4"
+        },
+        "summary": {
+          "path": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/evaluate/summary.json",
+          "sha256": "6c715989e937bb4fcd5ac5a13994ea2fcaafc15d438f0cee38259f21367ee455"
+        }
+      },
+      "attempts": 1,
+      "environment_spec": {
+        "action_bounds": {
+          "high": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "low": [
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0
+          ]
+        },
+        "action_semantics": "pd_joint_delta_pos",
+        "action_shape": [
+          8
+        ],
+        "backend": "maniskill",
+        "effective_backend": {
+          "data_device": "cpu",
+          "physics": "physx_cpu",
+          "rendering": "sapien_cpu"
+        },
+        "frequencies_hz": {
+          "control_freq": 20,
+          "sim_freq": 100
+        },
+        "observations": {
+          "observation.state": [
+            18
+          ]
+        },
+        "privileged_state_selected": false,
+        "settings": {
+          "cameras": null,
+          "control_mode": "pd_joint_delta_pos",
+          "env_id": "PickCube-v1",
+          "env_kwargs": {},
+          "max_episode_steps": 8,
+          "num_envs": 1,
+          "obs_mode": "state_dict",
+          "render_backend": "none",
+          "reward_mode": "normalized_dense",
+          "robot_uids": "panda",
+          "sim_backend": "physx_cpu",
+          "state_keys": [
+            "agent.qpos",
+            "agent.qvel"
+          ]
+        },
+        "snapshot_strategy": "verified_episode_replay",
+        "versions": {
+          "gymnasium": "1.4.0",
+          "maniskill": "2026.8.2.400",
+          "sapien": "3.0.3",
+          "torch": "2.7.1"
+        }
+      },
+      "finished_at": "2026-12-18T03:04:39.559382+00:00",
+      "inputs": {
+        "checkpoint": {
+          "path": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/train/checkpoint.pkl",
+          "sha256": "d80944b067aa930b67a56449dbe3f83b89223c6284647564a08afae96f518051"
+        }
+      },
+      "outputs": {
+        "metrics": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/evaluate/metrics.jsonl",
+        "summary": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/evaluate/summary.json"
+      },
+      "plugins": {
+        "algorithm": {
+          "factory": "lerobot.experiments.algorithms:LinearBC",
+          "sha256": "702e42f019ca7d694a84e5735f14f685f15d000120c2414146bbeed4bc015436",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/algorithms.py"
+        },
+        "environment": {
+          "factory": "lerobot.experiments.maniskill:make_maniskill",
+          "sha256": "0b5f5a491ff6c250f696158121e04ddb31e3381ce69696d2282fc460aaf5bb9e",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/maniskill.py"
+        }
+      },
+      "started_at": "2026-12-18T03:04:38.879760+00:00",
+      "status": "succeeded"
+    },
+    "train": {
+      "artifacts": {
+        "checkpoint": {
+          "path": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/train/checkpoint.pkl",
+          "sha256": "d80944b067aa930b67a56449dbe3f83b89223c6284647564a08afae96f518051"
+        },
+        "metrics": {
+          "path": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/train/metrics.jsonl",
+          "sha256": "d318214f711e7bd5c96d73f4c527fb4c34f00509261a3cc5270433aadf2f23fe"
+        },
+        "summary": {
+          "path": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/train/summary.json",
+          "sha256": "e8fbf1f44dd8454d5e77e4d7cad4455d93213f5d004c5f6110192d47bfa2cb45"
+        }
+      },
+      "attempts": 1,
+      "environment_spec": {
+        "action_bounds": {
+          "high": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "low": [
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0,
+            -1.0
+          ]
+        },
+        "action_semantics": "pd_joint_delta_pos",
+        "action_shape": [
+          8
+        ],
+        "backend": "maniskill",
+        "effective_backend": {
+          "data_device": "cpu",
+          "physics": "physx_cpu",
+          "rendering": "sapien_cpu"
+        },
+        "frequencies_hz": {
+          "control_freq": 20,
+          "sim_freq": 100
+        },
+        "observations": {
+          "observation.state": [
+            18
+          ]
+        },
+        "privileged_state_selected": false,
+        "settings": {
+          "cameras": null,
+          "control_mode": "pd_joint_delta_pos",
+          "env_id": "PickCube-v1",
+          "env_kwargs": {},
+          "max_episode_steps": 8,
+          "num_envs": 1,
+          "obs_mode": "state_dict",
+          "render_backend": "none",
+          "reward_mode": "normalized_dense",
+          "robot_uids": "panda",
+          "sim_backend": "physx_cpu",
+          "state_keys": [
+            "agent.qpos",
+            "agent.qvel"
+          ]
+        },
+        "snapshot_strategy": "verified_episode_replay",
+        "versions": {
+          "gymnasium": "1.4.0",
+          "maniskill": "2026.8.2.400",
+          "sapien": "3.0.3",
+          "torch": "2.7.1"
+        }
+      },
+      "finished_at": "2026-12-18T03:04:38.878563+00:00",
+      "inputs": {
+        "dataset": {
+          "path": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/collect/dataset.npz",
+          "sha256": "59038511a2046ebc30b89ecec10139b62a496af209db6a945ba400dfc01bf264"
+        }
+      },
+      "outputs": {
+        "checkpoint": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/train/checkpoint.pkl",
+        "metrics": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/train/metrics.jsonl",
+        "summary": "/private/tmp/evo-mshab-final-evidence/maniskill-run/stages/train/summary.json"
+      },
+      "plugins": {
+        "algorithm": {
+          "factory": "lerobot.experiments.algorithms:LinearBC",
+          "sha256": "702e42f019ca7d694a84e5735f14f685f15d000120c2414146bbeed4bc015436",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/algorithms.py"
+        },
+        "environment": {
+          "factory": "lerobot.experiments.maniskill:make_maniskill",
+          "sha256": "0b5f5a491ff6c250f696158121e04ddb31e3381ce69696d2282fc460aaf5bb9e",
+          "source": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev/src/lerobot/experiments/maniskill.py"
+        }
+      },
+      "started_at": "2026-12-18T03:04:38.388539+00:00",
+      "status": "succeeded"
+    }
+  },
+  "status": "succeeded",
+  "updated_at": "2026-12-18T03:04:40.356436+00:00"
+}

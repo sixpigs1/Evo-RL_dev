@@ -1,0 +1,28 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.algorithms:LinearBC",
+    "parameters": {
+      "action_scale": 1.0,
+      "learning_rate": 0.001
+    }
+  },
+  "checkpoint": "/private/tmp/evo-mshab-final-evidence/hab-run/stages/train/checkpoint.pkl",
+  "environment": {
+    "factory": "lerobot.experiments.mshab:make_mshab",
+    "parameters": {
+      "max_episode_steps": 4,
+      "plan_indices": [
+        0
+      ],
+      "render_backend": "none",
+      "split": "val",
+      "subtask": "sequential",
+      "task": "tidy_house"
+    }
+  },
+  "episodes": 1,
+  "id": "evaluate",
+  "kind": "evaluate",
+  "max_steps": 4,
+  "start_seed": 10000
+}

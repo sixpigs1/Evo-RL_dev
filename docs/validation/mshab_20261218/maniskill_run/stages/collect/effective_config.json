@@ -1,0 +1,25 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.algorithms:RandomActions"
+  },
+  "environment": {
+    "factory": "lerobot.experiments.maniskill:make_maniskill",
+    "parameters": {
+      "control_mode": "pd_joint_delta_pos",
+      "env_id": "PickCube-v1",
+      "max_episode_steps": 8,
+      "obs_mode": "state_dict",
+      "render_backend": "none",
+      "reward_mode": "normalized_dense",
+      "robot_uids": "panda",
+      "state_keys": [
+        "agent.qpos",
+        "agent.qvel"
+      ]
+    }
+  },
+  "episodes": 2,
+  "id": "collect",
+  "kind": "collect",
+  "max_steps": 8
+}

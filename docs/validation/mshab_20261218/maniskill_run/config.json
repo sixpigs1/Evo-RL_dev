@@ -1,0 +1,69 @@
+{
+  "environment": {
+    "factory": "lerobot.experiments.maniskill:make_maniskill",
+    "parameters": {
+      "control_mode": "pd_joint_delta_pos",
+      "env_id": "PickCube-v1",
+      "max_episode_steps": 8,
+      "obs_mode": "state_dict",
+      "render_backend": "none",
+      "reward_mode": "normalized_dense",
+      "robot_uids": "panda",
+      "state_keys": [
+        "agent.qpos",
+        "agent.qvel"
+      ]
+    }
+  },
+  "name": "maniskill_pickcube_interface_smoke",
+  "output_root": "../../outputs/experiments",
+  "schema_version": 1,
+  "seed": 0,
+  "stages": [
+    {
+      "algorithm": {
+        "factory": "lerobot.experiments.algorithms:RandomActions"
+      },
+      "episodes": 2,
+      "id": "collect",
+      "kind": "collect",
+      "max_steps": 8
+    },
+    {
+      "algorithm": {
+        "factory": "lerobot.experiments.algorithms:LinearBC",
+        "parameters": {
+          "action_scale": 1.0,
+          "learning_rate": 0.01
+        }
+      },
+      "checkpoint_every": 5,
+      "dataset": {
+        "format": "npz",
+        "path": "${stages.collect.dataset}"
+      },
+      "id": "train",
+      "kind": "train",
+      "training": {
+        "batch_size": 4,
+        "mode": "offline",
+        "updates": 20
+      }
+    },
+    {
+      "algorithm": {
+        "factory": "lerobot.experiments.algorithms:LinearBC",
+        "parameters": {
+          "action_scale": 1.0,
+          "learning_rate": 0.01
+        }
+      },
+      "checkpoint": "${stages.train.checkpoint}",
+      "episodes": 2,
+      "id": "evaluate",
+      "kind": "evaluate",
+      "max_steps": 8,
+      "start_seed": 10000
+    }
+  ]
+}
