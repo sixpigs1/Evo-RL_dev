@@ -21,6 +21,12 @@ The smoke example collects privileged expert reach trajectories, trains the
 minimal LinearBC reference, and evaluates its checkpoint on seeds 10000–10002.
 Its purpose is to exercise the integration, not to claim a strong learned baseline.
 
+For a second simulator, select `lerobot.experiments.maniskill:make_maniskill`.
+The [ManiSkill guide](maniskill_experiments.md) covers its upstream API,
+single-CPU scope, observation/action semantics and verified episode-replay
+checkpoints. `examples/experiments/maniskill_bc.json` runs random collection,
+the same LinearBC learner and independent evaluation without changing the runner.
+
 Run directories must not already exist unless `--resume` is specified. A unique
 directory is generated under output_root when --run-dir is omitted. Configuration
 paths and native local inputs are resolved against the JSON configuration's parent

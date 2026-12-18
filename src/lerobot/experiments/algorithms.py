@@ -5,6 +5,25 @@ import numpy as np
 from .api import Algorithm, AlgorithmMode, PolicyAction
 
 
+class RandomActions(Algorithm):
+    """Bounded random baseline for collection and integration checks, not an expert."""
+
+    mode = AlgorithmMode.INFERENCE
+
+    def act(self, observation, *, deterministic):
+        return PolicyAction(self.context.environment.sample_action(self.context.rng))
+
+    def update(self, batch):
+        raise TypeError("RandomActions does not learn")
+
+    def state_dict(self):
+        return {}
+
+    def load_state_dict(self, state):
+        if state:
+            raise ValueError("RandomActions has no learned state")
+
+
 class LinearBC(Algorithm):
     """Small NumPy behavior-cloning example for checking the extension/runner path.
 

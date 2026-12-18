@@ -606,3 +606,8 @@ can run as tracked command stages; SAC actor/learner pairs can run as supervised
 services. See [experiment workflows](docs/experiments.md) and
 [algorithm extensions](docs/algorithm_extensions.md) for configuration, provenance,
 resume behavior and supported boundaries.
+
+A second adapter supports single-CPU ManiSkill tasks through the same Environment
+contract. See [ManiSkill integration](docs/maniskill_experiments.md) and
+`examples/experiments/maniskill_bc.json` for installation, native action/reward
+semantics, checkpoint limitations and a complete smoke workflow.
