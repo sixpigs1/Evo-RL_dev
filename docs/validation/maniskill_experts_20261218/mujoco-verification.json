@@ -1,0 +1,124 @@
+{
+  "status": "succeeded",
+  "git": {
+    "commit": "e6f94988295f2e5385c9bc4318ca6301ba77dc42",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "root": "/Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev",
+    "untracked_sources": []
+  },
+  "stages": {
+    "collect": {
+      "status": "succeeded",
+      "attempts": 1
+    },
+    "evaluate": {
+      "status": "succeeded",
+      "attempts": 1
+    },
+    "train": {
+      "status": "succeeded",
+      "attempts": 1
+    }
+  },
+  "completed_stage_files_unchanged": true,
+  "files_before": {
+    "stages/collect/summary.json": {
+      "sha256": "bef6c0c4a1f9f8ed32c1569d351cac4a8608cdadcf2b064e2d211d8ff189e6cc",
+      "mtime_ns": 1797575549139819180
+    },
+    "stages/collect/checkpoint.pkl": {
+      "sha256": "dcaa3a830d3018767e0269184e5f8fce344539feb4b000e2d93dd1181ebcade4",
+      "mtime_ns": 1797575549139489991
+    },
+    "stages/collect/dataset.npz": {
+      "sha256": "d91377e43e4987f6d0c7b4757c3ba7dfb82742d3da81194b95b7385fa1535e3f",
+      "mtime_ns": 1797575549140774331
+    },
+    "stages/collect/effective_config.json": {
+      "sha256": "fd161c4d2d9f0a9de26ee4571f4ffdfc40f68c1454b4b72b996d113b0a7dc9b4",
+      "mtime_ns": 1797575535168674735
+    },
+    "stages/collect/metrics.jsonl": {
+      "sha256": "97660f2709c9381b149f3a81558507a15fe6578d230cf305c762e41c6b526424",
+      "mtime_ns": 1797575549138982772
+    },
+    "stages/evaluate/summary.json": {
+      "sha256": "57fe74eabe9e5a9a891198486553664549ca0b9c490817e539254c2c7e8db866",
+      "mtime_ns": 1797575550299347480
+    },
+    "stages/evaluate/effective_config.json": {
+      "sha256": "86aa5ddfa1e91dcfea899d68a282d652a4bb83702f48773b2954b1f001e63a5d",
+      "mtime_ns": 1797575550058014252
+    },
+    "stages/evaluate/metrics.jsonl": {
+      "sha256": "f107bc34dd9602e779f75407f3a1b5dace122d251889acaeb707d3b6ef3b04f3",
+      "mtime_ns": 1797575550299028958
+    },
+    "stages/train/summary.json": {
+      "sha256": "43849f500c6bb2f83aa394d20a7f327826ba808bc23e4502d62bba2e6dfc14a4",
+      "mtime_ns": 1797575549757216051
+    },
+    "stages/train/checkpoint.pkl": {
+      "sha256": "f357704285c4eb38bb5adb2155175a73bd211d23479a0ea282712686b34705f9",
+      "mtime_ns": 1797575549756934860
+    },
+    "stages/train/effective_config.json": {
+      "sha256": "c3ad7dd5f9d5097f3fc3e6dffd26f99d5cc5487b4960e46163379f00057c4d7f",
+      "mtime_ns": 1797575549554672788
+    },
+    "stages/train/metrics.jsonl": {
+      "sha256": "ffdb1501566b6a3d70c942ba8228ab831d938561d0612e03ce9b453261969e37",
+      "mtime_ns": 1797575549756146949
+    }
+  },
+  "files_after": {
+    "stages/collect/summary.json": {
+      "sha256": "bef6c0c4a1f9f8ed32c1569d351cac4a8608cdadcf2b064e2d211d8ff189e6cc",
+      "mtime_ns": 1797575549139819180
+    },
+    "stages/collect/checkpoint.pkl": {
+      "sha256": "dcaa3a830d3018767e0269184e5f8fce344539feb4b000e2d93dd1181ebcade4",
+      "mtime_ns": 1797575549139489991
+    },
+    "stages/collect/dataset.npz": {
+      "sha256": "d91377e43e4987f6d0c7b4757c3ba7dfb82742d3da81194b95b7385fa1535e3f",
+      "mtime_ns": 1797575549140774331
+    },
+    "stages/collect/effective_config.json": {
+      "sha256": "fd161c4d2d9f0a9de26ee4571f4ffdfc40f68c1454b4b72b996d113b0a7dc9b4",
+      "mtime_ns": 1797575535168674735
+    },
+    "stages/collect/metrics.jsonl": {
+      "sha256": "97660f2709c9381b149f3a81558507a15fe6578d230cf305c762e41c6b526424",
+      "mtime_ns": 1797575549138982772
+    },
+    "stages/evaluate/summary.json": {
+      "sha256": "57fe74eabe9e5a9a891198486553664549ca0b9c490817e539254c2c7e8db866",
+      "mtime_ns": 1797575550299347480
+    },
+    "stages/evaluate/effective_config.json": {
+      "sha256": "86aa5ddfa1e91dcfea899d68a282d652a4bb83702f48773b2954b1f001e63a5d",
+      "mtime_ns": 1797575550058014252
+    },
+    "stages/evaluate/metrics.jsonl": {
+      "sha256": "f107bc34dd9602e779f75407f3a1b5dace122d251889acaeb707d3b6ef3b04f3",
+      "mtime_ns": 1797575550299028958
+    },
+    "stages/train/summary.json": {
+      "sha256": "43849f500c6bb2f83aa394d20a7f327826ba808bc23e4502d62bba2e6dfc14a4",
+      "mtime_ns": 1797575549757216051
+    },
+    "stages/train/checkpoint.pkl": {
+      "sha256": "f357704285c4eb38bb5adb2155175a73bd211d23479a0ea282712686b34705f9",
+      "mtime_ns": 1797575549756934860
+    },
+    "stages/train/effective_config.json": {
+      "sha256": "c3ad7dd5f9d5097f3fc3e6dffd26f99d5cc5487b4960e46163379f00057c4d7f",
+      "mtime_ns": 1797575549554672788
+    },
+    "stages/train/metrics.jsonl": {
+      "sha256": "ffdb1501566b6a3d70c942ba8228ab831d938561d0612e03ce9b453261969e37",
+      "mtime_ns": 1797575549756146949
+    }
+  }
+}

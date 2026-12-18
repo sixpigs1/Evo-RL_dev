@@ -1,0 +1,110 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.11.17, pytest-8.4.2, pluggy-1.7.0 -- /Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/上海交通大学(最新)/学习文件(学科内容)/Programming&AI/Research/RealWorld-RL/.venv-maniskill-macos/bin/python
+rootdir: /Users/robinzheng/.codex/worktrees/algorithm-experiments/Evo-RL_dev
+configfile: pyproject.toml
+plugins: typeguard-4.7.0, anyio-4.16.0, huggingface_hub-2.8.0
+collecting ... collected 12 items
+
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[PickCube-v1] PASSED [  8%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[PushCube-v1] PASSED [ 16%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[StackCube-v1] PASSED [ 25%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[PlaceSphere-v1] PASSED [ 33%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[PegInsertionSide-v1] PASSED [ 41%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[PlugCharger-v1] PASSED [ 50%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[PullCube-v1] PASSED [ 58%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[PullCubeTool-v1] PASSED [ 66%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[LiftPegUpright-v1] PASSED [ 75%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[StackPyramid-v1] PASSED [ 83%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[DrawTriangle-v1] PASSED [ 91%]
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[DrawSVG-v1] PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/experiments/test_expert_transport.py::test_native_physics_expert_transport_with_planner_double[PickCube-v1]
+  /Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/上海交通大学(最新)/学习文件(学科内容)/Programming&AI/Research/RealWorld-RL/.venv-maniskill-macos/lib/python3.11/site-packages/sapien/wrapper/pinocchio_model.py:299: UserWarning: pinnochio package is not installed, robotics functionalities will not be available
+    warnings.warn(
+
+tests/experiments/test_expert_transport.py: 96 warnings
+  /Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/上海交通大学(最新)/学习文件(学科内容)/Programming&AI/Research/RealWorld-RL/.venv-maniskill-macos/lib/python3.11/site-packages/mani_skill/agents/base_agent.py:328: DeprecationWarning: __array_wrap__ must accept context and return_scalar arguments (positionally) in the future. (Deprecated NumPy 2.0)
+    if np.isnan(action).any():
+
+tests/experiments/test_expert_transport.py: 30 warnings
+  /Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/上海交通大学(最新)/学习文件(学科内容)/Programming&AI/Research/RealWorld-RL/.venv-maniskill-macos/lib/python3.11/site-packages/mani_skill/utils/building/actor_builder.py:220: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+    logger.warn(
+
+tests/experiments/test_expert_transport.py: 18 warnings
+  /Users/robinzheng/Library/Mobile Documents/com~apple~CloudDocs/上海交通大学(最新)/学习文件(学科内容)/Programming&AI/Research/RealWorld-RL/.venv-maniskill-macos/lib/python3.11/site-packages/mani_skill/utils/building/articulation_builder.py:137: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+    logger.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 12 passed, 145 warnings in 17.78s =======================
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
+vkCreateDevice layer callstack setup to:
+   <Application>
+     ||
+   <Loader>
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
+vkCreateDevice layer callstack setup to:
+   <Application>
+     ||
+   <Loader>
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
+vkCreateDevice layer callstack setup to:
+   <Application>
+     ||
+   <Loader>
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.
+vkCreateDevice layer callstack setup to:
+   <Application>
+     ||
+   <Loader>
+     ||
+   <Device>
+       Using "Apple M1" with driver: "/opt/homebrew/Cellar/molten-vk/1.4.2/lib/libMoltenVK.dylib"
+Vulkan semaphores using MTLEvent.
+Descriptor sets binding resources using Metal3 argument buffers.
+Created VkDevice to run on GPU Apple M1 with the following 4 Vulkan extensions enabled:
+	VK_KHR_portability_subset v1
+	VK_KHR_shader_non_semantic_info v1
+	VK_KHR_swapchain v70
+	VK_EXT_extended_dynamic_state v1
+Destroyed VkDevice on GPU Apple M1 with 4 Vulkan extensions enabled.

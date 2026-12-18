@@ -1,0 +1,35 @@
+{
+  "controller": "lerobot.experiments.experts:make_expert",
+  "episodes": 3,
+  "per_episode": [
+    {
+      "episode": 0,
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 0.003738708095625043,
+      "seed": 0,
+      "steps": 12,
+      "success": true
+    },
+    {
+      "episode": 1,
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 0.0028638329822570086,
+      "seed": 1,
+      "steps": 12,
+      "success": true
+    },
+    {
+      "episode": 2,
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 0.0027122499886900187,
+      "seed": 2,
+      "steps": 12,
+      "success": true
+    }
+  ],
+  "success_rate": 1.0,
+  "successes": 3
+}

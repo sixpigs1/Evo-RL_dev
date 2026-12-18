@@ -1,0 +1,19 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.experts:make_expert"
+  },
+  "environment": {
+    "factory": "lerobot.experiments.environments:make_mujoco",
+    "parameters": {
+      "robot": {
+        "embodiment": "so101",
+        "episode_steps": 100,
+        "task": "reach"
+      }
+    }
+  },
+  "episodes": 3,
+  "id": "collect",
+  "kind": "collect",
+  "max_steps": 100
+}

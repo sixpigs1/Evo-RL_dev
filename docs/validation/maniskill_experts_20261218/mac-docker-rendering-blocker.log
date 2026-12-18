@@ -1,0 +1,86 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python
+rootdir: /workspace
+configfile: pyproject.toml
+plugins: anyio-4.16.0, huggingface_hub-2.8.0, typeguard-4.7.0
+collecting ... collected 13 items / 12 deselected / 1 selected
+
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[PickCube-v1] FAILED [100%]
+
+=================================== FAILURES ===================================
+______________ test_real_official_expert_round_trip[PickCube-v1] _______________
+
+task = 'PickCube-v1'
+
+    @pytest.mark.parametrize("task", list(MANISKILL_SOLUTIONS))
+    def test_real_official_expert_round_trip(task):
+        robot, _ = MANISKILL_SOLUTIONS[task]
+>       env = ManiSkillEnvironment(
+            env_id=task,
+            robot_uids=robot,
+            control_mode="pd_joint_pos",
+            reward_mode="sparse",
+            max_episode_steps=HORIZONS.get(task, 500),
+        )
+
+tests/experiments/test_experts_integration.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/lerobot/experiments/maniskill.py:137: in __init__
+    self.env = self._make_native_env(
+src/lerobot/experiments/maniskill.py:196: in _make_native_env
+    return gym.make(env_id, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/site-packages/gymnasium/envs/registration.py:738: in make
+    env = env_creator(**env_spec_kwargs)  # ty:ignore[call-top-callable]
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/site-packages/mani_skill/utils/registration.py:182: in make
+    env = env_spec.make(**kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/site-packages/mani_skill/utils/registration.py:79: in make
+    return self.cls(**_kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/site-packages/mani_skill/envs/tasks/tabletop/pick_cube.py:64: in __init__
+    super().__init__(*args, robot_uids=robot_uids, **kwargs)
+/usr/local/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py:325: in __init__
+    obs, _ = self.reset(seed=[2022 + i for i in range(self.num_envs)], options=dict(reconfigure=True))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py:917: in reset
+    self._reconfigure(options)
+/usr/local/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py:744: in _reconfigure
+    self._load_scene(options)
+/usr/local/lib/python3.11/site-packages/mani_skill/envs/tasks/tabletop/pick_cube.py:88: in _load_scene
+    self.cube = actors.build_cube(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+scene = <mani_skill.envs.scene.ManiSkillScene object at 0x7fffc3697690>
+half_size = 0.02, color = [1, 0, 0, 1], name = 'cube', body_type = 'dynamic'
+add_collision = True, scene_idxs = None
+initial_pose = Pose([0, 0, 0.02], [1, 0, 0, 0])
+
+    def build_cube(
+        scene: ManiSkillScene,
+        half_size: float,
+        color,
+        name: str,
+        body_type: str = "dynamic",
+        add_collision: bool = True,
+        scene_idxs: Optional[Array] = None,
+        initial_pose: Optional[Union[Pose, sapien.Pose]] = None,
+    ):
+        builder = scene.create_actor_builder()
+        if add_collision:
+            builder.add_box_collision(
+                half_size=[half_size] * 3,
+            )
+        builder.add_box_visual(
+            half_size=[half_size] * 3,
+>           material=sapien.render.RenderMaterial(
+                base_color=color,
+            ),
+        )
+E       RuntimeError: failed to find a rendering device
+
+/usr/local/lib/python3.11/site-packages/mani_skill/utils/building/actors/common.py:87: RuntimeError
+=========================== short test summary info ============================
+FAILED tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[PickCube-v1] - RuntimeError: failed to find a rendering device
+======================= 1 failed, 12 deselected in 4.54s =======================

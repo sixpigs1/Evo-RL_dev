@@ -189,3 +189,8 @@ container contract tests passed 85 cases with 36 physical cases skipped, and
 all twelve actual upstream solver functions imported with matching signatures.
 Automatic MuJoCo expert collection remained 3/3 successful. Actual ManiSkill
 expert task success is deferred to Ubuntu by user choice.
+
+An interrupted, uncommitted expert episode may regenerate a different stochastic
+OMPL path on resume because MPlib0.1.1 exposes no global planner RNG checkpoint.
+No exact stochastic-planner continuation claim is made. See
+[local evidence](validation/maniskill_experts_20261218/README.md).

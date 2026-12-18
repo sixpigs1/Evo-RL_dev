@@ -1,0 +1,34 @@
+{
+  "source_commit": "e6f94988295f2e5385c9bc4318ca6301ba77dc42",
+  "mac_regression": {
+    "passed": 102,
+    "skipped": 19,
+    "skipped_hab_physics": 6,
+    "skipped_official_maniskill_experts": 13
+  },
+  "mac_physics_transport": {
+    "passed": 12,
+    "planner": "explicit_test_double",
+    "official_task_success_tested": false
+  },
+  "linux_contracts": {
+    "passed": 85,
+    "skipped": 36
+  },
+  "official_solver_imports": {
+    "passed": 12,
+    "mplib": "0.1.1",
+    "planner_seed_api": false
+  },
+  "mujoco_expert": {
+    "successes": 3,
+    "episodes": 3,
+    "completed_resume_files_unchanged": true
+  },
+  "official_maniskill_task_success": {
+    "status": "deferred_to_ubuntu_by_user",
+    "local_blocker": "SAPIEN could not use the Docker Desktop software Vulkan device"
+  },
+  "remote_connections_performed": false,
+  "hab_extended": false
+}
