@@ -32,7 +32,7 @@ def verify_episode(root, tolerance):
 
     suite = metadata["suite"]
     env = LiberoEnv(
-        _get_suite(suite), metadata["task_id"], suite, autoreset=False, camera_obs=False,
+        _get_suite(suite), metadata["task_id"], suite, autoreset=False, camera_obs="orientation" in metadata,
         obs_type="pixels_agent_pos", init_states=metadata["init_state_index"] is not None,
     )
     try:
