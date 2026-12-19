@@ -1616,3 +1616,39 @@ Official values use the corresponding local no_noops task.
 The stove bowl timed out in placement once. Fixed-frame spread includes
 effects of speed and object order. Downstream policy generalization requires
 a separate training and rollout comparison.
+
+## Coverage-aware motion planning for demonstrations
+
+Use the LIBERO interpreter with the repository src on PYTHONPATH. The planner
+previews sampled layouts without cameras and saves a JSON plan. The positional
+seed in the recorder selects the layout with --sample-layout. Use each selected
+entry's seed, motion_seed and profile together. For example, the following
+commands preview eight starts and record one selected demonstration.
+
+```sh
+python examples/libero/plan_demonstrations.py libero_object 3 outputs/bbq.json --start 412300 --profiles arc curve
+python examples/libero/record_expert.py libero_object 3 412306 outputs/bbq_demo --sample-layout --motion-seed 535763 --motion-profile curve
+python examples/libero/replay_expert.py outputs/bbq_demo
+```
+
+The planner checks reset consistency across profiles. For each seed it chooses
+one successful route, maximizing the weakest coverage ratio across the group.
+It stops with a nonzero status if any start has no solution or a threshold is
+missed. The plan retains attempt outcomes. Validate recorded data separately
+because contact outcomes may vary between RGB and state-only simulation.
+
+The reference file contains aggregate statistics from 1,693 local LIBERO
+no_noops demonstrations. Each vector contains TCP position spread at indices
+0, 10 and 30 in mm, mean path spread in mm, mean pairwise geodesic wrist
+angle in degrees, mean spread of translational command magnitudes and episode
+length spread in frames. Path metrics use 41 equally spaced fractions of
+completion. Spread uses population standard deviation, combined by Euclidean
+norm for xyz.
+
+In the 4090rog development sweep, the arc baseline completed 314/320 starts
+with 23/40 tasks meeting all targets. After route previews, rerunning fixed
+choices with the merged expert completed 315/320 with 40/40 tasks meeting
+the seven targets over successful rollouts. Long tasks reached 79/80.
+These are in-sample results with eight starts per task, excluding preview
+costs. Five tasks still had a failure and require additional planning for
+a full eight-demo batch. One 220-step camera recording replayed exactly.

@@ -5,6 +5,7 @@ from itertools import product
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+MOTION_PROFILES = ("arc", "curve", "sweep", "order", "clearance", "high")
 SUPPORTED_SUITES = ("libero_spatial", "libero_object", "libero_goal", "libero_10")
 UP = np.array([0., 0., 1.])
 PANDA_TABLETOP_ROTATION = np.array([[0., 1., 0.], [1., 0., 0.], [0., 0., -1.]])
@@ -21,12 +22,30 @@ BOWL_APPROACH_PROFILES = {
 
 
 class LiberoExpert:
-    def __init__(self, wrapper, *, previous_action=None, preview_drawer_paths=True):
+    def __init__(self, wrapper, *, previous_action=None, preview_drawer_paths=True, motion_profile="arc"):
         if wrapper.control_mode != "relative":
             raise ValueError("LIBERO expert uses relative OSC_POSE actions")
         seed = getattr(wrapper, "motion_seed", None)
         self.motion_rng = np.random.default_rng([seed, 1]) if seed is not None and previous_action is None else None
+        if motion_profile not in MOTION_PROFILES:
+            raise ValueError(f"Unknown motion profile: {motion_profile}")
+        self.motion_profile = motion_profile
+        self._approach_used = False
+        self.route = None
+        if self.motion_rng is not None:
+            # Balance direct and wider reaches over consecutive groups of eight.
+            rng = np.random.default_rng([seed // 8, 72])
+            level = rng.permutation(8)[seed % 8]
+            if self.motion_profile in ("curve", "sweep", "high"):
+                level = (seed * 5) % 8
+            self.route = (level / 7., (-1 if level % 2 else 1))
         self.env = wrapper._env.env
+        placements = [g for g in self.env.parsed_problem["goal_state"] if g[0] in {"in", "on"}]
+        objects = {g[1] for g in placements}
+        self.independent_transfers = (
+            self.motion_profile == "order" and self.route is not None and len(objects) >= 2
+            and objects.isdisjoint(g[2] for g in placements)
+        )
         self.robot = self.env.robots[0]
         self.model = self.env.sim.model._model
         self.data = self.env.sim.data._data
@@ -276,40 +295,110 @@ class LiberoExpert:
         self.angular += np.clip(angular - self.angular, -.12, .12)
         return np.r_[self.previous, self.angular, self.grip].astype(np.float32)
 
-    def _vary_approach(self, goal):
+    def _curved_approach(self, goal):
+        """Track a family of bowed, speed-limited free-space reaches."""
+        start = self.tcp
+        delta = goal - start
+        distance = np.linalg.norm(delta)
+        if distance < .10 or self.grip > 0 or self._approach_used:
+            return
+        self._approach_used = True
+        breadth, side = self.route
+        if breadth < .1:
+            return
+        lateral = np.cross(UP, delta)
+        if np.linalg.norm(lateral) < .04:
+            lateral = np.array([0., 1., 0.])
+        lateral /= np.linalg.norm(lateral)
+        # The via point represents the maximum clearance halfway through the reach.
+        offset = lateral * side * (.048 + .095 * breadth)
+        offset[2] = self.motion_rng.uniform(.045, .115)
+        wrist = self.rotation
+        budget = self._wrapper._max_episode_steps
+        if self.motion_profile == "high":
+            tilt, yaw = .40, 1.45 + .20 * breadth
+            duration = round(15 + min(140, budget * .28) * breadth ** .12)
+        elif self.motion_profile == "sweep":
+            tilt, yaw = .34, 1.30 + .40 * breadth
+            duration = round(20 + min(116, budget * .34) * breadth ** 1.25)
+        else:
+            tilt, yaw = .26, 1.02 + .38 * breadth
+            duration = round(20 + min(116, budget * .29) * breadth ** 1.8)
+        spin = np.r_[self.motion_rng.uniform(-tilt, tilt, 2), side * yaw]
+        self.stage = "approach_waypoint"
+        try:
+            for step in range(1, duration + 1):
+                t = step / duration
+                progress = t * t * (3. - 2. * t)
+                bend = np.sin(np.pi * progress)
+                turn = np.sin(np.pi * t) ** .8 if self.motion_profile == "high" else bend
+                self.rotation = Rotation.from_rotvec(spin * turn).as_matrix() @ wrist
+                yield self._action(start + progress * delta + bend * offset)
+        finally:
+            self.rotation = wrist
+
+    def _vary_approach(self, goal, *, pushing=False):
         """Take a variable high route and correct the lateral error before descent."""
+        if self.motion_profile in ("curve", "high", "sweep"):
+            yield from self._curved_approach(goal)
+            return
         delta = goal - self.tcp
         distance = np.linalg.norm(delta)
         if distance < .10:
             return
         rng = self.motion_rng
-        fraction = rng.uniform(.40, .82)
+        breadth, side = self.route
+        if (self.grip > 0 and not pushing) or self.env.sim.data.time > 9.0:
+            return
+        fraction = rng.uniform(.42, .73)
         waypoint = self.tcp + fraction * delta
         lateral = np.cross(UP, delta)
-        lateral /= max(np.linalg.norm(lateral), .05)
-        waypoint += lateral * rng.uniform(-.075, .075)
-        waypoint[2] = max(waypoint[2], goal[2]) + rng.uniform(.005, .045)
-        speed = rng.uniform(.32, .86)
+        if np.linalg.norm(lateral) < .04:
+            lateral = np.array([0., 1., 0.])
+        lateral /= np.linalg.norm(lateral)
+        waypoint += lateral * side * (.020 + breadth * .125)
+        waypoint[2] = max(waypoint[2], goal[2]) + rng.uniform(.018, .095)
+        speed = .98 - .83 * breadth
+        if self.motion_profile == "clearance" and self.top_drawer_rim:
+            speed = .94 - .82 * breadth
+        if pushing:
+            speed = max(speed, .45)
         self.stage = "approach_waypoint"
-        for _ in range(32):
-            direction = waypoint - self.tcp
-            remaining = np.linalg.norm(direction)
-            if remaining < .018:
-                break
-            yield self._action(self.tcp + direction * min(1., speed * .05 / remaining))
+        wrist = self.rotation
+        yaw = side * (.73 + .48 * breadth)
+        tilt = rng.uniform(-.25, .25, 2)
+        initial = max(np.linalg.norm(waypoint - self.tcp), .02)
+        try:
+            for step in range(60):
+                direction = waypoint - self.tcp
+                remaining = np.linalg.norm(direction)
+                if remaining < .018:
+                    break
+                blend = min(1., (step + 1) / 10., remaining / (.3 * initial), (60 - step) / 10.)
+                turn = Rotation.from_rotvec(np.r_[tilt, yaw] * blend)
+                self.rotation = turn.as_matrix() @ wrist
+                yield self._action(self.tcp + direction * min(1., speed * .05 / remaining))
+        finally:
+            self.rotation = wrist
 
     def _move(self, stage, goal, steps=35, tolerance=.009):
-        if self.motion_rng is not None and stage.startswith(("approach", "hover")):
-            yield from self._vary_approach(goal)
+        alignment = self.motion_profile == "sweep" and stage in {
+            "align_bottle_pinch_at_clearance", "align_with_thin_faces",
+        }
+        if self.motion_rng is not None and (stage.startswith(("approach", "hover")) or alignment):
+            yield from self._vary_approach(goal, pushing=self.motion_profile == "clearance" and stage == "approach_push")
         self.stage = stage
         # Vary long free-space segments only. The contact target stays fixed.
         offset = None
         distance = np.linalg.norm(goal - self.tcp)
         if self.motion_rng is not None and distance > .12 and stage.startswith("transfer"):
             rng = self.motion_rng
-            offset = rng.uniform([-.065, -.065, .005], [.065, .065, .055])
+            offset = rng.uniform([-.10, -.10, .015], [.10, .10, .095])
             offset *= min(1., .32 * distance / np.linalg.norm(offset))
-            speed = rng.uniform(.65, 1.)
+            speed = rng.uniform(.50, 1.)
+            # Let the wrist follow the bend during free transport, restoring
+            # the planned grasp orientation before entering the drop zone.
+            yaw = self.route[1] * rng.uniform(.30, .62)
             steps += 10
         watch_progress = self.stop_blocked_grasp and stage in {
             "approach", "descend", "reach_handle", "descend_to_bowl_rim",
@@ -318,6 +407,11 @@ class LiberoExpert:
         stalled_steps = 0
         for _ in range(steps):
             error = np.linalg.norm(self.tcp - goal)
+            if self.route and self.motion_profile == "clearance" and error < .036 and stage in {
+                "top_handle_hover", "top_handle_lower", "top_handle_clear", "clear_front_of_top_drawer",
+                "clear_left_of_top_drawer", "lift_above_open_drawer",
+            }:
+                return
             if error < tolerance and np.linalg.norm(self.previous) < .2:
                 return
             if watch_progress:
@@ -336,7 +430,12 @@ class LiberoExpert:
                 target = goal + offset * np.sin(np.pi * progress) ** 2
                 direction = target - self.tcp
                 scale = min(1., .044 * speed / max(np.abs(direction).max(), 1e-8))
-                yield self._action(self.tcp + scale * direction)
+                wrist = self.rotation
+                turn = yaw * np.sin(np.pi * progress) ** 2
+                self.rotation = Rotation.from_rotvec(UP * turn).as_matrix() @ wrist
+                action = self._action(self.tcp + scale * direction)
+                self.rotation = wrist
+                yield action
 
     def _rim_move(self, stage, goal, steps, tolerance):
         if self.motion_rng is not None and stage == "approach":
@@ -919,6 +1018,8 @@ class LiberoExpert:
             if self._held(name):
                 return
         guarded_rim = self.top_drawer_rim and "bowl" in name
+        if guarded_rim and self.motion_rng is not None and self.motion_profile == "clearance":
+            self.rotation = PANDA_TABLETOP_ROTATION.copy()
         move_to_grasp = self._rim_move if guarded_rim else self._move
         grasp_steps = 10
         if self.bowl_by_ramekin and "bowl" in name:
@@ -959,6 +1060,8 @@ class LiberoExpert:
         box_grasp = self.two_small_boxes and ("cream_cheese" in name or "butter" in name)
         if box_grasp:
             approaches = ((1, 0.), (-1, np.pi / 2), (1, -np.pi / 2), (-1, np.pi))
+        if guarded_rim and self.motion_rng is not None and self.motion_profile == "clearance":
+            approaches = ((1, 0.), (-1, np.pi), (1, -np.pi / 2), (-1, np.pi / 2))
         for attempt, (side, heading) in enumerate(approaches):
             bowl_approach = self.bowl_grasp_retry if attempt % 2 else self.bowl_approach
             if self.perturbed_goal_bowl and "bowl" in name:
@@ -1030,6 +1133,8 @@ class LiberoExpert:
                 yield from self._move("clear_obstacles", np.r_[self.tcp[:2], hover[2]], 24)
             approach_steps = 32 if self.bowl_by_cookie_box else (35 if self.direct_approach else 55)
             yield from move_to_grasp("approach", hover, approach_steps, .009)
+            if guarded_rim and self.motion_rng is not None and self.motion_profile == "clearance":
+                yield from self._settle_grasp_wrist(hover)
             if self.align_grasp_wrist or self.align_oblique_bowl_wrist:
                 yield from self._settle_grasp_wrist(hover)
             if self.settle_cookie_wrist and np.linalg.norm(self.tcp - hover) < .038:
@@ -1158,7 +1263,11 @@ class LiberoExpert:
             spacing = .055 if self._carry_grasp_profile == "wider_pots" else .035
             goal[0] += -spacing if name.endswith("_1") else spacing
         if "basket" in target:
-            goal[0] += (-.026 if occupied == 0 else .042)
+            offset = -.026 if occupied == 0 else .042
+            if self.independent_transfers:
+                offset *= self.route[1]
+                goal[1] += self.motion_rng.uniform(-.012, .012)
+            goal[0] += offset
             goal[2] += .045
         goal[2] += self.position(name)[2] - self._bounds(name)[0][2] + .012
         goal += delta
@@ -1175,6 +1284,8 @@ class LiberoExpert:
             height = max(self.tcp[2] - .023, goal[2] + .070)
         else:
             height = max(self.tcp[2], goal[2] + .105)
+            if self.independent_transfers:
+                height += .055 * self.route[0]
         if not self.direct_approach and self.tcp[2] < height - .02:
             yield from self._move("raise_for_transfer", np.r_[self.tcp[:2], height], 30)
         if self.recovery:
@@ -1833,7 +1944,7 @@ class LiberoExpert:
                 "slide_plate_right", "slide_plate_left", "slide_plate_oblique", "slide_plate_wide_clearance",
                 "slide_plate_regrasp", "slide_plate_low_finish", "slide_bowl_rim",
             }
-            expert = LiberoExpert(shadow, preview_drawer_paths=False)
+            expert = LiberoExpert(shadow, preview_drawer_paths=False, motion_profile=self.motion_profile)
             # Reset replicas must agree before their kinematic scores are comparable.
             fields = ("qpos", "qvel", "act", "ctrl", "qacc_warmstart")
             states = [(getattr(self.data, field), getattr(expert.data, field)) for field in fields]
@@ -2043,6 +2154,21 @@ class LiberoExpert:
             yield from self._move("top_safe_handle_hover", standoff + .11 * UP + .04 * outward, 44)
             yield from self._move("top_handle_hover", standoff + .045 * UP, 28)
         else:
+            if self.route is not None and self.motion_profile == "clearance":
+                breadth, side = self.route
+                if breadth > .49:
+                    via = self.tcp + .47 * (standoff - self.tcp)
+                    via[:2] += [side * .12, -.120]
+                    via[2] += .07 * breadth
+                    wrist = self.rotation
+                    self.rotation = self.reset_wrist_rotation
+                    self.stage = "clear_handle_corridor"
+                    for _ in range(int(46 + 5 * breadth)):
+                        path = via - self.tcp
+                        if np.linalg.norm(path) < .012:
+                            break
+                        yield self._action(self.tcp + path * min(1., .0095 / np.linalg.norm(path)))
+                    self.rotation = wrist
             if self._alternate_drawer_wrist and not self._drawer_mirror_regrasp:
                 self.rotation = self._nearer_symmetric_wrist(self.rotation)
             yield from self._move("top_handle_hover", standoff + .045 * UP, 38)
@@ -2192,6 +2318,8 @@ class LiberoExpert:
         clear = np.array([self.tcp[0], 0.18, 1.19])
         yield from self._move("clear_front_of_top_drawer", clear, 21)
         clear[0] = -0.17
+        if self.route and self.motion_profile == "clearance":
+            self.rotation = self.reset_wrist_rotation
         yield from self._move("clear_left_of_top_drawer", clear, 24)
         self.rotation = self.reset_wrist_rotation
         self.stage = "restore_bowl_grasp_wrist"
@@ -2347,7 +2475,10 @@ class LiberoExpert:
                 return -1
             return order[goal[0]]
 
-        if self._carry_grasp_profile == "reverse_order":
+        reverse = self._carry_grasp_profile == "reverse_order"
+        if self.independent_transfers and self.route[1] < 0:
+            reverse = not reverse
+        if reverse:
             goals.reverse()
         for _ in range(3):
             for goal in sorted(goals, key=priority):

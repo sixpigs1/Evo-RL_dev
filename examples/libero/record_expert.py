@@ -9,7 +9,7 @@ from robosuite.utils.transform_utils import quat2axisangle
 
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.envs.libero import LiberoEnv, _get_suite
-from lerobot.envs.libero_expert import SUPPORTED_SUITES, LiberoExpert
+from lerobot.envs.libero_expert import MOTION_PROFILES, SUPPORTED_SUITES, LiberoExpert
 
 
 def main():
@@ -20,7 +20,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--motion-seed", type=int, help="Vary the arm start, approach and transfer paths")
     parser.add_argument("--sample-layout", action="store_true", help="Use the positional index as a layout seed")
+    parser.add_argument("--motion-profile", choices=MOTION_PROFILES, default="arc")
     args = parser.parse_args()
+    if args.motion_profile != "arc" and args.motion_seed is None:
+        parser.error("--motion-profile requires --motion-seed")
     index = None if args.sample_layout else args.init_state_index
     env = LiberoEnv(
         _get_suite(args.suite), args.task_id, args.suite,
@@ -31,7 +34,7 @@ def main():
             seed=args.init_state_index,
             options={"init_state_index": index, "motion_seed": args.motion_seed},
         )
-        expert = LiberoExpert(env)
+        expert = LiberoExpert(env, motion_profile=args.motion_profile)
         frames = []
         states = [env._env.get_sim_state()]
         while True:
@@ -81,7 +84,8 @@ def main():
                             actions=np.stack([frame["action"] for frame in frames]))
         (args.output / "trace.json").write_text(json.dumps({
             "suite": args.suite, "task_id": args.task_id, "init_state_index": index,
-            "motion_seed": args.motion_seed, "orientation": "robosuite.quat2axisangle",
+            "motion_seed": args.motion_seed, "motion_profile": args.motion_profile,
+            "orientation": "robosuite.quat2axisangle",
             "seed": args.init_state_index, "steps": len(frames), "success": bool(info["is_success"]),
             "reason": info.get("termination_reason", expert.failure),
         }, indent=2))
