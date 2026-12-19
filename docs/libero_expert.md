@@ -1579,3 +1579,40 @@ Plus smoke checks passed 21/21 (one per task and perturbation type) and
 3/3 with RGB for robot starts. These checks do not measure perception
 robustness or update the full benchmark scores. Local run artifacts on
 4090rog are under outputs/libero_runtime/generalization.ambnTH/.
+
+## Seeded demonstrations with varied motion
+
+Run from the repository root in the LIBERO environment. The positional
+number selects the official start by default. With --sample-layout it
+seeds the standard layout sampler. Use independent layout and motion seeds
+across episodes and reserve evaluation starts.
+
+```sh
+python examples/libero/record_expert.py libero_spatial 2 7000 outputs/demo7000 --sample-layout --motion-seed 7000
+python examples/libero/replay_expert.py outputs/demo7000
+```
+
+The optional motion seed varies the collision-checked starting arm pose,
+approach waypoint, speed and transfer path. The controller corrects the
+offset before descent. Use the success label to select demonstrations.
+New recordings encode xyzw EEF quaternions with robosuite quat2axisangle
+and retain image/image2 and the signed OSC gripper command. At inference
+use the same rotation conversion, including for checkpoints trained with
+image2. Older SciPy recordings require their original processor.
+
+Small 4090rog check with sampled layouts and motion seeds 7000 through
+7007 per task. Values are the norm of the three position standard
+deviations in mm at frame index 30 over successful demonstrations.
+Official values use the corresponding local no_noops task.
+
+| Suite and task index | Success | Official | Varied |
+|---|---:|---:|---:|
+| spatial 2 | 8/8 | 48.2 | 34.6 |
+| spatial 7 | 7/8 | 34.7 | 39.4 |
+| object 1 | 8/8 | 48.2 | 56.9 |
+| goal 0 | 8/8 | 33.3 | 56.4 |
+| 10 1 | 8/8 | 45.0 | 123.0 |
+
+The stove bowl timed out in placement once. Fixed-frame spread includes
+effects of speed and object order. Downstream policy generalization requires
+a separate training and rollout comparison.

@@ -24,6 +24,8 @@ class LiberoExpert:
     def __init__(self, wrapper, *, previous_action=None, preview_drawer_paths=True):
         if wrapper.control_mode != "relative":
             raise ValueError("LIBERO expert uses relative OSC_POSE actions")
+        seed = getattr(wrapper, "motion_seed", None)
+        self.motion_rng = np.random.default_rng([seed, 1]) if seed is not None and previous_action is None else None
         self.env = wrapper._env.env
         self.robot = self.env.robots[0]
         self.model = self.env.sim.model._model
@@ -274,8 +276,41 @@ class LiberoExpert:
         self.angular += np.clip(angular - self.angular, -.12, .12)
         return np.r_[self.previous, self.angular, self.grip].astype(np.float32)
 
+    def _vary_approach(self, goal):
+        """Take a variable high route and correct the lateral error before descent."""
+        delta = goal - self.tcp
+        distance = np.linalg.norm(delta)
+        if distance < .10:
+            return
+        rng = self.motion_rng
+        fraction = rng.uniform(.40, .82)
+        waypoint = self.tcp + fraction * delta
+        lateral = np.cross(UP, delta)
+        lateral /= max(np.linalg.norm(lateral), .05)
+        waypoint += lateral * rng.uniform(-.075, .075)
+        waypoint[2] = max(waypoint[2], goal[2]) + rng.uniform(.005, .045)
+        speed = rng.uniform(.32, .86)
+        self.stage = "approach_waypoint"
+        for _ in range(32):
+            direction = waypoint - self.tcp
+            remaining = np.linalg.norm(direction)
+            if remaining < .018:
+                break
+            yield self._action(self.tcp + direction * min(1., speed * .05 / remaining))
+
     def _move(self, stage, goal, steps=35, tolerance=.009):
+        if self.motion_rng is not None and stage.startswith(("approach", "hover")):
+            yield from self._vary_approach(goal)
         self.stage = stage
+        # Vary long free-space segments only. The contact target stays fixed.
+        offset = None
+        distance = np.linalg.norm(goal - self.tcp)
+        if self.motion_rng is not None and distance > .12 and stage.startswith("transfer"):
+            rng = self.motion_rng
+            offset = rng.uniform([-.065, -.065, .005], [.065, .065, .055])
+            offset *= min(1., .32 * distance / np.linalg.norm(offset))
+            speed = rng.uniform(.65, 1.)
+            steps += 10
         watch_progress = self.stop_blocked_grasp and stage in {
             "approach", "descend", "reach_handle", "descend_to_bowl_rim",
         }
@@ -293,9 +328,19 @@ class LiberoExpert:
                     stalled_steps += 1
                     if stalled_steps >= 12 and error > .050:
                         return
-            yield self._action(goal)
+            if offset is None:
+                yield self._action(goal)
+            else:
+                # Approach through a displaced waypoint, then correct using live TCP.
+                progress = np.clip(1. - error / distance, 0., 1.)
+                target = goal + offset * np.sin(np.pi * progress) ** 2
+                direction = target - self.tcp
+                scale = min(1., .044 * speed / max(np.abs(direction).max(), 1e-8))
+                yield self._action(self.tcp + scale * direction)
 
     def _rim_move(self, stage, goal, steps, tolerance):
+        if self.motion_rng is not None and stage == "approach":
+            yield from self._vary_approach(goal)
         self.stage = stage
         best = np.inf
         idle = 0

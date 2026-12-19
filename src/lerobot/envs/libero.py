@@ -333,6 +333,43 @@ class LiberoEnv(gym.Env):
             "Please switch to an image-based obs_type (e.g. 'pixels', 'pixels_agent_pos')."
         )
 
+    def _vary_arm_start(self, seed):
+        """Sample a collision-free Panda start before settling the controller."""
+        import mujoco
+
+        robot = self._env.robots[0]
+        sim = self._env.env.sim
+        model, data = sim.model._model, sim.data._data
+        joints = np.asarray(robot._ref_joint_pos_indexes)
+        dofs = np.asarray(robot._ref_joint_vel_indexes)
+        limits = model.jnt_range[model.dof_jntid[dofs]]
+        site = robot.eef_site_id
+        jac = np.zeros((6, model.nv))
+        mujoco.mj_jacSite(model, data, jac[:3], jac[3:], site)
+        arm = jac[:, dofs]
+        inverse = arm.T @ np.linalg.inv(arm @ arm.T + .001 * np.eye(6))
+        probe = mujoco.MjData(model)
+        probe.qpos[:] = data.qpos
+        def contacts(scene):
+            return {tuple(contact.geom) for contact in scene.contact}
+
+        initial_contacts = contacts(data)
+        rng = np.random.default_rng(seed)
+        for _ in range(32):
+            # Start up to about 7 cm off the nominal path with a small wrist error.
+            delta = rng.uniform(-1., 1., 6) * [.045, .045, .035, .025, .025, .065]
+            q = data.qpos[joints] + inverse @ delta
+            if np.any(q < limits[:, 0] + .01) or np.any(q > limits[:, 1] - .01):
+                continue
+            probe.qpos[joints] = q
+            mujoco.mj_forward(model, probe)
+            if contacts(probe) - initial_contacts:
+                continue
+            state = self._env.get_sim_state().copy()
+            state[1 + joints] = q
+            return self._env.set_init_state(state)
+        raise RuntimeError("No valid Panda reset after 32 attempts")
+
     def reset(self, seed=None, **kwargs):
         super().reset(seed=seed)
         options = kwargs.get("options") or {}
@@ -349,6 +386,9 @@ class LiberoEnv(gym.Env):
                 self.init_state_id += self._reset_stride
             raw_obs = self._env.set_init_state(self._init_states[index])
 
+        self.motion_seed = options.get("motion_seed")
+        if self.motion_seed is not None:
+            raw_obs = self._vary_arm_start(self.motion_seed)
         # After reset, objects may be unstable (slightly floating, intersecting, etc.).
         # Step the simulator with a no-op action for a few frames so everything settles.
         # Increasing this value can improve determinism and reproducibility across resets.
@@ -387,7 +427,7 @@ class LiberoEnv(gym.Env):
             )
             if getattr(shadow._env, "noise", 0):
                 shadow._env.noise = 0
-            shadow.reset(seed=self._reset_seed, options={"init_state_index": self._reset_state_index})
+            shadow.reset(seed=self._reset_seed, options={"init_state_index": self._reset_state_index, "motion_seed": self.motion_seed})
         except Exception:
             if shadow is not None:
                 shadow.close()

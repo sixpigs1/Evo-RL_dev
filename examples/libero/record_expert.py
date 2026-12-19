@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from scipy.spatial.transform import Rotation
+from robosuite.utils.transform_utils import quat2axisangle
 
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.envs.libero import LiberoEnv, _get_suite
@@ -18,21 +18,29 @@ def main():
     parser.add_argument("task_id", type=int)
     parser.add_argument("init_state_index", type=int)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--motion-seed", type=int, help="Vary the arm start, approach and transfer paths")
+    parser.add_argument("--sample-layout", action="store_true", help="Use the positional index as a layout seed")
     args = parser.parse_args()
+    index = None if args.sample_layout else args.init_state_index
     env = LiberoEnv(
         _get_suite(args.suite), args.task_id, args.suite,
-        obs_type="pixels_agent_pos", autoreset=False,
+        obs_type="pixels_agent_pos", autoreset=False, init_states=not args.sample_layout,
     )
     try:
-        obs, _ = env.reset(seed=args.init_state_index, options={"init_state_index": args.init_state_index})
+        obs, _ = env.reset(
+            seed=args.init_state_index,
+            options={"init_state_index": index, "motion_seed": args.motion_seed},
+        )
         expert = LiberoExpert(env)
         frames = []
         states = [env._env.get_sim_state()]
         while True:
             action = expert.action()
             robot = obs["robot_state"]
-            state = np.r_[robot["eef"]["pos"], Rotation.from_quat(robot["eef"]["quat"]).as_rotvec(),
+            state = np.r_[robot["eef"]["pos"], quat2axisangle(robot["eef"]["quat"].copy()),
                           robot["gripper"]["qpos"]].astype(np.float32)
+            if frames and np.linalg.norm(state[3:6] - frames[-1]["observation.state"][3:6]) > np.pi:
+                raise ValueError("Discontinuous end-effector orientation in demonstration")
             frames.append({
                 "observation.images.image": obs["pixels"]["image"][::-1, ::-1].copy(),
                 "observation.images.image2": obs["pixels"]["image2"][::-1, ::-1].copy(),
@@ -72,7 +80,8 @@ def main():
         np.savez_compressed(args.output / "trace.npz", states=np.stack(states),
                             actions=np.stack([frame["action"] for frame in frames]))
         (args.output / "trace.json").write_text(json.dumps({
-            "suite": args.suite, "task_id": args.task_id, "init_state_index": args.init_state_index,
+            "suite": args.suite, "task_id": args.task_id, "init_state_index": index,
+            "motion_seed": args.motion_seed, "orientation": "robosuite.quat2axisangle",
             "seed": args.init_state_index, "steps": len(frames), "success": bool(info["is_success"]),
             "reason": info.get("termination_reason", expert.failure),
         }, indent=2))
