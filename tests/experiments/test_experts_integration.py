@@ -17,7 +17,7 @@ pytestmark = pytest.mark.skipif(
     os.environ.get("EVO_RUN_MANISKILL_EXPERTS") != "1", reason="Requires the documented Linux expert runtime"
 )
 
-HORIZONS = {"DrawSVG-v1": 5000, "DrawTriangle-v1": 1500, "StackPyramid-v1": 1200}
+HORIZONS = {"DrawSVG-v1": 500, "DrawTriangle-v1": 300, "StackPyramid-v1": 1200}
 
 
 @pytest.mark.parametrize("task", list(MANISKILL_SOLUTIONS))

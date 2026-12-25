@@ -91,6 +91,12 @@ state-only, and no viewer or camera capture is requested. Installed SAPIEN,
 ManiSkill, Vulkan drivers, dot counts, geometry and success thresholds are not
 modified.
 
+Drawing horizons now use the upstream defaults: 300 steps for DrawTriangle and
+500 for DrawSVG. Their preallocated ink budgets are 300 and 1000 dots. The old
+1500/5000 smoke caps could index beyond those buffers on unsuccessful episodes;
+the adapter now rejects a horizon exceeding the actual task's ink budget before
+native construction. It does not enlarge the buffers or relax the task.
+
 ## Why the adapter does more than rename an expert
 
 The official solver calls reset/step internally and generates a whole trajectory.
@@ -197,8 +203,8 @@ from the deferred Ubuntu validation.
 - maniskill_expert_bc.json: three expert demonstrations, three independent
   expert-reference episodes, offline BC and independent learned-policy evaluation.
 - maniskill_expert_suite.json: all twelve registered tasks, three fixed seeds
-  each. The first six are the suggested basic test suite. Long drawing/stacking
-  tasks have explicitly longer smoke horizons; these are not official benchmark
+  each. The first six are the suggested basic test suite. StackPyramid has an
+  explicitly longer smoke horizon; drawing uses native defaults. These are not official benchmark
   comparison settings. Failed task success remains a failed reference episode.
 - mujoco_bc.json now uses the same automatic expert factory. The old explicit
   ScriptedExpert factory remains available for existing configurations.

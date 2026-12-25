@@ -5,7 +5,7 @@ import types
 
 import pytest
 
-from lerobot.experiments.maniskill_compat import _task_class
+from lerobot.experiments.maniskill_compat import _task_class, make_compatible_env
 
 
 @pytest.fixture
@@ -81,3 +81,20 @@ def test_agent_receives_tabletop_base_pose_before_construction(task):
     env = _task_class(task, "PullCubeTool-v1")()
     env._load_agent({})
     assert env.agent_pose.p == [-0.615, 0, 0]
+
+
+@pytest.mark.parametrize("limit", [None, 301, 1500])
+def test_drawing_ink_overrun_rejected_before_native_creation(monkeypatch, limit):
+    for name in ["mani_skill", "mani_skill.utils", "mani_skill.utils.registration"]:
+        module = types.ModuleType(name)
+        module.__path__ = []
+        monkeypatch.setitem(sys.modules, name, module)
+    registry = sys.modules["mani_skill.utils.registration"]
+    registry.REGISTERED_ENVS = {
+        "DrawTriangle-v1": types.SimpleNamespace(
+            cls=type("DrawingTask", (), {"SUPPORTED_ROBOTS": ["panda_stick"], "MAX_DOTS": 300})
+        )
+    }
+    gym = types.SimpleNamespace(spec=lambda _: types.SimpleNamespace(max_episode_steps=300))
+    with pytest.raises(ValueError, match="ink budget"):
+        make_compatible_env(gym, "DrawTriangle-v1", robot_uids="panda_stick", max_episode_steps=limit)

@@ -224,7 +224,7 @@
           "robot_uids": "panda_stick",
           "control_mode": "pd_joint_pos",
           "reward_mode": "sparse",
-          "max_episode_steps": 1500,
+          "max_episode_steps": 300,
           "render_backend": "gpu"
         }
       },
@@ -233,7 +233,7 @@
       },
       "episodes": 3,
       "start_seed": 0,
-      "max_steps": 1500
+      "max_steps": 300
     },
     {
       "id": "drawsvg",
@@ -245,7 +245,7 @@
           "robot_uids": "panda_stick",
           "control_mode": "pd_joint_pos",
           "reward_mode": "sparse",
-          "max_episode_steps": 5000,
+          "max_episode_steps": 500,
           "render_backend": "gpu"
         }
       },
@@ -254,7 +254,7 @@
       },
       "episodes": 3,
       "start_seed": 0,
-      "max_steps": 5000
+      "max_steps": 500
     }
   ]
 }
