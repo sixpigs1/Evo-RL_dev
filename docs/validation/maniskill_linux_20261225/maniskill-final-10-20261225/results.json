@@ -1,0 +1,333 @@
+[
+  {
+    "stage": "pickcube",
+    "task": "PickCube-v1",
+    "requested_episodes": 10,
+    "status": "completed",
+    "returncode": 0,
+    "seconds": 26.114118185825646,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-final-10-20261225/pickcube.log",
+    "episodes": 10,
+    "successes": 10,
+    "success_rate": 1.0,
+    "failures": []
+  },
+  {
+    "stage": "pushcube",
+    "task": "PushCube-v1",
+    "requested_episodes": 10,
+    "status": "completed",
+    "returncode": 0,
+    "seconds": 16.302004108205438,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-final-10-20261225/pushcube.log",
+    "episodes": 10,
+    "successes": 9,
+    "success_rate": 0.9,
+    "failures": [
+      {
+        "episode": 9,
+        "expert": {
+          "episode_seed": 9,
+          "executed_steps": 500,
+          "planned_steps": 500,
+          "planning_status": "planner_failed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 1.6732041989453137,
+        "seed": 9,
+        "steps": 500,
+        "success": false
+      }
+    ]
+  },
+  {
+    "stage": "stackcube",
+    "task": "StackCube-v1",
+    "requested_episodes": 10,
+    "status": "completed",
+    "returncode": 0,
+    "seconds": 27.021244033239782,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-final-10-20261225/stackcube.log",
+    "episodes": 10,
+    "successes": 10,
+    "success_rate": 1.0,
+    "failures": []
+  },
+  {
+    "stage": "placesphere",
+    "task": "PlaceSphere-v1",
+    "requested_episodes": 10,
+    "status": "completed",
+    "returncode": 0,
+    "seconds": 27.5197622240521,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-final-10-20261225/placesphere.log",
+    "episodes": 10,
+    "successes": 10,
+    "success_rate": 1.0,
+    "failures": []
+  },
+  {
+    "stage": "peginsertionside",
+    "task": "PegInsertionSide-v1",
+    "requested_episodes": 10,
+    "status": "completed",
+    "returncode": 0,
+    "seconds": 34.90200200583786,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-final-10-20261225/peginsertionside.log",
+    "episodes": 10,
+    "successes": 4,
+    "success_rate": 0.4,
+    "failures": [
+      {
+        "episode": 0,
+        "expert": {
+          "episode_seed": 0,
+          "executed_steps": 500,
+          "planned_steps": 500,
+          "planning_status": "completed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 3.0872831689193845,
+        "seed": 0,
+        "steps": 500,
+        "success": false
+      },
+      {
+        "episode": 1,
+        "expert": {
+          "episode_seed": 1,
+          "executed_steps": 500,
+          "planned_steps": 500,
+          "planning_status": "completed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 3.09236445883289,
+        "seed": 1,
+        "steps": 500,
+        "success": false
+      },
+      {
+        "episode": 3,
+        "expert": {
+          "episode_seed": 3,
+          "executed_steps": 500,
+          "planned_steps": 500,
+          "planning_status": "completed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 3.066405887249857,
+        "seed": 3,
+        "steps": 500,
+        "success": false
+      },
+      {
+        "episode": 5,
+        "expert": {
+          "episode_seed": 5,
+          "executed_steps": 500,
+          "planned_steps": 500,
+          "planning_status": "completed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 3.0922473818063736,
+        "seed": 5,
+        "steps": 500,
+        "success": false
+      },
+      {
+        "episode": 7,
+        "expert": {
+          "episode_seed": 7,
+          "executed_steps": 500,
+          "planned_steps": 500,
+          "planning_status": "completed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 3.0943769570440054,
+        "seed": 7,
+        "steps": 500,
+        "success": false
+      },
+      {
+        "episode": 8,
+        "expert": {
+          "episode_seed": 8,
+          "executed_steps": 500,
+          "planned_steps": 500,
+          "planning_status": "completed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 3.1108417459763587,
+        "seed": 8,
+        "steps": 500,
+        "success": false
+      }
+    ]
+  },
+  {
+    "stage": "plugcharger",
+    "task": "PlugCharger-v1",
+    "requested_episodes": 10,
+    "status": "completed",
+    "returncode": 0,
+    "seconds": 39.65575524698943,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-final-10-20261225/plugcharger.log",
+    "episodes": 10,
+    "successes": 8,
+    "success_rate": 0.8,
+    "failures": [
+      {
+        "episode": 1,
+        "expert": {
+          "episode_seed": 1,
+          "executed_steps": 500,
+          "planned_steps": 500,
+          "planning_status": "completed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 3.56190072838217,
+        "seed": 1,
+        "steps": 500,
+        "success": false
+      },
+      {
+        "episode": 7,
+        "expert": {
+          "episode_seed": 7,
+          "executed_steps": 500,
+          "planned_steps": 500,
+          "planning_status": "completed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 3.610391603782773,
+        "seed": 7,
+        "steps": 500,
+        "success": false
+      }
+    ]
+  },
+  {
+    "stage": "pullcube",
+    "task": "PullCube-v1",
+    "requested_episodes": 10,
+    "status": "completed",
+    "returncode": 0,
+    "seconds": 25.476336181163788,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-final-10-20261225/pullcube.log",
+    "episodes": 10,
+    "successes": 10,
+    "success_rate": 1.0,
+    "failures": []
+  },
+  {
+    "stage": "pullcubetool",
+    "task": "PullCubeTool-v1",
+    "requested_episodes": 10,
+    "status": "completed",
+    "returncode": 0,
+    "seconds": 31.549899938050658,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-final-10-20261225/pullcubetool.log",
+    "episodes": 10,
+    "successes": 9,
+    "success_rate": 0.9,
+    "failures": [
+      {
+        "episode": 8,
+        "expert": {
+          "episode_seed": 8,
+          "executed_steps": 500,
+          "planned_steps": 500,
+          "planning_status": "planner_failed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 2.9499632478691638,
+        "seed": 8,
+        "steps": 500,
+        "success": false
+      }
+    ]
+  },
+  {
+    "stage": "liftpegupright",
+    "task": "LiftPegUpright-v1",
+    "requested_episodes": 10,
+    "status": "completed",
+    "returncode": 0,
+    "seconds": 17.561924702022225,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-final-10-20261225/liftpegupright.log",
+    "episodes": 10,
+    "successes": 10,
+    "success_rate": 1.0,
+    "failures": []
+  },
+  {
+    "stage": "stackpyramid",
+    "task": "StackPyramid-v1",
+    "requested_episodes": 10,
+    "status": "completed",
+    "returncode": 0,
+    "seconds": 51.65794307878241,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-final-10-20261225/stackpyramid.log",
+    "episodes": 10,
+    "successes": 8,
+    "success_rate": 0.8,
+    "failures": [
+      {
+        "episode": 0,
+        "expert": {
+          "episode_seed": 0,
+          "executed_steps": 1200,
+          "planned_steps": 1200,
+          "planning_status": "completed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 7.613420362118632,
+        "seed": 0,
+        "steps": 1200,
+        "success": false
+      },
+      {
+        "episode": 3,
+        "expert": {
+          "episode_seed": 3,
+          "executed_steps": 1200,
+          "planned_steps": 1200,
+          "planning_status": "completed"
+        },
+        "failure_reason": "timeout",
+        "reward": 0.0,
+        "seconds": 7.630569772794843,
+        "seed": 3,
+        "steps": 1200,
+        "success": false
+      }
+    ]
+  },
+  {
+    "stage": "drawtriangle",
+    "task": "DrawTriangle-v1",
+    "requested_episodes": 10,
+    "status": "skipped",
+    "reason": "Pinned ManiSkill PandaStickMotionPlanningSolver passes 8 positional arguments to BaseMotionPlanningSolver which accepts at most 7 excluding self; upstream constructor TypeError reproduced for both tasks, see maniskill-drawing-10-20261225 logs. No drawing episodes completed.",
+    "episodes": 0
+  },
+  {
+    "stage": "drawsvg",
+    "task": "DrawSVG-v1",
+    "requested_episodes": 10,
+    "status": "skipped",
+    "reason": "Pinned ManiSkill PandaStickMotionPlanningSolver passes 8 positional arguments to BaseMotionPlanningSolver which accepts at most 7 excluding self; upstream constructor TypeError reproduced for both tasks, see maniskill-drawing-10-20261225 logs. No drawing episodes completed.",
+    "episodes": 0
+  }
+]

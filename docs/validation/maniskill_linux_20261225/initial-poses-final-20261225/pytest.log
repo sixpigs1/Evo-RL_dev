@@ -1,0 +1,37 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0 -- /home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/bin/python
+rootdir: /home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225
+configfile: pyproject.toml
+plugins: typeguard-4.7.0, anyio-4.16.0, huggingface_hub-2.8.0
+collecting ... collected 12 items
+
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PickCube-v1] PASSED [  8%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PushCube-v1] PASSED [ 16%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[StackCube-v1] PASSED [ 25%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PlaceSphere-v1] PASSED [ 33%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PegInsertionSide-v1] PASSED [ 41%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PlugCharger-v1] PASSED [ 50%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCube-v1] PASSED [ 58%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCubeTool-v1] PASSED [ 66%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[LiftPegUpright-v1] PASSED [ 75%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[StackPyramid-v1] PASSED [ 83%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[DrawTriangle-v1] PASSED [ 91%]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[DrawSVG-v1] PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PlaceSphere-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PlaceSphere-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCube-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCubeTool-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCubeTool-v1]
+  /home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/building/actor_builder.py:220: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+    logger.warn(
+
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCubeTool-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[StackPyramid-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[DrawSVG-v1]
+  /home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/building/articulation_builder.py:137: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+    logger.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 12 passed, 8 warnings in 15.20s ========================

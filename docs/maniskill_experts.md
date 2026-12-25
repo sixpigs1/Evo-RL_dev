@@ -1,5 +1,13 @@
 # Automatic expert selection and ManiSkill official planners
 
+Linux qualification on 2026-12-25: ten operational experts each completed two
+ten-seed runs; the final run's per-task rates are 100%,90%,100%,100%,40%,80%,100%,
+90%,100%,80% in the table order below. The two drawing scenes now use a retained
+GPU renderer, avoiding reproduced native `none`-backend crashes, but the pinned
+upstream PandaStick planner has a constructor signature mismatch. Drawing expert
+episodes remain blocked and are explicitly skipped; registration does not imply
+qualified execution. See the [full report and evidence](validation/maniskill_linux_20261225/README.md).
+
 Expert stages explicitly use `lerobot.experiments.experts:make_expert`. This
 factory selects by **backend + task + robot/tool + control mode**. It never
 replaces a learned algorithm or falls back to random actions.

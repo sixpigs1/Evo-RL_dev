@@ -1,0 +1,30 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.experts:make_expert"
+  },
+  "environment": {
+    "factory": "lerobot.experiments.maniskill:make_maniskill",
+    "parameters": {
+      "control_mode": "pd_joint_pos",
+      "env_id": "PickCube-v1",
+      "max_episode_steps": 200,
+      "obs_mode": "state_dict",
+      "render_backend": "none",
+      "reward_mode": "normalized_dense",
+      "robot_uids": "panda",
+      "state_keys": [
+        "agent.qpos",
+        "agent.qvel",
+        "extra.tcp_pose",
+        "extra.obj_pose",
+        "extra.goal_pos",
+        "extra.is_grasped"
+      ]
+    }
+  },
+  "episodes": 1,
+  "id": "expert_reference",
+  "kind": "evaluate",
+  "max_steps": 200,
+  "start_seed": 10000
+}

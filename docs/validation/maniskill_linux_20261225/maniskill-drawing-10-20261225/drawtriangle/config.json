@@ -1,0 +1,29 @@
+{
+  "name": "drawtriangle",
+  "schema_version": 1,
+  "seed": 0,
+  "stages": [
+    {
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "control_mode": "pd_joint_pos",
+          "env_id": "DrawTriangle-v1",
+          "max_episode_steps": 300,
+          "render_backend": "gpu",
+          "reward_mode": "sparse",
+          "robot_uids": "panda_stick"
+        }
+      },
+      "episodes": 10,
+      "id": "drawtriangle",
+      "kind": "evaluate",
+      "max_steps": 300,
+      "start_seed": 0
+    }
+  ],
+  "working_dir": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225"
+}

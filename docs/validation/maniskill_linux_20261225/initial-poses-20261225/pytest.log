@@ -1,0 +1,41 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0 -- /home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/bin/python
+rootdir: /home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225
+configfile: pyproject.toml
+plugins: typeguard-4.7.0, anyio-4.16.0, huggingface_hub-2.8.0
+collecting ... collected 10 items
+
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PickCube-v1] PASSED
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PushCube-v1] PASSED
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[StackCube-v1] PASSED
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PlaceSphere-v1] [33;1m2026-12-25 13:10:01,543 - mani_skill  - WARNING - No initial pose set for actor builder of sphere, setting to default pose q=[1,0,0,0], p=[0,0,0]. Not setting reasonable initial poses may slow down simulation, see https://github.com/mani-skill/ManiSkill/issues/421.[0m
+[33;1m2026-12-25 13:10:01,784 - mani_skill  - WARNING - No initial pose set for actor builder of bin, setting to default pose q=[1,0,0,0], p=[0,0,0]. Not setting reasonable initial poses may slow down simulation, see https://github.com/mani-skill/ManiSkill/issues/421.[0m
+PASSED
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PegInsertionSide-v1] PASSED
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PlugCharger-v1] PASSED
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCube-v1] [33;1m2026-12-25 13:10:06,789 - mani_skill  - WARNING - No initial pose set for actor builder of goal_region, setting to default pose q=[1,0,0,0], p=[0,0,0]. Not setting reasonable initial poses may slow down simulation, see https://github.com/mani-skill/ManiSkill/issues/421.[0m
+PASSED
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCubeTool-v1] [33;1m2026-12-25 13:10:07,495 - mani_skill  - WARNING - No initial pose set for articulation builder of panda, setting to default pose q=[1,0,0,0], p=[0,0,0]. There may be simulation issues/bugs if this articulation at it's initial pose collides with other objects at their initial poses.[0m
+[33;1m2026-12-25 13:10:07,699 - mani_skill  - WARNING - No initial pose set for actor builder of cube, setting to default pose q=[1,0,0,0], p=[0,0,0]. Not setting reasonable initial poses may slow down simulation, see https://github.com/mani-skill/ManiSkill/issues/421.[0m
+[33;1m2026-12-25 13:10:07,934 - mani_skill  - WARNING - No initial pose set for actor builder of l_shape_tool, setting to default pose q=[1,0,0,0], p=[0,0,0]. Not setting reasonable initial poses may slow down simulation, see https://github.com/mani-skill/ManiSkill/issues/421.[0m
+PASSED
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[LiftPegUpright-v1] PASSED
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[StackPyramid-v1] [33;1m2026-12-25 13:10:09,315 - mani_skill  - WARNING - No initial pose set for articulation builder of panda, setting to default pose q=[1,0,0,0], p=[0,0,0]. There may be simulation issues/bugs if this articulation at it's initial pose collides with other objects at their initial poses.[0m
+PASSED
+
+=============================== warnings summary ===============================
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PlaceSphere-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PlaceSphere-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCube-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCubeTool-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCubeTool-v1]
+  /home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/building/actor_builder.py:220: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+    logger.warn(
+
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[PullCubeTool-v1]
+tests/experiments/test_maniskill_initial_poses.py::test_build_poses_preserve_native_seeded_state_and_first_step[StackPyramid-v1]
+  /home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/building/articulation_builder.py:137: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+    logger.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 10 passed, 7 warnings in 13.84s ========================

@@ -1,0 +1,23 @@
+{
+  "controller": "lerobot.experiments.experts:make_expert",
+  "episodes": 1,
+  "per_episode": [
+    {
+      "episode": 0,
+      "expert": {
+        "episode_seed": 0,
+        "executed_steps": 70,
+        "planned_steps": 70,
+        "planning_status": "native_terminal"
+      },
+      "failure_reason": "",
+      "reward": 20.970979310572147,
+      "seconds": 1.790851020719856,
+      "seed": 0,
+      "steps": 70,
+      "success": true
+    }
+  ],
+  "success_rate": 1.0,
+  "successes": 1
+}

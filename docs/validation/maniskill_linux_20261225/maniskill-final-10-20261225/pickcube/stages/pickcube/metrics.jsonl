@@ -1,0 +1,10 @@
+{"episode":0,"expert":{"episode_seed":0,"executed_steps":70,"planned_steps":70,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.8228142666630447,"seed":0,"steps":70,"success":true}
+{"episode":1,"expert":{"episode_seed":1,"executed_steps":71,"planned_steps":71,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.8048647218383849,"seed":1,"steps":71,"success":true}
+{"episode":2,"expert":{"episode_seed":2,"executed_steps":46,"planned_steps":46,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.7464739703573287,"seed":2,"steps":46,"success":true}
+{"episode":3,"expert":{"episode_seed":3,"executed_steps":81,"planned_steps":81,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.8420673091895878,"seed":3,"steps":81,"success":true}
+{"episode":4,"expert":{"episode_seed":4,"executed_steps":73,"planned_steps":73,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.8206268129870296,"seed":4,"steps":73,"success":true}
+{"episode":5,"expert":{"episode_seed":5,"executed_steps":81,"planned_steps":81,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.8466311171650887,"seed":5,"steps":81,"success":true}
+{"episode":6,"expert":{"episode_seed":6,"executed_steps":66,"planned_steps":66,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.8055217619985342,"seed":6,"steps":66,"success":true}
+{"episode":7,"expert":{"episode_seed":7,"executed_steps":70,"planned_steps":70,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.7980492669157684,"seed":7,"steps":70,"success":true}
+{"episode":8,"expert":{"episode_seed":8,"executed_steps":1,"planned_steps":1,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.6346072927117348,"seed":8,"steps":1,"success":true}
+{"episode":9,"expert":{"episode_seed":9,"executed_steps":77,"planned_steps":77,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.7912525068968534,"seed":9,"steps":77,"success":true}

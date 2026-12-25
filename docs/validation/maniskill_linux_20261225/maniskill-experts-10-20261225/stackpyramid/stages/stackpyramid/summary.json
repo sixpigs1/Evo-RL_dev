@@ -1,0 +1,158 @@
+{
+  "controller": "lerobot.experiments.experts:make_expert",
+  "episodes": 10,
+  "per_episode": [
+    {
+      "episode": 0,
+      "expert": {
+        "episode_seed": 0,
+        "executed_steps": 1200,
+        "planned_steps": 1200,
+        "planning_status": "completed"
+      },
+      "failure_reason": "timeout",
+      "reward": 0.0,
+      "seconds": 7.721531426068395,
+      "seed": 0,
+      "steps": 1200,
+      "success": false
+    },
+    {
+      "episode": 1,
+      "expert": {
+        "episode_seed": 1,
+        "executed_steps": 196,
+        "planned_steps": 196,
+        "planning_status": "native_terminal"
+      },
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 3.2322884569875896,
+      "seed": 1,
+      "steps": 196,
+      "success": true
+    },
+    {
+      "episode": 2,
+      "expert": {
+        "episode_seed": 2,
+        "executed_steps": 171,
+        "planned_steps": 171,
+        "planning_status": "native_terminal"
+      },
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 3.0597784612327814,
+      "seed": 2,
+      "steps": 171,
+      "success": true
+    },
+    {
+      "episode": 3,
+      "expert": {
+        "episode_seed": 3,
+        "executed_steps": 1200,
+        "planned_steps": 1200,
+        "planning_status": "completed"
+      },
+      "failure_reason": "timeout",
+      "reward": 0.0,
+      "seconds": 7.498941010329872,
+      "seed": 3,
+      "steps": 1200,
+      "success": false
+    },
+    {
+      "episode": 4,
+      "expert": {
+        "episode_seed": 4,
+        "executed_steps": 174,
+        "planned_steps": 174,
+        "planning_status": "native_terminal"
+      },
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 3.053603893145919,
+      "seed": 4,
+      "steps": 174,
+      "success": true
+    },
+    {
+      "episode": 5,
+      "expert": {
+        "episode_seed": 5,
+        "executed_steps": 215,
+        "planned_steps": 215,
+        "planning_status": "native_terminal"
+      },
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 3.246689227875322,
+      "seed": 5,
+      "steps": 215,
+      "success": true
+    },
+    {
+      "episode": 6,
+      "expert": {
+        "episode_seed": 6,
+        "executed_steps": 189,
+        "planned_steps": 189,
+        "planning_status": "native_terminal"
+      },
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 3.0968819833360612,
+      "seed": 6,
+      "steps": 189,
+      "success": true
+    },
+    {
+      "episode": 7,
+      "expert": {
+        "episode_seed": 7,
+        "executed_steps": 208,
+        "planned_steps": 208,
+        "planning_status": "native_terminal"
+      },
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 3.1966726230457425,
+      "seed": 7,
+      "steps": 208,
+      "success": true
+    },
+    {
+      "episode": 8,
+      "expert": {
+        "episode_seed": 8,
+        "executed_steps": 188,
+        "planned_steps": 188,
+        "planning_status": "native_terminal"
+      },
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 3.106205742806196,
+      "seed": 8,
+      "steps": 188,
+      "success": true
+    },
+    {
+      "episode": 9,
+      "expert": {
+        "episode_seed": 9,
+        "executed_steps": 197,
+        "planned_steps": 197,
+        "planning_status": "native_terminal"
+      },
+      "failure_reason": "",
+      "reward": 1.0,
+      "seconds": 3.146888746879995,
+      "seed": 9,
+      "steps": 197,
+      "success": true
+    }
+  ],
+  "success_rate": 0.8,
+  "successes": 8
+}

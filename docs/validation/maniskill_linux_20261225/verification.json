@@ -1,0 +1,105 @@
+{
+  "runtime_commit": "005d158334dd1819918c9f411afc183e4de16d72",
+  "completed_expert_tasks": 10,
+  "final_episodes": 100,
+  "final_successes": 88,
+  "first_cohort_also_completed_episodes": 100,
+  "repeated_seed_sets_not_independent_samples": true,
+  "all_first_and_final_outcomes_match": true,
+  "task_results": [
+    {
+      "task": "PickCube-v1",
+      "successes": 10,
+      "episodes": 10,
+      "failed_seeds": [],
+      "repeat_matches": true
+    },
+    {
+      "task": "PushCube-v1",
+      "successes": 9,
+      "episodes": 10,
+      "failed_seeds": [
+        9
+      ],
+      "repeat_matches": true
+    },
+    {
+      "task": "StackCube-v1",
+      "successes": 10,
+      "episodes": 10,
+      "failed_seeds": [],
+      "repeat_matches": true
+    },
+    {
+      "task": "PlaceSphere-v1",
+      "successes": 10,
+      "episodes": 10,
+      "failed_seeds": [],
+      "repeat_matches": true
+    },
+    {
+      "task": "PegInsertionSide-v1",
+      "successes": 4,
+      "episodes": 10,
+      "failed_seeds": [
+        0,
+        1,
+        3,
+        5,
+        7,
+        8
+      ],
+      "repeat_matches": true
+    },
+    {
+      "task": "PlugCharger-v1",
+      "successes": 8,
+      "episodes": 10,
+      "failed_seeds": [
+        1,
+        7
+      ],
+      "repeat_matches": true
+    },
+    {
+      "task": "PullCube-v1",
+      "successes": 10,
+      "episodes": 10,
+      "failed_seeds": [],
+      "repeat_matches": true
+    },
+    {
+      "task": "PullCubeTool-v1",
+      "successes": 9,
+      "episodes": 10,
+      "failed_seeds": [
+        8
+      ],
+      "repeat_matches": true
+    },
+    {
+      "task": "LiftPegUpright-v1",
+      "successes": 10,
+      "episodes": 10,
+      "failed_seeds": [],
+      "repeat_matches": true
+    },
+    {
+      "task": "StackPyramid-v1",
+      "successes": 8,
+      "episodes": 10,
+      "failed_seeds": [
+        0,
+        3
+      ],
+      "repeat_matches": true
+    }
+  ],
+  "blocked_tasks": [
+    "DrawTriangle-v1",
+    "DrawSVG-v1"
+  ],
+  "pose_or_robot_warning_logs": [],
+  "original_repo_head": "b0879a25e39269cd037f4f46dc85a028c91b2e48",
+  "original_repo_status": ""
+}

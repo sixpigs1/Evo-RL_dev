@@ -1,0 +1,10 @@
+{"episode":0,"expert":{"episode_seed":0,"executed_steps":107,"planned_steps":107,"planning_status":"completed"},"failure_reason":"","reward":1.0,"seconds":1.9282932630740106,"seed":0,"steps":107,"success":true}
+{"episode":1,"expert":{"episode_seed":1,"executed_steps":113,"planned_steps":113,"planning_status":"completed"},"failure_reason":"","reward":1.0,"seconds":1.933676295913756,"seed":1,"steps":113,"success":true}
+{"episode":2,"expert":{"episode_seed":2,"executed_steps":110,"planned_steps":110,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.941059964708984,"seed":2,"steps":110,"success":true}
+{"episode":3,"expert":{"episode_seed":3,"executed_steps":111,"planned_steps":111,"planning_status":"completed"},"failure_reason":"","reward":1.0,"seconds":1.9345187079161406,"seed":3,"steps":111,"success":true}
+{"episode":4,"expert":{"episode_seed":4,"executed_steps":118,"planned_steps":118,"planning_status":"completed"},"failure_reason":"","reward":1.0,"seconds":1.936746085062623,"seed":4,"steps":118,"success":true}
+{"episode":5,"expert":{"episode_seed":5,"executed_steps":114,"planned_steps":114,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.9368575168773532,"seed":5,"steps":114,"success":true}
+{"episode":6,"expert":{"episode_seed":6,"executed_steps":136,"planned_steps":136,"planning_status":"completed"},"failure_reason":"","reward":1.0,"seconds":1.985456116963178,"seed":6,"steps":136,"success":true}
+{"episode":7,"expert":{"episode_seed":7,"executed_steps":134,"planned_steps":134,"planning_status":"completed"},"failure_reason":"","reward":1.0,"seconds":1.9652947881259024,"seed":7,"steps":134,"success":true}
+{"episode":8,"expert":{"episode_seed":8,"executed_steps":137,"planned_steps":137,"planning_status":"completed"},"failure_reason":"","reward":1.0,"seconds":1.9612969877198339,"seed":8,"steps":137,"success":true}
+{"episode":9,"expert":{"episode_seed":9,"executed_steps":114,"planned_steps":114,"planning_status":"completed"},"failure_reason":"","reward":1.0,"seconds":1.9105876917019486,"seed":9,"steps":114,"success":true}

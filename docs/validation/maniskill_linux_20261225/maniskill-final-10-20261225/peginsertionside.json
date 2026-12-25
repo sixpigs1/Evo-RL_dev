@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "seed": 0,
+  "name": "peginsertionside",
+  "working_dir": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225",
+  "stages": [
+    {
+      "id": "peginsertionside",
+      "kind": "evaluate",
+      "environment": {
+        "factory": "lerobot.experiments.maniskill:make_maniskill",
+        "parameters": {
+          "env_id": "PegInsertionSide-v1",
+          "robot_uids": "panda_wristcam",
+          "control_mode": "pd_joint_pos",
+          "reward_mode": "sparse",
+          "max_episode_steps": 500,
+          "render_backend": "none"
+        }
+      },
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 10,
+      "start_seed": 0,
+      "max_steps": 500
+    }
+  ]
+}

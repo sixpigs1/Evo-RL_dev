@@ -1,0 +1,9 @@
+create 1
+reconfigure 1.1
+reconfigure 1.2
+ready 1
+create 2
+reconfigure 2.1
+reconfigure 2.2
+ready 2
+closed

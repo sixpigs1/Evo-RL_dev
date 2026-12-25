@@ -1,0 +1,15 @@
+create 1
+[33;1m2026-12-25 13:16:54,365 - mani_skill  - WARNING - No initial pose set for articulation builder of panda_stick, setting to default pose q=[1,0,0,0], p=[0,0,0]. There may be simulation issues/bugs if this articulation at it's initial pose collides with other objects at their initial poses.[0m
+reconfigure 1.1
+[33;1m2026-12-25 13:16:54,591 - mani_skill  - WARNING - No initial pose set for articulation builder of panda_stick, setting to default pose q=[1,0,0,0], p=[0,0,0]. There may be simulation issues/bugs if this articulation at it's initial pose collides with other objects at their initial poses.[0m
+reconfigure 1.2
+[33;1m2026-12-25 13:16:54,710 - mani_skill  - WARNING - No initial pose set for articulation builder of panda_stick, setting to default pose q=[1,0,0,0], p=[0,0,0]. There may be simulation issues/bugs if this articulation at it's initial pose collides with other objects at their initial poses.[0m
+ready 1
+create 2
+[33;1m2026-12-25 13:16:54,825 - mani_skill  - WARNING - No initial pose set for articulation builder of panda_stick, setting to default pose q=[1,0,0,0], p=[0,0,0]. There may be simulation issues/bugs if this articulation at it's initial pose collides with other objects at their initial poses.[0m
+reconfigure 2.1
+[33;1m2026-12-25 13:16:54,947 - mani_skill  - WARNING - No initial pose set for articulation builder of panda_stick, setting to default pose q=[1,0,0,0], p=[0,0,0]. There may be simulation issues/bugs if this articulation at it's initial pose collides with other objects at their initial poses.[0m
+reconfigure 2.2
+[33;1m2026-12-25 13:16:55,063 - mani_skill  - WARNING - No initial pose set for articulation builder of panda_stick, setting to default pose q=[1,0,0,0], p=[0,0,0]. There may be simulation issues/bugs if this articulation at it's initial pose collides with other objects at their initial poses.[0m
+ready 2
+closed

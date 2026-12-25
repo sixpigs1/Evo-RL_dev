@@ -1,0 +1,458 @@
+[
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/drawing/__init__.py",
+    "sha256": "6f61da52ee54c1c5877ad8dc9fa84a94a16891431dd591889633a0fa43dea39e",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/drawing/draw.py",
+    "sha256": "ed5496918f01712e4f5f8681c98966e3936ca53b5f0e2f339dae474cf73c9b5f",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/drawing/draw_svg.py",
+    "sha256": "7de3caf14f548890c0dae24a3586ff5e69fa24a587f8859fd2ea7c44c78c3858",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/drawing/draw_triangle.py",
+    "sha256": "eb3db50c45068b165a554cad559289ec6297c715dddba4c7a0137f1e78ada9a7",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/__init__.py",
+    "sha256": "0c99a81ba675f725cfb8b52fda667c52a82c3157ad858fe9cd8b29738bde44cc",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/assembling_kits.py",
+    "sha256": "d3483aa08c952ad91f07d81391a72ef7d6fe800ed214dd02af8691aa97975458",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/lift_peg_upright.py",
+    "sha256": "99b85c87e04acac1f1cc57d4438486588229e09ef50606ec30fc7feb443a7b0d",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/peg_insertion_side.py",
+    "sha256": "39320ca02f6373da02a15c2160644cf198bfbc6dcc524373819a1109a75e502d",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/pick_clutter_ycb.py",
+    "sha256": "93bf7a6dd751b812eecdd4c818e99bd3343b88a49cc01296a7ebb12ecb5b61ea",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/pick_cube.py",
+    "sha256": "53bfed0229cd4de2c7e363e7f3c531d5c5c84803c28e1345a2aea1a4972f3168",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/pick_cube_cfgs.py",
+    "sha256": "9ecd1b870ea7ac9125491f671abb866040b2cde00982ae277761eb6841c8e40d",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/pick_single_ycb.py",
+    "sha256": "21a7955c3cd8a64caeef11334a1b858cf4ef069e84e0949295f86cee74872d33",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/place_sphere.py",
+    "sha256": "220885e6e5c4aa50b488bae8cae0cecf5373a83ae50d44d9150b7465928d79b2",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/plug_charger.py",
+    "sha256": "6a68400b90f04c22fe8bde510a7082fc239b6f2f54552e2f3ab4bb123ed556ff",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/poke_cube.py",
+    "sha256": "5ac4fb68e2bf75020687343b8abfcc3c172e21e41585300ee935b4ad10e538a8",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/pull_cube.py",
+    "sha256": "3f7fc88b8beb4e1213d60c7bba5ae44f485d664141789e10ec47c479f775d0d2",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/pull_cube_tool.py",
+    "sha256": "87e0963be3541f830d4e88308595a52ee29748b73c13552027c9e6c1ea9377b4",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/push_cube.py",
+    "sha256": "9af1d9fd3f84544ce2f38a49d944e30a96a9a12f82befbe478daab9c3c019f66",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/push_t.py",
+    "sha256": "da3aa9dfd69802f17cfad244250da0ead7ff8df4c008c97c5f3f27c5be4fc040",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/roll_ball.py",
+    "sha256": "19ed6241bf3e4799d2ee306302e0ba5f13fea31e293982b2896fcdf1fc718d23",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/stack_cube.py",
+    "sha256": "3aaf7ad185e689c82a78a593cf46ec37e873733080a92ef62158fc7a72236052",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/stack_pyramid.py",
+    "sha256": "186605bb746ca19c4a717516b2530bbf70e9a2f897c7e3a2df89ce3b9ec4457e",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/turn_faucet.py",
+    "sha256": "0ae70d3d4cad6a764bb7152b8800baa2eb0e953ed5e51b5b1374bf98a88eeb4d",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/two_robot_pick_cube.py",
+    "sha256": "2ba4682398e4ecf2ec97e44fb226e17e5a319c25b8730745c1d0cd766c82b5ba",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/envs/tasks/tabletop/two_robot_stack_cube.py",
+    "sha256": "0ba2c0a445cd418e10d720443d51002c4d5fe95a71e80d48d894e0c5e41c0627",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/base_motionplanner/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/base_motionplanner/motionplanner.py",
+    "sha256": "e0ca3ebdde9901e9a7699873941f4c72e9293fcb54f106fdde147201a6d03bfb",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/base_motionplanner/utils.py",
+    "sha256": "b9e4b46f8fa05fd967b2fa9eb77eb5b448bc4b972fe0b8aaef505637e7de1195",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/motionplanner.py",
+    "sha256": "9e9fa6b968e3cf555a9c87c4b6d518a000ff3bd8f2203ccae2d86a0d1873d531",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/motionplanner_stick.py",
+    "sha256": "8b1f974ba6807304e60611a79c0237c09f86d829a9e41bfb4ec8756a63c62017",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/run.py",
+    "sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/__init__.py",
+    "sha256": "6b73e096ff7dc1e980f938ea1c6315d85044267849304b7c3939e2c337803b97",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/draw_svg.py",
+    "sha256": "305f931e3f5a01779f73ac29449e389e4e58fec1763f43dd59729086547fa4e1",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/draw_triangle.py",
+    "sha256": "09e4614dd3dea7abe0562c7a49f384071f034434bd2a6a68df300b120eec2bb4",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/lift_peg_upright.py",
+    "sha256": "8ea38cff5399ce5d660a7fda424cebc8666f3c2dc774dc10051faac7fd42d125",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/peg_insertion_side.py",
+    "sha256": "930eca2ec45364bb01f6ef8c53f0c03bea6c9a40c96e51b80f2f473509168f56",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/pick_cube.py",
+    "sha256": "75f6e26118a66b055927e368a7cd73b28d9974c6cf0181069ca55f8fcb1505ed",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/place_sphere.py",
+    "sha256": "a73248cf0a5843767acf71e9c6ccc8553ee608594aca8b79f451c8329d6ec49b",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/plug_charger.py",
+    "sha256": "ad827458539821e2674cde1a2570101bcd6afc1608f1ac66a7c4ec6cdc77eeca",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/pull_cube.py",
+    "sha256": "ad092f09162355e8c4582dbc9a8ea56c646a8e9f4c7191a3404bf85a9d5f3161",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/pull_cube_tool.py",
+    "sha256": "b69af5c4e03c77c1daed7b07843f3bd0f15f7a8884bd9f001d9cbc9f2646664d",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/push_cube.py",
+    "sha256": "1329f2b1e049fe78cc3fbe28f60571a9638eaa80b98f5ac17385d0cc5ba0f444",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/stack_cube.py",
+    "sha256": "07a818658955f0bf30efc5754ed6cf90eda059ebe7b15ef514717941d0323643",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/panda/solutions/stack_pyramid.py",
+    "sha256": "25c1bc1f2f8c3dd037ea297ad1e6b007bd7ef98c383e6a4f70c0530f625f8cbc",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/so100/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/so100/motionplanner.py",
+    "sha256": "d10fbb7e0382fb2880c19d16c16d493fc9faa13d8524a17ab30ee2de875b9166",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/so100/run.py",
+    "sha256": "a15ae56d76a0f228914037cd0b8b6b5833d4b7f85b654dbfe51753932900487b",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/so100/solutions/__init__.py",
+    "sha256": "99a782fc2e179390a4d122c48f0424b40e52ac5b13156f92481aa608ab332a4b",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/so100/solutions/pick_cube.py",
+    "sha256": "1f31c047b126e3b8de800ccdb160efb81c7e5893106b40e16382f757e4e207e6",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/two_finger_gripper/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/two_finger_gripper/motionplanner.py",
+    "sha256": "a4797dfe3f52103c5700b3a006672aa789cb96dfb6f414fd8b7b799c84f47667",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/xarm6/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/xarm6/motionplanner.py",
+    "sha256": "70fbc97abe6240f66a8570aba11ca7bfcfd829872ac75145f27ac0752d5a19cb",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/xarm6/run.py",
+    "sha256": "c9e8e75146acca59576585a9583f64b2f76380cf28f53c0655f636e245d0c522",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/xarm6/solutions/__init__.py",
+    "sha256": "72c260f364e3a30e4cb18110118f3a11374fa11e7db39e4ac12838c5a115cb2d",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/xarm6/solutions/pick_cube.py",
+    "sha256": "57bd09a6a5f58667317a249c3ea5951daa88f55d6a88a1cb0c7607862112b184",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/xarm6/solutions/plug_charger.py",
+    "sha256": "584eb48c6a4ff1547278f45c1f15afab16e2dd75f1003b3da5e617857c71758e",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/xarm6/solutions/push_cube.py",
+    "sha256": "cbdcc56dccd05559b5babe288664f19b07d75c835526e796400c751581a8944e",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/examples/motionplanning/xarm6/solutions/stack_cube.py",
+    "sha256": "f906854ee65043cf4b2463fe9a3bb3d692d02ebe2ba51e829aab84d0a77c2f66",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/__init__.py",
+    "sha256": "aae088e5660687318b31583f343c98bf61bf33145304bf11e970f86ba898f2a7",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/_mjcf_loader.py",
+    "sha256": "6903879fab4d87584cdc73c25ca641a06019e7028bbc3f3270662485e833889b",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/actor_builder.py",
+    "sha256": "3da878c7c8e28bd42bd99430b99af7a38819dd1a2068d1d9e333da44e88ad4ab",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/actors/__init__.py",
+    "sha256": "da33a059057fb298087d920a1cf11fe0514ebc121261551a76e9aa5870990cff",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/actors/common.py",
+    "sha256": "3314dbf270ea34555c009427dd2a0b7fca6296d13972e6af02b186e55971c4d0",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/actors/ycb.py",
+    "sha256": "ea21d2a4789c75f5e593b466544b61504cc64ad7e3e9c486387a0749cdfb3e37",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/articulation_builder.py",
+    "sha256": "9d7817a567a416e4d763cdea082a6ff972a6b1ae51d33b575daee41255037241",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/articulations/__init__.py",
+    "sha256": "8c2f2b6ce1732e73240b43be25ed910cc4250ddbb732ec3c3fd81b9d380b1d4e",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/articulations/partnet_mobility.py",
+    "sha256": "8159405453a96aa1371ca50d2760d84136324a574adfdcac3c27f13ca217c9bd",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/articulations/robel.py",
+    "sha256": "f64ad9f92436c192a28ef1439a048e75eed930ad840b1f33c50f5582d519b3cd",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/ground.py",
+    "sha256": "61a56df7141fb2a1b41918ca59ed28d5eee974fce637e3cdf0540e77375aae05",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/mjcf_loader.py",
+    "sha256": "372240a6191111de95bb52c90890a62ad0d43b4c141e58297612904eb5f642fe",
+    "matches_installed_record": true
+  },
+  {
+    "package": "mani_skill-nightly",
+    "file": "mani_skill/utils/building/urdf_loader.py",
+    "sha256": "4ffd74f5e1d3e955bb562f54968a6177e7f18008fd34dbbfb8dd991c04184552",
+    "matches_installed_record": true
+  },
+  {
+    "package": "sapien",
+    "file": "sapien/pysapien.cpython-311-x86_64-linux-gnu.so",
+    "sha256": "7ea1d426f63fa5000264c87b454e0adaa7c1f4232d2f9e376fc68d80c0726ef0",
+    "matches_installed_record": true
+  },
+  {
+    "package": "sapien",
+    "file": "sapien/pysapien_pinocchio.cpython-311-x86_64-linux-gnu.so",
+    "sha256": "d053a4b6130bb09ae14b10e40114414ea01e72f984eea74cfbaa81831985a1b0",
+    "matches_installed_record": true
+  }
+]

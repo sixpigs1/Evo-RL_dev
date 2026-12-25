@@ -1,0 +1,21 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.experts:make_expert"
+  },
+  "environment": {
+    "factory": "lerobot.experiments.maniskill:make_maniskill",
+    "parameters": {
+      "control_mode": "pd_joint_pos",
+      "env_id": "PlaceSphere-v1",
+      "max_episode_steps": 500,
+      "render_backend": "none",
+      "reward_mode": "sparse",
+      "robot_uids": "panda"
+    }
+  },
+  "episodes": 10,
+  "id": "placesphere",
+  "kind": "evaluate",
+  "max_steps": 500,
+  "start_seed": 0
+}

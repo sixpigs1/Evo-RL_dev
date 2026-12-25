@@ -1,0 +1,26 @@
+[
+  {
+    "task": "DrawTriangle-v1",
+    "instances": 1,
+    "log": "outputs/validation/drawing-native-20261225/DrawTriangle-v1-1.log",
+    "returncode": 0
+  },
+  {
+    "task": "DrawTriangle-v1",
+    "instances": 2,
+    "log": "outputs/validation/drawing-native-20261225/DrawTriangle-v1-2.log",
+    "returncode": 0
+  },
+  {
+    "task": "DrawSVG-v1",
+    "instances": 1,
+    "log": "outputs/validation/drawing-native-20261225/DrawSVG-v1-1.log",
+    "timeout": true
+  },
+  {
+    "task": "DrawSVG-v1",
+    "instances": 2,
+    "log": "outputs/validation/drawing-native-20261225/DrawSVG-v1-2.log",
+    "timeout": true
+  }
+]

@@ -1,0 +1,16 @@
+[
+  {
+    "file": "src/lerobot/experiments/maniskill_compat.py",
+    "tested_commit": "005d158334dd1819918c9f411afc183e4de16d72",
+    "ast_unchanged": true,
+    "before_sha256": "9ea410bb03295d2174ad21727161de24c4e88938e981590bc8bf2239bdb919ff",
+    "after_sha256": "9dd90be73e47a1e35c32ac19dfb8c7f3ce1176408bd7f68a84f228b6e6066315"
+  },
+  {
+    "file": "tests/experiments/test_maniskill_initial_poses.py",
+    "tested_commit": "005d158334dd1819918c9f411afc183e4de16d72",
+    "ast_unchanged": true,
+    "before_sha256": "13f4c824d479abadfd2f5a8a5d455c45910313a644820ec4f30b271209b5230c",
+    "after_sha256": "dc9ec284faf5ff49a929006eea08c51d7c64f4873288eb7fc24b1d65abdce683"
+  }
+]

@@ -101,7 +101,9 @@ def make_compatible_env(gym, env_id, **kwargs):
     if env_id in {"DrawTriangle-v1", "DrawSVG-v1"}:
         limit = kwargs.get("max_episode_steps", gym.spec(env_id).max_episode_steps)
         if limit is None or limit < 1 or limit > original.MAX_DOTS:
-            raise ValueError(f"{env_id} max_episode_steps must be within its ink budget 1..{original.MAX_DOTS}")
+            raise ValueError(
+                f"{env_id} max_episode_steps must be within its ink budget 1..{original.MAX_DOTS}"
+            )
 
     if env_id not in _ACTOR_TASKS | _AGENT_TASKS:
         return gym.make(env_id, **kwargs)

@@ -1,0 +1,35 @@
+{
+  "algorithm": {
+    "factory": "lerobot.experiments.algorithms:LinearBC",
+    "parameters": {
+      "action_scale": 1.0,
+      "learning_rate": 0.01
+    }
+  },
+  "checkpoint": "/tmp/pytest-of-MINT-Minhang/pytest-8/test_real_expert_collect_train0/workflow/stages/train/checkpoint.pkl",
+  "environment": {
+    "factory": "lerobot.experiments.maniskill:make_maniskill",
+    "parameters": {
+      "control_mode": "pd_joint_pos",
+      "env_id": "PickCube-v1",
+      "max_episode_steps": 200,
+      "obs_mode": "state_dict",
+      "render_backend": "none",
+      "reward_mode": "normalized_dense",
+      "robot_uids": "panda",
+      "state_keys": [
+        "agent.qpos",
+        "agent.qvel",
+        "extra.tcp_pose",
+        "extra.obj_pose",
+        "extra.goal_pos",
+        "extra.is_grasped"
+      ]
+    }
+  },
+  "episodes": 1,
+  "id": "evaluate",
+  "kind": "evaluate",
+  "max_steps": 200,
+  "start_seed": 10000
+}

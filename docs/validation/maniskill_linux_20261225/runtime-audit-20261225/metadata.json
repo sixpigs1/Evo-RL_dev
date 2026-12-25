@@ -1,0 +1,17 @@
+{
+  "git_commit": "005d158334dd1819918c9f411afc183e4de16d72",
+  "python": "3.11.18",
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "packages": {
+    "mani_skill-nightly": "2026.8.2.400",
+    "sapien": "3.0.3",
+    "mplib": "0.1.1",
+    "torch": "2.7.1+cpu",
+    "numpy": "1.26.4",
+    "gymnasium": "1.4.0"
+  },
+  "stick_signature": "(self, env: mani_skill.envs.sapien_env.BaseEnv, debug: bool = False, vis: bool = True, base_pose: sapien.pysapien.Pose = None, visualize_target_grasp_pose: bool = True, print_env_info: bool = True, joint_vel_limits=0.9, joint_acc_limits=0.9)",
+  "base_signature": "(self, env: mani_skill.envs.sapien_env.BaseEnv, debug: bool = False, vis: bool = True, base_pose: sapien.pysapien.Pose = None, print_env_info: bool = True, joint_vel_limits=0.9, joint_acc_limits=0.9)",
+  "stick_constructor_source": "    def __init__(\n        self,\n        env: BaseEnv,\n        debug: bool = False,\n        vis: bool = True,\n        base_pose: sapien.Pose = None,  # TODO mplib doesn't support robot base being anywhere but 0\n        visualize_target_grasp_pose: bool = True,\n        print_env_info: bool = True,\n        joint_vel_limits=0.9,\n        joint_acc_limits=0.9,\n    ):\n        super().__init__(env, debug, vis, base_pose, visualize_target_grasp_pose, print_env_info, joint_vel_limits, joint_acc_limits)\n",
+  "minimal_constructor_without_environment": "BaseMotionPlanningSolver.__init__() takes from 2 to 8 positional arguments but 9 were given"
+}

@@ -1,0 +1,431 @@
+[
+  {
+    "task": "PushCube-v1",
+    "seed": 9,
+    "diagnostic_repeat": true,
+    "does_not_replace_original_statistics": true,
+    "original_success": false,
+    "success": false,
+    "initial_fingerprint": "aef563da97c71bf2b41db858b4313e8d410935b5a5ea1d8ecc8fc32132dd1127",
+    "final_fingerprint_verified": true,
+    "expert": {
+      "planning_status": "planner_failed",
+      "episode_seed": 9,
+      "planned_steps": 500,
+      "executed_steps": 500
+    },
+    "evaluation": {
+      "success": [
+        false
+      ]
+    },
+    "objects": {
+      "obj": {
+        "pose": [
+          [
+            0.031156279146671295,
+            -0.039596617221832275,
+            0.01999991200864315,
+            1.0,
+            6.722350462950999e-06,
+            -2.2013744001014857e-06,
+            -3.7546649878095195e-07
+          ]
+        ],
+        "linear_velocity": [
+          [
+            0.0002958876430056989,
+            0.0002930368937086314,
+            -0.00011298355821054429
+          ]
+        ],
+        "angular_velocity": [
+          [
+            -0.0008733130525797606,
+            0.002943173050880432,
+            5.568818960455246e-05
+          ]
+        ],
+        "grasped": [
+          false
+        ]
+      }
+    }
+  },
+  {
+    "task": "PegInsertionSide-v1",
+    "seed": 0,
+    "diagnostic_repeat": true,
+    "does_not_replace_original_statistics": true,
+    "original_success": false,
+    "success": false,
+    "initial_fingerprint": "be2e9592ae38fbe6399959969cf7fc289cc80e742c4d6b61cd79f960eca86f28",
+    "final_fingerprint_verified": true,
+    "expert": {
+      "planning_status": "completed",
+      "episode_seed": 0,
+      "planned_steps": 500,
+      "executed_steps": 500
+    },
+    "evaluation": {
+      "success": [
+        false
+      ],
+      "peg_head_pos_at_hole": [
+        [
+          -0.10182157158851624,
+          0.0003018230199813843,
+          -0.005983658134937286
+        ]
+      ]
+    },
+    "objects": {
+      "peg": {
+        "pose": [
+          [
+            0.025747066363692284,
+            0.09304960072040558,
+            0.1324056088924408,
+            0.6638714671134949,
+            -0.09508465975522995,
+            0.08910050243139267,
+            0.7364066243171692
+          ]
+        ],
+        "linear_velocity": [
+          [
+            0.006777779199182987,
+            0.0009305737330578268,
+            0.006404131185263395
+          ]
+        ],
+        "angular_velocity": [
+          [
+            -0.03379746899008751,
+            -0.15266664326190948,
+            0.27261245250701904
+          ]
+        ],
+        "grasped": [
+          true
+        ]
+      }
+    },
+    "hole_radius": [
+      0.025151893496513367
+    ],
+    "peg_half_sizes": [
+      [
+        0.10695254057645798,
+        0.022151893004775047,
+        0.022151893004775047
+      ]
+    ]
+  },
+  {
+    "task": "PegInsertionSide-v1",
+    "seed": 1,
+    "diagnostic_repeat": true,
+    "does_not_replace_original_statistics": true,
+    "original_success": false,
+    "success": false,
+    "initial_fingerprint": "5d75cabc45ab4efad96126fe1e03c9feb108dd61799c040f0a2c1d6515caf4de",
+    "final_fingerprint_verified": true,
+    "expert": {
+      "planning_status": "completed",
+      "episode_seed": 1,
+      "planned_steps": 500,
+      "executed_steps": 500
+    },
+    "evaluation": {
+      "success": [
+        false
+      ],
+      "peg_head_pos_at_hole": [
+        [
+          -0.09757120907306671,
+          -0.00285160169005394,
+          -0.007706351578235626
+        ]
+      ]
+    },
+    "objects": {
+      "peg": {
+        "pose": [
+          [
+            0.06313788145780563,
+            0.08105240762233734,
+            0.10153944045305252,
+            0.7191101312637329,
+            -0.07710200548171997,
+            0.08568338304758072,
+            0.6852694749832153
+          ]
+        ],
+        "linear_velocity": [
+          [
+            -0.0002209390077041462,
+            -0.0005313793080858886,
+            -0.0026962971314787865
+          ]
+        ],
+        "angular_velocity": [
+          [
+            -0.025095660239458084,
+            -0.2635003328323364,
+            -0.023880034685134888
+          ]
+        ],
+        "grasped": [
+          true
+        ]
+      }
+    },
+    "hole_radius": [
+      0.025203244760632515
+    ],
+    "peg_half_sizes": [
+      [
+        0.10168088227510452,
+        0.022203244268894196,
+        0.022203244268894196
+      ]
+    ]
+  },
+  {
+    "task": "PlugCharger-v1",
+    "seed": 1,
+    "diagnostic_repeat": true,
+    "does_not_replace_original_statistics": true,
+    "original_success": false,
+    "success": false,
+    "initial_fingerprint": "e78e85a2a562266688f8a56dd301ae7707a53a14bebe1e3eedc914a8aa96f345",
+    "final_fingerprint_verified": true,
+    "expert": {
+      "planning_status": "completed",
+      "episode_seed": 1,
+      "planned_steps": 500,
+      "executed_steps": 500
+    },
+    "evaluation": {
+      "obj_to_goal_dist": [
+        0.017534328624606133
+      ],
+      "obj_to_goal_angle": [
+        0.23241207003593445
+      ],
+      "success": [
+        false
+      ]
+    },
+    "objects": {
+      "charger": {
+        "pose": [
+          [
+            0.04143990948796272,
+            0.05533641576766968,
+            0.0935029461979866,
+            0.9858547449111938,
+            0.025559592992067337,
+            -0.11309150606393814,
+            0.1210271343588829
+          ]
+        ],
+        "linear_velocity": [
+          [
+            -0.009241167455911636,
+            0.08921372145414352,
+            -0.04655662178993225
+          ]
+        ],
+        "angular_velocity": [
+          [
+            1.3183690309524536,
+            -1.1886250972747803,
+            -1.924131989479065
+          ]
+        ],
+        "grasped": [
+          true
+        ]
+      }
+    }
+  },
+  {
+    "task": "PullCubeTool-v1",
+    "seed": 8,
+    "diagnostic_repeat": true,
+    "does_not_replace_original_statistics": true,
+    "original_success": false,
+    "success": false,
+    "initial_fingerprint": "a70d45ebb4b17ff3c3c20dcb3893607cc8a04c87b85bcda8fd0fec1ebc789de8",
+    "final_fingerprint_verified": true,
+    "expert": {
+      "planning_status": "planner_failed",
+      "episode_seed": 8,
+      "planned_steps": 500,
+      "executed_steps": 500
+    },
+    "evaluation": {
+      "success": [
+        false
+      ],
+      "success_once": [
+        false
+      ],
+      "success_at_end": [
+        false
+      ],
+      "cube_progress": 0.013237714767456055,
+      "cube_distance": 0.8351985216140747,
+      "reward": [
+        0.8731694221496582
+      ]
+    },
+    "objects": {
+      "cube": {
+        "pose": [
+          [
+            0.2392815798521042,
+            -0.161041259765625,
+            0.019999900832772255,
+            0.9782501459121704,
+            2.0259897155483486e-06,
+            -3.3890664781210944e-06,
+            0.2074289470911026
+          ]
+        ],
+        "linear_velocity": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "angular_velocity": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "grasped": [
+          false
+        ]
+      }
+    }
+  },
+  {
+    "task": "StackPyramid-v1",
+    "seed": 0,
+    "diagnostic_repeat": true,
+    "does_not_replace_original_statistics": true,
+    "original_success": false,
+    "success": false,
+    "initial_fingerprint": "9d6cb9c91ea622af0165f6c43ac99e166adae536dbe7ce1c3d91d242c77a8782",
+    "final_fingerprint_verified": true,
+    "expert": {
+      "planning_status": "completed",
+      "episode_seed": 0,
+      "planned_steps": 1200,
+      "executed_steps": 1200
+    },
+    "evaluation": {
+      "success": [
+        false
+      ]
+    },
+    "objects": {
+      "cubeA": {
+        "pose": [
+          [
+            -0.03893490880727768,
+            -0.10142552107572556,
+            0.019999712705612183,
+            0.10297984629869461,
+            1.4440413906413596e-05,
+            2.7191224489797605e-06,
+            0.9946835041046143
+          ]
+        ],
+        "linear_velocity": [
+          [
+            -0.00027288045384921134,
+            -0.0006137100281193852,
+            -0.0002987436600960791
+          ]
+        ],
+        "angular_velocity": [
+          [
+            0.011898825876414776,
+            0.000966010382398963,
+            0.0055831316858530045
+          ]
+        ],
+        "grasped": [
+          false
+        ]
+      },
+      "cubeB": {
+        "pose": [
+          [
+            -0.08230375498533249,
+            -0.14718776941299438,
+            0.020000044256448746,
+            0.30387818813323975,
+            2.0369279809528962e-05,
+            1.240186975337565e-05,
+            0.9527109861373901
+          ]
+        ],
+        "linear_velocity": [
+          [
+            0.0006178943440318108,
+            0.0006974638672545552,
+            -0.0005315326852723956
+          ]
+        ],
+        "angular_velocity": [
+          [
+            -0.02237461321055889,
+            0.01615465059876442,
+            -0.006169118918478489
+          ]
+        ],
+        "grasped": [
+          false
+        ]
+      },
+      "cubeC": {
+        "pose": [
+          [
+            -0.06499417126178741,
+            -0.12337654083967209,
+            0.06000244989991188,
+            0.7268671989440918,
+            2.666110776772257e-05,
+            -3.154461592203006e-05,
+            0.6867781281471252
+          ]
+        ],
+        "linear_velocity": [
+          [
+            0.0021817346569150686,
+            -0.0007570564048364758,
+            -0.0049246069975197315
+          ]
+        ],
+        "angular_velocity": [
+          [
+            -0.037454936653375626,
+            0.06062886491417885,
+            0.02791457436978817
+          ]
+        ],
+        "grasped": [
+          false
+        ]
+      }
+    }
+  }
+]

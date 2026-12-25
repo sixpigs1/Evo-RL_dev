@@ -1,0 +1,26 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0 -- /home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/bin/python
+rootdir: /home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225
+configfile: pyproject.toml
+plugins: typeguard-4.7.0, anyio-4.16.0, huggingface_hub-2.8.0
+collecting ... collected 13 items / 2 deselected / 11 selected
+
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[PickCube-v1] PASSED [  9%]
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[PushCube-v1] PASSED [ 18%]
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[StackCube-v1] PASSED [ 27%]
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[PlaceSphere-v1] PASSED [ 36%]
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[PegInsertionSide-v1] PASSED [ 45%]
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[PlugCharger-v1] PASSED [ 54%]
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[PullCube-v1] PASSED [ 63%]
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[PullCubeTool-v1] PASSED [ 72%]
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[LiftPegUpright-v1] PASSED [ 81%]
+tests/experiments/test_experts_integration.py::test_real_official_expert_round_trip[StackPyramid-v1] PASSED [ 90%]
+tests/experiments/test_experts_integration.py::test_real_expert_collect_train_evaluate_and_completed_resume PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/experiments/test_experts_integration.py: 10 warnings
+  /home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/geometry/trimesh_utils.py:111: DeprecationWarning: component.pose can be ambiguous thus deprecated. It is equivalent to component.entity_pose, which should be used instead
+    T = component.pose.to_transformation_matrix()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================ 11 passed, 2 deselected, 10 warnings in 53.14s ================

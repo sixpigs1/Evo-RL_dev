@@ -1,0 +1,20 @@
+[
+  {
+    "stage": "drawtriangle",
+    "task": "DrawTriangle-v1",
+    "requested_episodes": 10,
+    "status": "error",
+    "returncode": 1,
+    "seconds": 2.5217691040597856,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-drawing-10-20261225/drawtriangle.log"
+  },
+  {
+    "stage": "drawsvg",
+    "task": "DrawSVG-v1",
+    "requested_episodes": 10,
+    "status": "error",
+    "returncode": 1,
+    "seconds": 2.9226191453635693,
+    "log": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225/outputs/validation/maniskill-drawing-10-20261225/drawsvg.log"
+  }
+]

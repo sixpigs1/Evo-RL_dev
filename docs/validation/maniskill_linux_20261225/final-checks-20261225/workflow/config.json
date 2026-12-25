@@ -1,0 +1,84 @@
+{
+  "environment": {
+    "factory": "lerobot.experiments.maniskill:make_maniskill",
+    "parameters": {
+      "control_mode": "pd_joint_pos",
+      "env_id": "PickCube-v1",
+      "max_episode_steps": 200,
+      "obs_mode": "state_dict",
+      "render_backend": "none",
+      "reward_mode": "normalized_dense",
+      "robot_uids": "panda",
+      "state_keys": [
+        "agent.qpos",
+        "agent.qvel",
+        "extra.tcp_pose",
+        "extra.obj_pose",
+        "extra.goal_pos",
+        "extra.is_grasped"
+      ]
+    }
+  },
+  "name": "maniskill_pickcube_expert_bc",
+  "output_root": "../../outputs/experiments",
+  "schema_version": 1,
+  "seed": 0,
+  "stages": [
+    {
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 1,
+      "id": "collect",
+      "kind": "collect",
+      "max_steps": 200
+    },
+    {
+      "algorithm": {
+        "factory": "lerobot.experiments.experts:make_expert"
+      },
+      "episodes": 1,
+      "id": "expert_reference",
+      "kind": "evaluate",
+      "max_steps": 200,
+      "start_seed": 10000
+    },
+    {
+      "algorithm": {
+        "factory": "lerobot.experiments.algorithms:LinearBC",
+        "parameters": {
+          "action_scale": 1.0,
+          "learning_rate": 0.01
+        }
+      },
+      "checkpoint_every": 5,
+      "dataset": {
+        "format": "npz",
+        "path": "${stages.collect.dataset}"
+      },
+      "id": "train",
+      "kind": "train",
+      "training": {
+        "batch_size": 16,
+        "mode": "offline",
+        "updates": 4
+      }
+    },
+    {
+      "algorithm": {
+        "factory": "lerobot.experiments.algorithms:LinearBC",
+        "parameters": {
+          "action_scale": 1.0,
+          "learning_rate": 0.01
+        }
+      },
+      "checkpoint": "${stages.train.checkpoint}",
+      "episodes": 1,
+      "id": "evaluate",
+      "kind": "evaluate",
+      "max_steps": 200,
+      "start_seed": 10000
+    }
+  ],
+  "working_dir": "/home/MINT-Minhang/work/ZhenZheng/Evo-RL_maniskill_validation_20261225"
+}

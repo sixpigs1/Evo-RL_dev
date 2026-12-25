@@ -1,0 +1,10 @@
+{"episode":0,"expert":{"episode_seed":0,"executed_steps":63,"planned_steps":63,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.0503675481304526,"seed":0,"steps":63,"success":true}
+{"episode":1,"expert":{"episode_seed":1,"executed_steps":62,"planned_steps":62,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.0345838102512062,"seed":1,"steps":62,"success":true}
+{"episode":2,"expert":{"episode_seed":2,"executed_steps":58,"planned_steps":58,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.0199103388004005,"seed":2,"steps":58,"success":true}
+{"episode":3,"expert":{"episode_seed":3,"executed_steps":65,"planned_steps":65,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.0224878592416644,"seed":3,"steps":65,"success":true}
+{"episode":4,"expert":{"episode_seed":4,"executed_steps":60,"planned_steps":60,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.0177271622233093,"seed":4,"steps":60,"success":true}
+{"episode":5,"expert":{"episode_seed":5,"executed_steps":68,"planned_steps":68,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.0193605702370405,"seed":5,"steps":68,"success":true}
+{"episode":6,"expert":{"episode_seed":6,"executed_steps":56,"planned_steps":56,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.0497151799499989,"seed":6,"steps":56,"success":true}
+{"episode":7,"expert":{"episode_seed":7,"executed_steps":63,"planned_steps":63,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.0867420928552747,"seed":7,"steps":63,"success":true}
+{"episode":8,"expert":{"episode_seed":8,"executed_steps":57,"planned_steps":57,"planning_status":"native_terminal"},"failure_reason":"","reward":1.0,"seconds":1.0248799747787416,"seed":8,"steps":57,"success":true}
+{"episode":9,"expert":{"episode_seed":9,"executed_steps":500,"planned_steps":500,"planning_status":"planner_failed"},"failure_reason":"timeout","reward":0.0,"seconds":1.6732041989453137,"seed":9,"steps":500,"success":false}

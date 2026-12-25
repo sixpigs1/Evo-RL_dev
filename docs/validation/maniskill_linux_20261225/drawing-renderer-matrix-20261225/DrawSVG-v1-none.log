@@ -1,0 +1,93 @@
+create 1
+[33;1m2026-12-25 13:20:42,985 - mani_skill  - WARNING - No initial pose set for articulation builder of panda_stick, setting to default pose q=[1,0,0,0], p=[0,0,0]. There may be simulation issues/bugs if this articulation at it's initial pose collides with other objects at their initial poses.[0m
+Timeout (0:00:30)!
+Thread 0x0000743ed8cd5440 (most recent call first):
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 247 in _load_scene
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 744 in _reconfigure
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 917 in reset
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 325 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 63 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 79 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 182 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/gymnasium/envs/registration.py", line 738 in make
+  File "<string>", line 16 in <module>
+Timeout (0:00:30)!
+Thread 0x0000743ed8cd5440 (most recent call first):
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 243 in _load_scene
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 744 in _reconfigure
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 917 in reset
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 325 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 63 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 79 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 182 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/gymnasium/envs/registration.py", line 738 in make
+  File "<string>", line 16 in <module>
+Timeout (0:00:30)!
+Thread 0x0000743ed8cd5440 (most recent call first):
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 247 in _load_scene
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 744 in _reconfigure
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 917 in reset
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 325 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 63 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 79 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 182 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/gymnasium/envs/registration.py", line 738 in make
+  File "<string>", line 16 in <module>
+Timeout (0:00:30)!
+Thread 0x0000743ed8cd5440 (most recent call first):
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 247 in _load_scene
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 744 in _reconfigure
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 917 in reset
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 325 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 63 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 79 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 182 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/gymnasium/envs/registration.py", line 738 in make
+  File "<string>", line 16 in <module>
+Timeout (0:00:30)!
+Thread 0x0000743ed8cd5440 (most recent call first):
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 247 in _load_scene
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 744 in _reconfigure
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 917 in reset
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 325 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 63 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 79 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 182 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/gymnasium/envs/registration.py", line 738 in make
+  File "<string>", line 16 in <module>
+Timeout (0:00:30)!
+Thread 0x0000743ed8cd5440 (most recent call first):
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 247 in _load_scene
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 744 in _reconfigure
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 917 in reset
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 325 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 63 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 79 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 182 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/gymnasium/envs/registration.py", line 738 in make
+  File "<string>", line 16 in <module>
+Timeout (0:00:30)!
+Thread 0x0000743ed8cd5440 (most recent call first):
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 247 in _load_scene
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 744 in _reconfigure
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 917 in reset
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 325 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 63 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 79 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 182 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/gymnasium/envs/registration.py", line 738 in make
+  File "<string>", line 16 in <module>
+Fatal Python error: Segmentation fault
+
+Thread 0x0000743ed8cd5440 (most recent call first):
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 247 in _load_scene
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 744 in _reconfigure
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 917 in reset
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/sapien_env.py", line 325 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/envs/tasks/drawing/draw_svg.py", line 63 in __init__
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 79 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/mani_skill/utils/registration.py", line 182 in make
+  File "/home/MINT-Minhang/miniconda3/envs/evo-maniskill-experts/lib/python3.11/site-packages/gymnasium/envs/registration.py", line 738 in make
+  File "<string>", line 16 in <module>
+
+Extension modules: numpy.core._multiarray_umath, numpy.core._multiarray_tests, numpy.linalg._umath_linalg, numpy.fft._pocketfft_internal, numpy.random._common, numpy.random.bit_generator, numpy.random._bounded_integers, numpy.random._mt19937, numpy.random.mtrand, numpy.random._philox, numpy.random._pcg64, numpy.random._sfc64, numpy.random._generator, torch._C, torch._C._dynamo.autograd_compiler, torch._C._dynamo.eval_frame, torch._C._dynamo.guards, torch._C._dynamo.utils, torch._C._fft, torch._C._linalg, torch._C._nested, torch._C._nn, torch._C._sparse, torch._C._special, yaml._yaml, charset_normalizer.md, charset_normalizer.cd, requests.packages.charset_normalizer.md, requests.packages.chardet.md, requests.packages.charset_normalizer.cd, requests.packages.chardet.cd, _cyutility, scipy._cyutility, scipy._lib._ccallback_c, scipy.sparse._sparsetools, _csparsetools, scipy.sparse._csparsetools, scipy.spatial._ckdtree, scipy._lib.messagestream, scipy.linalg._fblas, scipy.linalg._flapack, scipy.linalg.cython_lapack, scipy.linalg._cythonized_array_utils, scipy.linalg._solve_toeplitz, scipy.linalg._batched_linalg, scipy.linalg._decomp_lu_cython, scipy.linalg._matfuncs_schur_sqrtm, scipy.linalg._matfuncs_expm, scipy.linalg._linalg_pythran, scipy.linalg.cython_blas, scipy.linalg._decomp_update, scipy.spatial._qhull, scipy.spatial._voronoi, scipy.special._ufuncs_cxx, scipy.special._ellip_harm_2, scipy.special._special_ufuncs, scipy.special._gufuncs, scipy.special._ufuncs, scipy.special._specfun, scipy.special._comb, scipy.spatial._hausdorff, scipy.spatial._distance_wrap, scipy.spatial.transform._rotation_cy, scipy.spatial.transform._rigid_transform_cy, PIL._imaging, scipy.sparse.linalg._dsolve._superlu, scipy.sparse.linalg._eigen.arpack._arpacklib, scipy.sparse.linalg._propack, scipy.optimize._group_columns, scipy.optimize._trlib._trlib, scipy.optimize._lbfgsb, _moduleTNC, scipy.optimize._moduleTNC, scipy.optimize._slsqplib, scipy.optimize._minpack, scipy.optimize._lsq.givens_elimination, scipy.optimize._zeros, scipy._lib._uarray._uarray, scipy.linalg._decomp_interpolative, scipy.optimize._bglu_dense, scipy.optimize._lsap, scipy.optimize._direct, scipy.sparse.csgraph._tools, scipy.sparse.csgraph._shortest_path, scipy.sparse.csgraph._traversal, scipy.sparse.csgraph._min_spanning_tree, scipy.sparse.csgraph._flow, scipy.sparse.csgraph._matching, scipy.sparse.csgraph._reordering, PIL._imagingft, lxml._elementpath, lxml.etree, scipy.ndimage._nd_image, scipy.ndimage._rank_filter_1d, _ni_label, scipy.ndimage._ni_label, kiwisolver._cext, scipy.integrate._odepack, scipy.integrate._quadpack, scipy.integrate._vode, scipy.integrate._dop (total: 101)

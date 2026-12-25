@@ -1,0 +1,75 @@
+[
+  {
+    "task": "PushCube-v1",
+    "seed": 9,
+    "diagnostic_repeat": true,
+    "success": false,
+    "final_fingerprint_verified": true,
+    "planning_status": "planner_failed"
+  },
+  {
+    "task": "PegInsertionSide-v1",
+    "seed": 0,
+    "diagnostic_repeat": true,
+    "success": false,
+    "final_fingerprint_verified": true,
+    "planning_status": "completed",
+    "peg_head_hole_xyz_m": [
+      -0.10182157158851624,
+      0.0003018230199813843,
+      -0.005983658134937286
+    ],
+    "native_min_x_m": -0.015,
+    "insertion_shortfall_mm": 86.82157158851624,
+    "yz_within_native_radius": true,
+    "still_grasped": true
+  },
+  {
+    "task": "PegInsertionSide-v1",
+    "seed": 1,
+    "diagnostic_repeat": true,
+    "success": false,
+    "final_fingerprint_verified": true,
+    "planning_status": "completed",
+    "peg_head_hole_xyz_m": [
+      -0.09757120907306671,
+      -0.00285160169005394,
+      -0.007706351578235626
+    ],
+    "native_min_x_m": -0.015,
+    "insertion_shortfall_mm": 82.57120907306671,
+    "yz_within_native_radius": true,
+    "still_grasped": true
+  },
+  {
+    "task": "PlugCharger-v1",
+    "seed": 1,
+    "diagnostic_repeat": true,
+    "success": false,
+    "final_fingerprint_verified": true,
+    "planning_status": "completed",
+    "position_error_mm": 17.534328624606133,
+    "allowed_position_error_mm": 5,
+    "angle_error_rad": 0.23241207003593445,
+    "allowed_angle_error_rad": 0.2
+  },
+  {
+    "task": "PullCubeTool-v1",
+    "seed": 8,
+    "diagnostic_repeat": true,
+    "success": false,
+    "final_fingerprint_verified": true,
+    "planning_status": "planner_failed"
+  },
+  {
+    "task": "StackPyramid-v1",
+    "seed": 0,
+    "diagnostic_repeat": true,
+    "success": false,
+    "final_fingerprint_verified": true,
+    "planning_status": "completed",
+    "base_xy_distance_mm": 63.047919804682245,
+    "native_max_base_xy_distance_mm": 61.5685424949238,
+    "excess_mm": 1.479377309758445
+  }
+]

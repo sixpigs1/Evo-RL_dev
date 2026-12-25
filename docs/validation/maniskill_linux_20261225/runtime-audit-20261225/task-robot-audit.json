@@ -1,0 +1,159 @@
+[
+  {
+    "task": "PickCube-v1",
+    "robot": "panda",
+    "declared": [
+      "panda",
+      "fetch",
+      "xarm6_robotiq",
+      "so100",
+      "widowxai"
+    ],
+    "declaration_source": "attribute",
+    "matches": true,
+    "renderer": "none",
+    "horizon": 500,
+    "ink_budget": null
+  },
+  {
+    "task": "PushCube-v1",
+    "robot": "panda",
+    "declared": [
+      "panda",
+      "fetch"
+    ],
+    "declaration_source": "attribute",
+    "matches": true,
+    "renderer": "none",
+    "horizon": 500,
+    "ink_budget": null
+  },
+  {
+    "task": "StackCube-v1",
+    "robot": "panda",
+    "declared": [
+      "panda_wristcam",
+      "panda",
+      "fetch"
+    ],
+    "declaration_source": "attribute",
+    "matches": true,
+    "renderer": "none",
+    "horizon": 500,
+    "ink_budget": null
+  },
+  {
+    "task": "PlaceSphere-v1",
+    "robot": "panda",
+    "declared": [
+      "panda",
+      "fetch"
+    ],
+    "declaration_source": "attribute",
+    "matches": true,
+    "renderer": "none",
+    "horizon": 500,
+    "ink_budget": null
+  },
+  {
+    "task": "PegInsertionSide-v1",
+    "robot": "panda_wristcam",
+    "declared": [
+      "panda_wristcam"
+    ],
+    "declaration_source": "attribute",
+    "matches": true,
+    "renderer": "none",
+    "horizon": 500,
+    "ink_budget": null
+  },
+  {
+    "task": "PlugCharger-v1",
+    "robot": "panda_wristcam",
+    "declared": [
+      "panda_wristcam"
+    ],
+    "declaration_source": "attribute",
+    "matches": true,
+    "renderer": "none",
+    "horizon": 500,
+    "ink_budget": null
+  },
+  {
+    "task": "PullCube-v1",
+    "robot": "panda",
+    "declared": [
+      "panda",
+      "fetch"
+    ],
+    "declaration_source": "attribute",
+    "matches": true,
+    "renderer": "none",
+    "horizon": 500,
+    "ink_budget": null
+  },
+  {
+    "task": "PullCubeTool-v1",
+    "robot": "panda",
+    "declared": [
+      "panda",
+      "fetch"
+    ],
+    "declaration_source": "attribute",
+    "matches": true,
+    "renderer": "none",
+    "horizon": 500,
+    "ink_budget": null
+  },
+  {
+    "task": "LiftPegUpright-v1",
+    "robot": "panda",
+    "declared": [
+      "panda",
+      "fetch"
+    ],
+    "declaration_source": "attribute",
+    "matches": true,
+    "renderer": "none",
+    "horizon": 500,
+    "ink_budget": null
+  },
+  {
+    "task": "StackPyramid-v1",
+    "robot": "panda",
+    "declared": [
+      "panda_wristcam",
+      "panda",
+      "fetch"
+    ],
+    "declaration_source": "attribute",
+    "matches": true,
+    "renderer": "none",
+    "horizon": 1200,
+    "ink_budget": null
+  },
+  {
+    "task": "DrawTriangle-v1",
+    "robot": "panda_stick",
+    "declared": [
+      "panda_stick"
+    ],
+    "declaration_source": "annotation",
+    "matches": true,
+    "renderer": "gpu",
+    "horizon": 300,
+    "ink_budget": 300
+  },
+  {
+    "task": "DrawSVG-v1",
+    "robot": "panda_stick",
+    "declared": [
+      "panda_stick"
+    ],
+    "declaration_source": "annotation",
+    "matches": true,
+    "renderer": "gpu",
+    "horizon": 500,
+    "ink_budget": 1000
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "task": "DrawTriangle-v1",
+    "render_backend": "gpu",
+    "instances": 2,
+    "reconfigures": 2,
+    "timeout_seconds": 120,
+    "returncode": 0,
+    "seconds": 2.319940766785294
+  },
+  {
+    "task": "DrawSVG-v1",
+    "render_backend": "gpu",
+    "instances": 2,
+    "reconfigures": 2,
+    "timeout_seconds": 120,
+    "returncode": 0,
+    "seconds": 2.6684906859882176
+  },
+  {
+    "task": "DrawTriangle-v1",
+    "render_backend": "none",
+    "instances": 2,
+    "reconfigures": 2,
+    "timeout_seconds": 240,
+    "returncode": -11,
+    "seconds": 225.98217805102468
+  },
+  {
+    "task": "DrawSVG-v1",
+    "render_backend": "none",
+    "instances": 1,
+    "reconfigures": 0,
+    "timeout_seconds": 300,
+    "returncode": -11,
+    "seconds": 227.72499131411314
+  }
+]
