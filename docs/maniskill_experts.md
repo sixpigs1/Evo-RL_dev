@@ -53,7 +53,8 @@ Several pinned task builders omit construction poses even though their episode
 reset later assigns poses. The adapter uses local task subclasses to provide
 separated construction poses for PlaceSphere's sphere/bin, PullCube's target,
 and PullCubeTool's cube/tool. PullCubeTool, StackPyramid, and drawing robots get
-an explicit tabletop base pose. These fixes do not modify the installed package,
+an explicit tabletop base pose (DrawTriangle already supplies one upstream).
+These fixes do not modify the installed package,
 global registries, reset sampling, task geometry, reward or success predicates.
 Existing upstream poses are preserved; the temporary actor-builder factory is
 restored after construction, including on errors. The patch is version-gated

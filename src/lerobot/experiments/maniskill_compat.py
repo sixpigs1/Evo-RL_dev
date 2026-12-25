@@ -10,7 +10,7 @@ import weakref
 
 INITIAL_POSE_REVISION = "maniskill-2026.8.2.400-initial-poses-v1"
 _ACTOR_TASKS = {"PlaceSphere-v1", "PullCube-v1", "PullCubeTool-v1"}
-_AGENT_TASKS = {"PullCubeTool-v1", "StackPyramid-v1", "DrawTriangle-v1", "DrawSVG-v1"}
+_AGENT_TASKS = {"PullCubeTool-v1", "StackPyramid-v1", "DrawSVG-v1"}
 
 
 def _actor_poses(env, task):
