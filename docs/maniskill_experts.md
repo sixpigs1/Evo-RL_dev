@@ -7,8 +7,8 @@ replaces a learned algorithm or falls back to random actions.
 - Existing MuJoCo joint-target environments select the existing ScriptedExpert,
   which already dispatches its task-specific controllers.
 - Plain ManiSkill environments select a registered upstream motion-planning
-  solution. Ten entries use Panda with a gripper; DrawTriangle and DrawSVG use
-  Panda Stick. Unknown tasks, wrong robots, delta-position control, other
+  solution. Eight entries use Panda, PegInsertionSide and PlugCharger use
+  Panda WristCam, and DrawTriangle/DrawSVG use Panda Stick. Unknown tasks, wrong robots, delta-position control, other
   backends and GPU batches fail explicitly.
 - HAB and LIBERO experts are not enabled by this factory. This change does not
   extend the HAB integration.
@@ -27,8 +27,8 @@ PYTHONPATH=src python -m lerobot.experiments.experts
 | PushCube-v1 | panda |
 | StackCube-v1 | panda |
 | PlaceSphere-v1 | panda |
-| PegInsertionSide-v1 | panda |
-| PlugCharger-v1 | panda |
+| PegInsertionSide-v1 | panda_wristcam |
+| PlugCharger-v1 | panda_wristcam |
 | PullCube-v1 | panda |
 | PullCubeTool-v1 | panda |
 | LiftPegUpright-v1 | panda |
@@ -40,6 +40,44 @@ These are registered adapters for the twelve solvers in the pinned upstream
 Panda-family registry. Registration and a completed rollout do not establish
 success on every seed. Check the actual success counts, exceptions and horizons
 in the retained validation report before choosing a test suite.
+
+## Pinned task construction compatibility
+
+The pinned upstream PegInsertionSide and PlugCharger tasks support
+`panda_wristcam`; using `panda` triggers a compatibility warning and can skip
+robot-specific initialization. Both the expert registry and suite now select
+the declared robot, and the adapter rejects unsupported native task/robot pairs
+before construction.
+
+Several pinned task builders omit construction poses even though their episode
+reset later assigns poses. The adapter uses local task subclasses to provide
+separated construction poses for PlaceSphere's sphere/bin, PullCube's target,
+and PullCubeTool's cube/tool. PullCubeTool, StackPyramid, and drawing robots get
+an explicit tabletop base pose. These fixes do not modify the installed package,
+global registries, reset sampling, task geometry, reward or success predicates.
+Existing upstream poses are preserved; the temporary actor-builder factory is
+restored after construction, including on errors. The patch is version-gated
+and recorded as `initial_pose_compatibility` in the environment specification.
+
+Real equivalence tests compare seeded native states, observations and the next
+transition against the unpatched task with the correct robot, and check that
+construction warnings disappear. See `test_maniskill_initial_poses.py`.
+
+For actual multi-seed qualification, the isolated-process launcher records every
+task's exit status, success counts and failed seeds. It does not replace failed
+seeds or count explicitly skipped tasks as passes:
+
+```sh
+PYTHONPATH=src python examples/experiments/validate_maniskill_experts.py \
+  --episodes 10 --output outputs/validation/maniskill-experts-10
+```
+
+If a drawing task crashes, `probe_maniskill_drawing.py` reproduces scene creation
+using only native ManiSkill/Gym, without Evo-RL or MPlib. It tests both tasks,
+single/two live environments and two forced reconfigurations per instance.
+Each case is a child process, and its logs and return code are preserved. An
+upstream-native blocker must be documented before using explicit `--skip` and
+`--skip-reason`; skipped tasks have zero tested episodes, never a success rate.
 
 ## Why the adapter does more than rename an expert
 

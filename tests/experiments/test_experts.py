@@ -41,6 +41,8 @@ def test_selects_all_twelve_official_solutions(task, entry):
         spec("Unknown-v1"),
         spec(robot="so101"),
         spec("DrawSVG-v1", "panda"),
+        spec("PegInsertionSide-v1", "panda"),
+        spec("PlugCharger-v1", "panda"),
         spec(control="pd_joint_delta_pos"),
         {"backend": "mujoco", "action_semantics": "velocity"},
     ],

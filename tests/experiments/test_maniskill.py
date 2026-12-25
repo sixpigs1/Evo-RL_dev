@@ -74,6 +74,9 @@ def tasks(monkeypatch):
         return env
 
     monkeypatch.setattr(gym, "make", make)
+    monkeypatch.setattr(
+        "lerobot.experiments.maniskill.make_compatible_env", lambda gym, env_id, **kw: make(env_id, **kw)
+    )
     sys.modules["mani_skill.utils.wrappers.gymnasium"].CPUGymWrapper = wrap
     return created
 

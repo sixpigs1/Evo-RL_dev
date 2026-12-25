@@ -95,7 +95,7 @@
         "factory": "lerobot.experiments.maniskill:make_maniskill",
         "parameters": {
           "env_id": "PegInsertionSide-v1",
-          "robot_uids": "panda",
+          "robot_uids": "panda_wristcam",
           "control_mode": "pd_joint_pos",
           "reward_mode": "sparse",
           "max_episode_steps": 500,
@@ -116,7 +116,7 @@
         "factory": "lerobot.experiments.maniskill:make_maniskill",
         "parameters": {
           "env_id": "PlugCharger-v1",
-          "robot_uids": "panda",
+          "robot_uids": "panda_wristcam",
           "control_mode": "pd_joint_pos",
           "reward_mode": "sparse",
           "max_episode_steps": 500,

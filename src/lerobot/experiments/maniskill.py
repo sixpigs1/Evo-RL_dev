@@ -7,6 +7,7 @@ from collections.abc import Mapping
 
 import numpy as np
 
+from .maniskill_compat import INITIAL_POSE_REVISION, make_compatible_env
 from .storage import digest, restore_rng, rng_state
 
 
@@ -181,6 +182,7 @@ class ManiSkillEnvironment:
                 "action_bounds": {"low": self.low.tolist(), "high": self.high.tolist()},
                 "privileged_state_selected": any(not key.startswith("agent.") for key in self.state_keys),
                 "snapshot_strategy": "verified_episode_replay",
+                "initial_pose_compatibility": INITIAL_POSE_REVISION,
             }
             observation, _ = self.reset(seed=0)
             self._spec["observations"] = {key: list(value.shape) for key, value in observation.items()}
@@ -193,7 +195,7 @@ class ManiSkillEnvironment:
         return copy.deepcopy(self._spec)
 
     def _make_native_env(self, gym, env_id, **kwargs):
-        return gym.make(env_id, **kwargs)
+        return make_compatible_env(gym, env_id, **kwargs)
 
     def _observation(self, raw):
         result, parts = {}, []
