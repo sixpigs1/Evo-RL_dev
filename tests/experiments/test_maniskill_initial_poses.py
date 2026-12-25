@@ -26,7 +26,7 @@ def assert_tree_equal(left, right):
         np.testing.assert_allclose(left, right, rtol=0, atol=1e-6)
 
 
-@pytest.mark.parametrize("task", [t for t in MANISKILL_SOLUTIONS if not t.startswith("Draw")])
+@pytest.mark.parametrize("task", list(MANISKILL_SOLUTIONS))
 def test_build_poses_preserve_native_seeded_state_and_first_step(task):
     import gymnasium as gym
     import mani_skill.envs  # noqa: F401
@@ -45,7 +45,7 @@ def test_build_poses_preserve_native_seeded_state_and_first_step(task):
         "obs_mode": "state_dict",
         "reward_mode": "sparse",
         "sim_backend": "physx_cpu",
-        "render_backend": "none",
+        "render_backend": "gpu" if task.startswith("Draw") else "none",
         "num_envs": 1,
     }
     cls = REGISTERED_ENVS[task].cls
@@ -64,7 +64,7 @@ def test_build_poses_preserve_native_seeded_state_and_first_step(task):
         assert_tree_equal(before, after)
         assert_tree_equal(baseline.unwrapped.get_state_dict(), fixed.unwrapped.get_state_dict())
         qpos = baseline.unwrapped.agent.robot.get_qpos().detach().cpu().numpy().reshape(-1)
-        action = np.r_[qpos[:7], 1.0].astype(np.float32)
+        action = (qpos[:7] if kwargs["robot_uids"] == "panda_stick" else np.r_[qpos[:7], 1.0]).astype(np.float32)
         expected, actual = baseline.step(action), fixed.step(action)
         for x, y in zip(expected, actual, strict=True):
             assert_tree_equal(x, y)

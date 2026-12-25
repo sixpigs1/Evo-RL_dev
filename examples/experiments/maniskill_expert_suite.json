@@ -225,7 +225,7 @@
           "control_mode": "pd_joint_pos",
           "reward_mode": "sparse",
           "max_episode_steps": 1500,
-          "render_backend": "none"
+          "render_backend": "gpu"
         }
       },
       "algorithm": {
@@ -246,7 +246,7 @@
           "control_mode": "pd_joint_pos",
           "reward_mode": "sparse",
           "max_episode_steps": 5000,
-          "render_backend": "none"
+          "render_backend": "gpu"
         }
       },
       "algorithm": {

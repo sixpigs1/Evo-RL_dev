@@ -15,6 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--episodes", type=int, default=10)
+    parser.add_argument("--task", action="append", help="Run only explicitly selected task ids")
     parser.add_argument("--skip", action="append", default=[], help="Explicit task id to skip")
     parser.add_argument("--skip-reason", default="")
     parser.add_argument("--timeout", type=int, default=1800, help="Seconds per task")
@@ -27,11 +28,15 @@ def main():
     task_ids = {s["environment"]["parameters"]["env_id"] for s in suite["stages"]}
     if not set(args.skip) <= task_ids:
         parser.error("Unknown task in --skip")
+    if not set(args.task or []) <= task_ids:
+        parser.error("Unknown task in --task")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     results = []
     for stage in suite["stages"]:
         task = stage["environment"]["parameters"]["env_id"]
+        if args.task and task not in args.task:
+            continue
         row = {"stage": stage["id"], "task": task, "requested_episodes": args.episodes}
         if task in args.skip:
             row.update(status="skipped", reason=args.skip_reason, episodes=0)

@@ -71,11 +71,19 @@ class ManiSkillEnvironment:
         state_keys=None,
         cameras=None,
         max_episode_steps=50,
-        render_backend="none",
+        render_backend="auto",
         sim_backend="physx_cpu",
         num_envs=1,
         env_kwargs=None,
     ):
+        drawing = env_id in {"DrawTriangle-v1", "DrawSVG-v1"}
+        if render_backend == "auto":
+            render_backend = "gpu" if drawing else "none"
+        if drawing and render_backend in {None, "none"}:
+            raise ValueError(
+                "ManiSkill drawing tasks require render_backend=gpu to retain rendering resources; "
+                "physics remains physx_cpu and state observations do not render camera frames"
+            )
         if num_envs != 1 or sim_backend != "physx_cpu":
             raise ValueError("ManiSkill adapter currently supports num_envs=1 and sim_backend=physx_cpu")
         if obs_mode not in {"state_dict", "rgb"}:

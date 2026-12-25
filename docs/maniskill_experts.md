@@ -80,6 +80,17 @@ Each case is a child process, and its logs and return code are preserved. An
 upstream-native blocker must be documented before using explicit `--skip` and
 `--skip-reason`; skipped tasks have zero tested episodes, never a success rate.
 
+Drawing uses `render_backend=gpu` even for state observations: both upstream
+tasks create hundreds of visual materials during scene construction. Native
+Linux renderer comparisons succeeded with two live GPU-renderer scenes and
+forced reconfiguration. The adapter's default `auto` therefore retains the GPU
+renderer for these two tasks, while other state tasks retain `none`. Explicitly
+requesting `none` for drawing fails before native scene creation. This changes
+render-resource configuration only: physics stays `physx_cpu`, observations stay
+state-only, and no viewer or camera capture is requested. Installed SAPIEN,
+ManiSkill, Vulkan drivers, dot counts, geometry and success thresholds are not
+modified.
+
 ## Why the adapter does more than rename an expert
 
 The official solver calls reset/step internally and generates a whole trajectory.

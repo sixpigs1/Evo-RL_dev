@@ -107,6 +107,21 @@ def test_task_state_is_only_exposed_by_explicit_selection(tasks):
         env.close()
 
 
+def test_drawing_default_retains_renderer_and_preserves_cpu_physics(tasks, monkeypatch):
+    def make(gym, env_id, **kwargs):
+        assert env_id == "DrawSVG-v1"
+        return FakeTask(**kwargs)
+
+    monkeypatch.setattr("lerobot.experiments.maniskill.make_compatible_env", make)
+    env = ManiSkillEnvironment(env_id="DrawSVG-v1")
+    try:
+        assert env.spec["settings"]["render_backend"] == "gpu"
+        assert env.spec["settings"]["sim_backend"] == "physx_cpu"
+        assert set(env.reset(seed=0)[0]) == {"observation.state"}
+    finally:
+        env.close()
+
+
 def test_rgb_is_hwc_uint8_with_selected_camera(tasks):
     env = ManiSkillEnvironment(obs_mode="rgb", cameras=["front"], render_backend="gpu")
     try:
@@ -178,6 +193,8 @@ def test_bad_actions_rejected(tasks, action):
         {"obs_mode": "rgb"},
         {"env_kwargs": {"num_envs": 2}},
         {"max_episode_steps": 0},
+        {"env_id": "DrawTriangle-v1", "render_backend": "none"},
+        {"env_id": "DrawSVG-v1", "render_backend": "none"},
     ],
 )
 def test_unsupported_configuration_rejected_before_import(kwargs):
