@@ -328,7 +328,7 @@ This prints: dataset meta, totals, episode-length stats/histogram, success/inter
 
 ### 4) Value Function Training
 
-Train the value function on the current dataset. Current default: [Pi\*0.6](https://www.pi.website/blog/pistar06) (`--value.type=pistar06`).
+Use [RynnValue on CUDA](docs/rynnvalue.md) for single-camera temporal value estimation with head or LoRA tuning. Current default: [Pi\*0.6](https://www.pi.website/blog/pistar06) (`--value.type=pistar06`).
 
 Single-GPU template:
 
@@ -362,7 +362,7 @@ To plug in a different value function, minimal path in this repo:
 - Add `src/lerobot/values/<your_value>/configuration_<your_value>.py` with `@PreTrainedConfig.register_subclass("<your_value>")`.
 - Add `src/lerobot/values/<your_value>/modeling_<your_value>.py` with `<YourValue>Policy(PreTrainedPolicy)` (implement at least `forward`, `predict_value`, and `build_training_raw_batch_hook` for `lerobot-value-train`).
 - Add `src/lerobot/values/<your_value>/processor_<your_value>.py` with `make_<your_value>_pre_post_processors(...)`.
-- Remove/replace the current `pistar06`-only type checks in `src/lerobot/configs/value_train.py` and `src/lerobot/scripts/lerobot_value_infer.py`.
+- Register the backend and extend the supported types in `src/lerobot/configs/value_train.py` and `src/lerobot/scripts/lerobot_value_infer.py`.
 
 <a id="value-inference"></a>
 
@@ -370,7 +370,7 @@ To plug in a different value function, minimal path in this repo:
 
 Infer value signals and write value/advantage/indicator back to the dataset:
 
-- `value`: estimated return-to-go of the current frame.
+- `value`: estimated return-to-go for PiStar06 or remaining cost in seconds for RynnValue.
 - `advantage`: relative improvement signal (higher means better-than-baseline trajectory quality).
 - `indicator`: binarized training tag derived from advantage.
 

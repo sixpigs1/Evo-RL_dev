@@ -39,6 +39,7 @@ class ValueInferenceDatasetConfig:
 class ValueInferenceCheckpointConfig:
     checkpoint_path: str
     checkpoint_ref: str = "last"
+    trust_remote_code: bool = False
 
     def validate(self) -> None:
         if not self.checkpoint_path:
@@ -64,6 +65,9 @@ class ValueInferenceRuntimeConfig:
 class ValueInferenceACPConfig:
     enable: bool = False
     n_step: int = 50
+    threshold_scope: str = "task"
+    include_forced_in_ratio: bool = False
+    smoothing_window: int = 1
     positive_ratio: float = 0.3
     force_intervention_positive: bool = True
 
@@ -75,6 +79,10 @@ class ValueInferenceACPConfig:
     c_fail_coef: float = 1.0
 
     def validate(self) -> None:
+        if self.threshold_scope not in ("task", "global"):
+            raise ValueError("acp.threshold_scope must be task or global")
+        if self.smoothing_window < 1 or self.smoothing_window % 2 == 0:
+            raise ValueError("acp.smoothing_window must be positive and odd")
         if self.n_step <= 0:
             raise ValueError("'acp.n_step' must be > 0.")
         if not 0.0 <= self.positive_ratio <= 1.0:
@@ -123,6 +131,7 @@ class ValueInferencePipelineConfig:
     reward: ValueRewardConfig | None = None
     viz: ValueInferenceVizConfig = field(default_factory=ValueInferenceVizConfig)
 
+    dataset_copy_dir: Path | None = None
     output_dir: Path | None = None
     job_name: str | None = None
     seed: int | None = 1000

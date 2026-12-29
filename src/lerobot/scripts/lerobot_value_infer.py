@@ -16,6 +16,7 @@
 
 import logging
 import math
+import shutil
 from pathlib import Path
 from pprint import pformat
 from typing import Any
@@ -54,6 +55,7 @@ from lerobot.values.pistar06.modeling_pistar06 import (
     compute_normalized_value_targets,
 )
 from lerobot.values.rewards import build_successful_value_targets
+from lerobot.values.rynnvalue.configuration_rynnvalue import RynnValueConfig
 
 
 class ContiguousDistributedEvalSampler(Sampler[int]):
@@ -405,19 +407,25 @@ def _load_value_policy_and_processors(
     device: torch.device,
 ):
     value_cfg = PreTrainedConfig.from_pretrained(pretrained_dir)
-    if not isinstance(value_cfg, Pistar06Config):
+    if not isinstance(value_cfg, (Pistar06Config, RynnValueConfig)):
         raise ValueError(
-            f"Unsupported value config type '{type(value_cfg)}'. lerobot-value-infer currently supports only 'pistar06'."
+            f"Unsupported value config type '{type(value_cfg)}'."
         )
 
     value_cfg.pretrained_path = pretrained_dir
     value_cfg.device = device.type
+    if isinstance(value_cfg, RynnValueConfig):
+        value_cfg.trust_remote_code = cfg.inference.trust_remote_code
 
     value_policy = make_policy(
         cfg=value_cfg,
         ds_meta=dataset.meta,
         rename_map=cfg.rename_map,
     )
+
+    if isinstance(value_cfg, RynnValueConfig):
+        preprocessor, _ = make_pre_post_processors(policy_cfg=value_cfg)
+        return value_policy, value_cfg, preprocessor
 
     preprocessor, _ = make_pre_post_processors(
         policy_cfg=value_cfg,
@@ -529,7 +537,16 @@ def run_value_inference_pipeline(
         raise ValueError("Inference reward settings must match the trained checkpoint.")
     cfg.reward = reward
     success_targets = None
-    if reward.mode != "legacy":
+    prefixes = None
+    collate_fn = None
+    if isinstance(value_cfg, RynnValueConfig):
+        from lerobot.values.rynnvalue.processor_rynnvalue import Prefixes, collate
+
+        prefixes = Prefixes(dataset, value_cfg, cfg.dataset.success_field)
+        collate_fn = collate
+    elif cfg.acp.smoothing_window != 1 or cfg.acp.threshold_scope != "task" or cfg.acp.include_forced_in_ratio:
+        raise ValueError("Smoothing and exact ACP quotas require RynnValue")
+    elif reward.mode != "legacy":
         if not value_cfg.reward_scales:
             raise ValueError(
                 "Checkpoint is missing training reward scales; refusing to fit on inference data."
@@ -546,8 +563,12 @@ def run_value_inference_pipeline(
     else:
         interventions = np.zeros(frame_count, dtype=np.float32)
 
+    if prefixes is not None and cfg.acp.intervention_field == "complementary_info.is_intervention":
+        interventions = prefixes.flags
+
     eval_loader = DataLoader(
-        dataset,
+        prefixes if prefixes is not None else dataset,
+        collate_fn=collate_fn,
         batch_size=cfg.runtime.batch_size,
         shuffle=False,
         num_workers=cfg.runtime.num_workers,
@@ -599,6 +620,10 @@ def run_value_inference_pipeline(
             if accelerator.is_main_process:
                 idx_np = gathered_idx.detach().cpu().numpy().astype(np.int64, copy=False).reshape(-1)
                 val_np = gathered_val.detach().cpu().numpy().astype(np.float32, copy=False).reshape(-1)
+                if not np.isfinite(val_np).all():
+                    raise FloatingPointError("Non-finite value predictions")
+                if prediction_seen[idx_np].any() or len(np.unique(idx_np)) != len(idx_np):
+                    raise RuntimeError("Duplicate frame predictions")
                 prediction_lookup[idx_np] = val_np
                 prediction_seen[idx_np] = True
 
@@ -635,45 +660,54 @@ def run_value_inference_pipeline(
         thresholds: dict[int, float] | None = None
 
         if cfg.acp.enable:
-            if success_targets is None:
-                episode_info, task_max_lengths = _build_episode_info(
-                    dataset=dataset,
-                    success_field=cfg.dataset.success_field,
-                    default_success=cfg.dataset.default_success,
+            if prefixes is not None:
+                from lerobot.values.rynnvalue.labeling import label
+
+                predicted_values, advantages, indicators, valid = label(
+                    prefixes, predicted_values, interventions, cfg.acp
                 )
-                value_targets = compute_normalized_value_targets(
+                columns[cfg.acp.value_field] = predicted_values
+                indicator_positive_ratio = float(indicators[valid].mean())
+            else:
+                if success_targets is None:
+                    episode_info, task_max_lengths = _build_episode_info(
+                        dataset=dataset,
+                        success_field=cfg.dataset.success_field,
+                        default_success=cfg.dataset.default_success,
+                    )
+                    value_targets = compute_normalized_value_targets(
+                        episode_indices=episode_indices,
+                        frame_indices=frame_indices,
+                        episode_info=episode_info,
+                        task_max_lengths=task_max_lengths,
+                        c_fail_coef=cfg.acp.c_fail_coef,
+                        clip_min=value_cfg.bin_min,
+                        clip_max=value_cfg.bin_max,
+                    )
+                else:
+                    value_targets = success_targets
+                rewards = _compute_dense_rewards_from_targets(value_targets, episode_indices, frame_indices)
+                advantages = _compute_n_step_advantages(
+                    rewards=rewards,
+                    values=predicted_values,
                     episode_indices=episode_indices,
                     frame_indices=frame_indices,
-                    episode_info=episode_info,
-                    task_max_lengths=task_max_lengths,
-                    c_fail_coef=cfg.acp.c_fail_coef,
-                    clip_min=value_cfg.bin_min,
-                    clip_max=value_cfg.bin_max,
+                    n_step=cfg.acp.n_step,
                 )
-            else:
-                value_targets = success_targets
-            rewards = _compute_dense_rewards_from_targets(value_targets, episode_indices, frame_indices)
-            advantages = _compute_n_step_advantages(
-                rewards=rewards,
-                values=predicted_values,
-                episode_indices=episode_indices,
-                frame_indices=frame_indices,
-                n_step=cfg.acp.n_step,
-            )
-            thresholds = _compute_task_thresholds(
-                task_indices=task_indices,
-                advantages=advantages,
-                positive_ratio=cfg.acp.positive_ratio,
-            )
-            indicators = _binarize_advantages(
-                task_indices=task_indices,
-                advantages=advantages,
-                thresholds=thresholds,
-                interventions=interventions,
-                force_intervention_positive=cfg.acp.force_intervention_positive,
-            )
+                thresholds = _compute_task_thresholds(
+                    task_indices=task_indices,
+                    advantages=advantages,
+                    positive_ratio=cfg.acp.positive_ratio,
+                )
+                indicators = _binarize_advantages(
+                    task_indices=task_indices,
+                    advantages=advantages,
+                    thresholds=thresholds,
+                    interventions=interventions,
+                    force_intervention_positive=cfg.acp.force_intervention_positive,
+                )
 
-            indicator_positive_ratio = float(np.mean(indicators.astype(np.float32)))
+                indicator_positive_ratio = float(np.mean(indicators.astype(np.float32)))
             logging.info(
                 "ACP stats | n_step=%d positive_ratio_target=%.4f positive_ratio_observed=%.4f",
                 cfg.acp.n_step,
@@ -686,14 +720,19 @@ def run_value_inference_pipeline(
             feature_infos[cfg.acp.advantage_field] = {"dtype": "float32", "shape": (1,), "names": None}
             feature_infos[cfg.acp.indicator_field] = {"dtype": "int64", "shape": (1,), "names": None}
 
+        destination = Path(dataset.root)
+        if cfg.dataset_copy_dir is not None:
+            if cfg.dataset_copy_dir.resolve().is_relative_to(destination.resolve()):
+                raise ValueError("dataset_copy_dir must be outside the source dataset")
+            destination = shutil.copytree(destination, cfg.dataset_copy_dir)
         _write_columns_in_place(
-            dataset_root=Path(dataset.root),
+            dataset_root=destination,
             absolute_indices=absolute_indices,
             columns=columns,
             feature_infos=feature_infos,
         )
 
-        logging.info("Wrote value annotations to dataset root: %s", dataset.root)
+        logging.info("Wrote value annotations to dataset root: %s", destination)
 
         # Sync computed columns into the in-memory hf_dataset so viz can read them
         for field, values in columns.items():
