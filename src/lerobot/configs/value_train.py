@@ -20,6 +20,7 @@ from lerobot.optim.schedulers import LRSchedulerConfig
 from lerobot.utils.hub import HubMixin
 from lerobot.utils.recording_annotations import normalize_episode_success_label
 from lerobot.values.pistar06.configuration_pistar06 import Pistar06Config
+from lerobot.values.rynnvalue.configuration_rynnvalue import RynnValueConfig
 
 VALUE_TRAIN_CONFIG_NAME = "value_train_config.json"
 
@@ -108,11 +109,19 @@ class ValueTrainPipelineConfig(HubMixin):
 
         if self.value is None:
             raise ValueError("Value is not configured. Please specify a value config with `--value.type`.")
-        if self.value.type != "pistar06":
-            raise ValueError(
-                f"Unsupported value type '{self.value.type}'. "
-                "Current lerobot-value-train supports only '--value.type=pistar06'."
-            )
+        if self.value.type not in ("pistar06", "rynnvalue"):
+            raise ValueError(f"Unsupported value type '{self.value.type}'.")
+        if isinstance(self.value, RynnValueConfig):
+            if self.dataset.streaming:
+                raise ValueError("RynnValue requires random access to complete episodes")
+            if self.peft or self.value.use_peft or self.value.push_to_hub:
+                raise ValueError("Use value.mode for RynnValue tuning and local checkpoints.")
+            if min(self.steps, self.batch_size) < 1 or self.num_workers < 0:
+                raise ValueError("Invalid training dimensions")
+            self.reward = self.reward or self.value.reward or ValueRewardConfig(mode="time_takeover")
+            if self.reward.mode == "legacy":
+                raise ValueError("RynnValue requires time or time_takeover rewards")
+            self.value.reward = self.reward
 
         self.targets.validate()
         if self.reward is not None:
@@ -140,6 +149,12 @@ class ValueTrainPipelineConfig(HubMixin):
         elif self.use_policy_training_preset and not self.resume:
             self.optimizer = self.value.get_optimizer_preset()
             self.scheduler = self.value.get_scheduler_preset()
+            if isinstance(self.value, RynnValueConfig):
+                self.scheduler.num_decay_steps = self.steps
+                if self.value.warmup_steps is None:
+                    self.scheduler.num_warmup_steps = round(self.steps * 0.05)
+                if self.scheduler.num_warmup_steps >= self.steps:
+                    raise ValueError("Warmup must be shorter than training")
 
         if self.value.push_to_hub and not self.value.repo_id:
             raise ValueError(

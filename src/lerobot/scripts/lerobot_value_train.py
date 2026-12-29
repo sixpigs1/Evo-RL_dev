@@ -118,6 +118,11 @@ def value_train(
     if not is_main_process:
         dataset = make_dataset(cfg)
 
+    if cfg.value.type == "rynnvalue":
+        from lerobot.values.rynnvalue.training import train
+
+        return train(cfg, dataset, accelerator, wandb_logger)
+
     if is_main_process:
         logging.info("Creating value model")
     value_model = make_policy(

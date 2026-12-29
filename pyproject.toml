@@ -127,6 +127,7 @@ intelrealsense = [
 phone = ["hebi-py>=2.8.0,<2.12.0", "teleop>=0.1.0,<0.2.0", "fastapi<1.0"]
 
 # Policies
+rynnvalue = ["lerobot[transformers-dep]", "transformers==4.57.1", "einops>=0.8"]
 wallx = [
     "transformers==4.49.0",
     "peft==0.17.1",
@@ -402,6 +403,8 @@ ignore_errors = false
 [tool.uv]
 # wallx requires transformers==4.49.0 which conflicts with other extras that need >=4.53.0
 conflicts = [
+    [{ extra = "wallx" }, { extra = "rynnvalue" }],
+    [{ extra = "pi" }, { extra = "rynnvalue" }],
     [
         { extra = "wallx" },
         { extra = "transformers-dep" },
