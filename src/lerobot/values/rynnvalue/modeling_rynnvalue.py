@@ -5,9 +5,10 @@ from pathlib import Path
 import torch
 from safetensors.torch import load_file, save_file
 from torch import nn
-from torch.nn import functional as F
+from torch.nn import functional
 
 from lerobot.policies.pretrained import PreTrainedPolicy
+
 from .configuration_rynnvalue import RynnValueConfig
 
 
@@ -22,8 +23,8 @@ class LoRA(nn.Module):
         self.scale = cfg.lora_alpha / cfg.lora_rank
 
     def forward(self, x):
-        z = F.linear(self.dropout(x), self.a.weight.to(x.dtype))
-        return self.base(x) + self.scale * F.linear(z, self.b.weight.to(x.dtype))
+        z = functional.linear(self.dropout(x), self.a.weight.to(x.dtype))
+        return self.base(x) + self.scale * functional.linear(z, self.b.weight.to(x.dtype))
 
 
 def _float_inputs(module, inputs):
@@ -33,7 +34,7 @@ def _float_inputs(module, inputs):
 def load_backbone(cfg):
     from transformers import AutoConfig, AutoModel
 
-    opts = dict(revision=cfg.revision, trust_remote_code=cfg.trust_remote_code)
+    opts = {"revision": cfg.revision, "trust_remote_code": cfg.trust_remote_code}
     base = AutoConfig.from_pretrained(cfg.model_id, **opts)
     # Keep workers and future adapter reloads on the same Hub snapshot.
     if getattr(base, "_commit_hash", None) and not Path(cfg.model_id).is_dir():
@@ -79,19 +80,19 @@ class RynnValuePolicy(PreTrainedPolicy):
 
     def get_optim_params(self):
         groups = [
-            dict(
-                params=[
+            {
+                "params": [
                     p for h in (self.net.value_heads, self.net.relative_value_head) for p in h.parameters()
                 ],
-                lr=self.config.head_lr,
-            )
+                "lr": self.config.head_lr,
+            }
         ]
         if self.config.mode == "lora":
             groups.append(
-                dict(
-                    params=[p for p in self.net.model.language_model.parameters() if p.requires_grad],
-                    lr=self.config.lora_lr,
-                )
+                {
+                    "params": [p for p in self.net.model.language_model.parameters() if p.requires_grad],
+                    "lr": self.config.lora_lr,
+                }
             )
         return groups
 
@@ -99,9 +100,10 @@ class RynnValuePolicy(PreTrainedPolicy):
         out = self.net(**batch, use_cache=False)
         absolute = out.value.loss.mean()
         relative = out.relative.loss.mean()
-        return absolute + self.config.relative_weight * relative, dict(
-            absolute_loss=absolute.detach(), relative_loss=relative.detach()
-        )
+        return absolute + self.config.relative_weight * relative, {
+            "absolute_loss": absolute.detach(),
+            "relative_loss": relative.detach(),
+        }
 
     @torch.no_grad()
     def predict_value(self, batch):

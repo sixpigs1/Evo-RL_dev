@@ -1,11 +1,11 @@
 """Offline contract tests. No remote code or model download required."""
 
-from types import SimpleNamespace as NS
+from types import SimpleNamespace
 
-import pyarrow.parquet as pq
 import draccus
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import pytest
 import torch
 from accelerate import Accelerator
@@ -49,7 +49,7 @@ def test_sampling():
 
 
 def test_quota_and_bootstrap():
-    ds = NS(
+    ds = SimpleNamespace(
         rows={1: np.arange(4), 4: np.arange(4, 8)},
         success={1},
         tasks=np.repeat([0, 1], 4),
@@ -94,9 +94,9 @@ class Tiny(nn.Module):
         x = torch.ones(len(input_ids) * 3, 1)
         y = self.value_heads[0](x).flatten()
         z = self.relative_value_head(x[: len(input_ids) * 2]).flatten()
-        return NS(
-            value=NS(pred_value=y, loss=None if value is None else (y - value) ** 2),
-            relative=NS(loss=None if value is None else (z - relative_value) ** 2),
+        return SimpleNamespace(
+            value=SimpleNamespace(pred_value=y, loss=None if value is None else (y - value) ** 2),
+            relative=SimpleNamespace(loss=None if value is None else (z - relative_value) ** 2),
         )
 
 
@@ -104,12 +104,12 @@ class Processor:
     def process_episode(self, instruction, images, **kwargs):
         assert len(images) == 3
         x = torch.ones(1, len(instruction), dtype=torch.long)
-        return dict(
-            input_ids=x,
-            attention_mask=x,
-            pixel_values=torch.zeros(1, 3, 4),
-            image_grid_thw=torch.ones(1, 3, 3),
-        )
+        return {
+            "input_ids": x,
+            "attention_mask": x,
+            "pixel_values": torch.zeros(1, 3, 4),
+            "image_grid_thw": torch.ones(1, 3, 3),
+        }
 
 
 def test_train_reload_and_label(tmp_path, monkeypatch):
@@ -119,15 +119,15 @@ def test_train_reload_and_label(tmp_path, monkeypatch):
     monkeypatch.setattr(modeling, "load_backbone", lambda cfg: Tiny())
     monkeypatch.setattr(Prefixes, "_read", lambda self, row: row)
     frames = Dataset.from_dict(
-        dict(
-            index=list(range(12)),
-            frame_index=list(range(4)) * 3,
-            episode_index=np.repeat([0, 1, 2], 4),
-            task_index=np.repeat([0, 1, 0], 4),
-            timestamp=[0, 0.1, 0.2, 0.3] * 3,
-        )
+        {
+            "index": list(range(12)),
+            "frame_index": list(range(4)) * 3,
+            "episode_index": np.repeat([0, 1, 2], 4),
+            "task_index": np.repeat([0, 1, 0], 4),
+            "timestamp": [0, 0.1, 0.2, 0.3] * 3,
+        }
     )
-    meta = NS(
+    meta = SimpleNamespace(
         camera_keys=["observation.images.cam"],
         fps=10,
         tasks=pd.DataFrame(index=["pick", "move object"]),
@@ -139,10 +139,14 @@ def test_train_reload_and_label(tmp_path, monkeypatch):
             }
         },
         episodes=Dataset.from_dict(
-            dict(episode_index=[0, 1, 2], length=[4] * 3, episode_success=["success", "failure", "success"])
+            {
+                "episode_index": [0, 1, 2],
+                "length": [4] * 3,
+                "episode_success": ["success", "failure", "success"],
+            }
         ),
     )
-    ds = NS(meta=meta, hf_dataset=frames, root=tmp_path / "raw")
+    ds = SimpleNamespace(meta=meta, hf_dataset=frames, root=tmp_path / "raw")
     ds.root.mkdir()
     cfg = draccus.parse(
         ValueTrainPipelineConfig,

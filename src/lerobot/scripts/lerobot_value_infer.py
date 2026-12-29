@@ -408,9 +408,7 @@ def _load_value_policy_and_processors(
 ):
     value_cfg = PreTrainedConfig.from_pretrained(pretrained_dir)
     if not isinstance(value_cfg, (Pistar06Config, RynnValueConfig)):
-        raise ValueError(
-            f"Unsupported value config type '{type(value_cfg)}'."
-        )
+        raise ValueError(f"Unsupported value config type '{type(value_cfg)}'.")
 
     value_cfg.pretrained_path = pretrained_dir
     value_cfg.device = device.type
@@ -544,7 +542,9 @@ def run_value_inference_pipeline(
 
         prefixes = Prefixes(dataset, value_cfg, cfg.dataset.success_field)
         collate_fn = collate
-    elif cfg.acp.smoothing_window != 1 or cfg.acp.threshold_scope != "task" or cfg.acp.include_forced_in_ratio:
+    elif (
+        cfg.acp.smoothing_window != 1 or cfg.acp.threshold_scope != "task" or cfg.acp.include_forced_in_ratio
+    ):
         raise ValueError("Smoothing and exact ACP quotas require RynnValue")
     elif reward.mode != "legacy":
         if not value_cfg.reward_scales:

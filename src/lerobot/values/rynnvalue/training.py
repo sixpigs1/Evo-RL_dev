@@ -17,6 +17,7 @@ from lerobot.utils.train_utils import (
     save_checkpoint,
     update_last_checkpoint,
 )
+
 from .processor_rynnvalue import Prefixes, collate, model_inputs
 
 
@@ -69,13 +70,13 @@ def validate(model, loader, accelerator):
     a, b, mae, mse, n = accelerator.reduce(sums, reduction="sum").tolist()
     if not n or not math.isfinite(a + b + mae + mse):
         raise FloatingPointError("Invalid validation results")
-    return dict(
-        val_loss=(a + model.config.relative_weight * b) / n,
-        val_absolute=a / n,
-        val_relative=b / n,
-        val_mae=mae / n,
-        val_rmse=math.sqrt(mse / n),
-    )
+    return {
+        "val_loss": (a + model.config.relative_weight * b) / n,
+        "val_absolute": a / n,
+        "val_relative": b / n,
+        "val_mae": mae / n,
+        "val_rmse": math.sqrt(mse / n),
+    }
 
 
 def train(cfg, dataset, accelerator, logger):
@@ -98,12 +99,12 @@ def train(cfg, dataset, accelerator, logger):
     model.train()
     total_batch = cfg.batch_size * world * v.accumulation_steps
     samples = schedule(ds.rows, ids, v, seed, start * total_batch, cfg.steps * total_batch, world, rank)
-    options = dict(
-        batch_size=cfg.batch_size,
-        num_workers=cfg.num_workers,
-        pin_memory=device.type == "cuda",
-        collate_fn=collate,
-    )
+    options = {
+        "batch_size": cfg.batch_size,
+        "num_workers": cfg.num_workers,
+        "pin_memory": device.type == "cuda",
+        "collate_fn": collate,
+    }
     # A generator is not a sized sampler. Supply a fresh iterator for the sole pass.
     loader = iter(DataLoader(ds, sampler=samples, generator=torch.Generator().manual_seed(seed), **options))
     held = [
